@@ -57,7 +57,8 @@ assert.equal(bind('{{item.date | date: short}}', { ...ctx, lang: 'de' }, sc), '0
 assert.equal(bind('{{item.tags | join: " / "}}', ctx, sc), 'a / b');
 assert.equal(bind('{{item.tags | first | upper}}', ctx, sc), 'A');
 assert.equal(bind('{{item.n | default: none}} {{item.missing | default: -}}', ctx, sc), 'none -');
-assert.equal(bind('{{item.title | nope}} {{item.missing | upper}}', ctx, sc), '{{item.title | nope}} {{item.missing | upper}}', 'unknown / unresolved stay as written');
+assert.equal(bind('{{item.title | nope}} [{{item.missing | upper}}] [{{item.excerpt}}]', ctx, sc), '{{item.title | nope}} [] []', 'unknown filters stay as written; a field the item lacks shows nothing');
+assert.equal(bind('{{item.x}} {{data/none.json:a}}', ctx, null), '{{item.x}} {{data/none.json:a}}', 'without an item, or from a file, a binding that finds nothing stays');
 assert.equal(bind('{{p.json:posts[1].title | lower}}', ctx), 'a');
 
 // ---------- Repeat: sort, group, paging ----------
@@ -112,7 +113,7 @@ assert.equal(bind('{{item.body | readingTime}}', rc, { item: { body: 'Short.' } 
 const three = [{ slug: 'a', item: { title: 'A' }, index: 0 }, { slug: 'b', item: { title: 'B' }, index: 1 }, { slug: 'c', item: { title: 'C' }, index: 2 }];
 assert.deepEqual(collectionScope(three, 1, 'post'), { item: { title: 'B' }, index: 1, prev: { title: 'A' }, next: { title: 'C' }, prevLink: 'post/a', nextLink: 'post/c' });
 assert.deepEqual(collectionScope(three, 0, 'post'), { item: { title: 'A' }, index: 0, next: { title: 'B' }, prevLink: '', nextLink: 'post/b' });
-assert.equal(bind('{{prev.title}}', rc, collectionScope(three, 0, 'post')), '{{prev.title}}', 'no previous item: left unresolved');
+assert.equal(bind('{{prev.title}}', rc, collectionScope(three, 0, 'post')), '', 'no previous item: shows nothing');
 for (const [p, want] of [[{ value: 'x' }, true], [{ value: '' }, false], [{ value: 'false' }, false], [{ value: '{{prev.title}}' }, false], [{ value: ' ', when: 'not set' }, true],
   [{ value: 'yes', when: 'equals', to: 'yes' }, true], [{ value: 'no', when: 'equals', to: 'yes' }, false], [{ value: 'no', when: 'not equals', to: 'yes' }, true]])
   assert.equal(showIf({ when: 'set', ...p }), want, JSON.stringify(p));
@@ -140,6 +141,16 @@ assert.deepEqual(markdownCollections({ 'posts/b.md': '---\ntitle: B\n---\nbb', '
   { 'content/posts': [{ slug: 'custom', title: 'A', body: 'aa' }, { slug: 'b', title: 'B', body: 'bb' }] });
 assert.deepEqual(mdErrs.map(e => e.file), ['content/loose.md', 'content/posts/bad.md', 'content/posts/c.md']);
 assert.match(mdErrs[2].error, /slug "b" is already used/);
+{ // file names compared as URLs: "Hello World.md" and "hello-world.md" would be one page
+  const e = []; markdownCollections({ 'p/Hello World.md': 'a', 'p/hello-world.md': 'b' }, e);
+  assert.match(e[0]?.error ?? '', /slug "hello-world" is already used .*"Hello World".*hello-world/);
+}
+// comments after true/false/null/numbers/quoted text and lists are left out; after plain text they are part of it
+assert.deepEqual(parseFrontMatter('---\ndraft: true # not ready\nn: 3 # c\nq: "a" # c\nt: [a, b] # c\nx: C# tips #1\n---\n').data,
+  { draft: true, n: 3, q: 'a', t: ['a', 'b'], x: 'C# tips #1' });
+// a draft field holding anything but false/no/off/0/empty keeps the item a draft
+assert.deepEqual(['yes', 'true', 1, 'maybe', false, 'false', 'no', '', 0, null].map(d => statusOf({ draft: d })),
+  ['draft', 'draft', 'draft', 'draft', 'published', 'published', 'published', 'published', 'published', 'published']);
 
 const MD = path.join(ROOT, '.tmp/content-md');
 fs.rmSync(MD, { recursive: true, force: true });

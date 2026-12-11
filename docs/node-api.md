@@ -12,8 +12,8 @@ Your own CSS, scripts or server code should select elements by hooks the builder
 - `data-gpsb="<object id>"`: every element has one, and an object keeps its id for good (prefab instances and
   Repeat copies share their source's id).
 
-Generated classes come from object names (`hero-title`), and objects that share a name get their id as a suffix
-(`card-k3x9fa`). Renaming an object changes its class, so don't use generated classes as hooks for outside code. See
+Generated classes come from object names (`hero-title`), and objects that share a name keep it and also get one
+with their id (`card card-k3x9fa`). Renaming an object changes its class, so don't use generated classes as hooks for outside code. See
 [Runtime API](runtime-api.md) for the browser side: `GPSB.node(id)`, `GPSB.els(id)`, events, and changing nodes.
 
 ## From Node

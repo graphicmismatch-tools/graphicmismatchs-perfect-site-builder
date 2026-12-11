@@ -117,7 +117,9 @@ Put JSON files in `assets/` (for example `assets/data/site.json`) and refer to t
 ```
 
 The part before `:` is the file path inside `assets/`, and the part after is a dot path into the JSON. Bindings are
-filled in at build time, so the built site contains the real text. Unresolved bindings are left as they are.
+filled in at build time, so the built site contains the real text. A field an item doesn't have shows nothing (add
+`| default: text` for a fallback; the Audit lists bindings that find no field in some items). Outside an item, a
+binding that finds nothing is left as written, so you can spot it.
 
 A binding can end with **filters**, after a `|`, that change the value. Some take an argument after a colon:
 
@@ -247,10 +249,12 @@ Front matter supports:
 - Lists written `[a, b]`, or as `- item` lines under the key.
 - Nested fields on indented lines, and lists of them (`- name: Ann`).
 - Block text: `summary: |` keeps the line breaks of the indented lines under it, `>` joins them into one paragraph.
-- `#` comment lines.
+- `#` comment lines, and comments after a value that is quoted, a number, `true`/`false` or `null`
+  (`draft: true # not ready`). After plain text a `#` is part of the text.
 
 A file the builder can't read stops the build with the file, the line and the reason, rather than leaving the item off
-the site. So do two files with the same slug.
+the site. So do two files whose slugs give the same address (`Hello World.md` and `hello-world.md`). A `draft` that
+isn't plainly false (`draft: yes`, `draft: maybe`) keeps the item off the site, and the Audit points it out.
 
 Edit the items in **Window ▸ Content** like any collection: the body is the Markdown field at the bottom, and the slug
 is the file name. Saving writes only the items you changed (`content/<name>/<slug>.md`); files you didn't touch stay

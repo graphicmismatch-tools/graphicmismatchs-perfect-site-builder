@@ -100,7 +100,7 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   (lib/content.js) into `P.json['content/<folder>']` = `[{ slug: <file name>, ...frontMatter, body }]` (files sorted by
   name; `parseFrontMatter(text)` → `{ data, body }`, a YAML subset: unquoted text kept verbatim, numbers only when
   canonical (`3`, `2.5`; not `1.10`, `01234`), `[a, b]` / `- a` lists, nested maps, lists of maps, `|` / `>` blocks
-  with `-` chomping, comment lines; anything else throws with the line), `P.content` = `{ 'content/<folder>': count }`
+  with `-` chomping, comment lines, ` # comments` after quoted/bool/null/number values, lists and | >; anything else throws with the line), `P.content` = `{ 'content/<folder>': count }`
   and `P.contentFiles` = `{ 'content/<folder>': { <slug>: <file> } }`. Loose files, unreadable front matter and a slug
   used twice are errors on `content/…` and fail the build. `toMarkdownFile(item, fileSlug)` writes an item back
   (round-trips through parseFrontMatter; `slug` omitted when it is the file name). Editor: the Content window lists
@@ -192,7 +192,9 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   (WCAG AA; Text colour over the nearest Canvas / Image colour / tinted Button above it, alpha composited; skipped over
   images, gradients, Shape/SVG/Video and Style backgrounds, and in inactive subtrees), `missing-asset`, `heavy-image`
   (> 500 KB, not SVG), `heavy-page` (> 3 MB of assets), `collection-empty` (the collection path finds no list, or an
-  empty one), `duplicate-slug`, `invalid-nesting` (an interactive component inside a Link/Button; children in a Text
+  empty one), `duplicate-slug`, `binding-missing` (`{{item.f}}` without `| default` in a template page or a sourced Repeat's rows,
+  not inner Repeats, that some items lack), `draft-unclear` (a draft that isn't a boolean: `isDraft` treats anything
+  but false/no/off/0/empty as a draft), `invalid-nesting` (an interactive component inside a Link/Button; children in a Text
   whose tag is phrasing: p, span, h1–h6…), `text-overflow` (editor only: the open page's preview elements the Scene
   marks `data-gpsb-overflow`). Levels: `error` | `warning` | `info`.
 - `parseColor(v, tokens)` → `[r, g, b, a]` | null; `contrast(a, b)` → WCAG ratio.
@@ -259,7 +261,9 @@ while it returns true: `Shape.sides` for polygons).
 | `list` | array of `of` type | reorderable list |
 
 Strings may contain JSON bindings resolved at build time: `{{data/site.json:hero.title}}` (asset path `:` dot path,
-`[n]` allowed). Inside a `Repeat`, `{{item.x}}`, `{{item}}`, `{{index}}`. Unresolved bindings are left as-is.
+`[n]` allowed). Inside a `Repeat`, `{{item.x}}`, `{{item}}`, `{{index}}`. With a scope (an item, a Repeat row), a binding that
+finds nothing renders `''`; with none (scope null), or a `file:path` binding, it is left as-is. renderPage resolves
+`data.tree` with scope null below a Repeat, so rows keep their bindings for the runtime (nodeFor, setItems).
 
 ## Property paths (Inspector edits AND animation tracks)
 
@@ -359,8 +363,9 @@ Definition shape is documented at the top of that file. `componentDef(type, cust
   passed to the runtime in the page data so it builds identical URLs. Versioned URLs are served `immutable`.
 - `renderPage(root, ctx)` → `{ body, css, data }`; `renderDocument(root, ctx, { name, cssHref })` → `{ html, css }`.
 - Every element: `class="<slug-of-name>"` and `data-gpsb="<node id>"`. Root also has `gpsb-canvas`. A name shared by
-  several nodes on the page gives `<slug>-<slug-of-id>` to each of them, so inserts and moves never change another
-  node's class. Stable hooks for outside code: `Element.id`, `Style.className`, `data-gpsb`.
+  several nodes on the page gives each of them `<slug> <slug>-<slug-of-id>` (generated CSS uses the second), so
+  inserts and moves never take a class away from another node; the runtime's `nameClasses` skips both when it
+  tracks extra classes. Stable hooks for outside code: `Element.id`, `Style.className`, `data-gpsb`.
 - Page data for the runtime: `<script type="application/json" id="gpsb-data">{ tree, clips, pages, behaviours, customs, editor }</script>`
   (global bindings resolved; `clips` = clips used by Animators, or all clips in editor mode). The tree is written with
   `packTree` (no props/rect fields at their defaults, no `active: true`, empty props dropped; custom components and

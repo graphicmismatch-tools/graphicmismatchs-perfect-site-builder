@@ -80,6 +80,18 @@ assert.equal(f.filter(x => x.page === 'about').length, 1, 'about: only its dupli
   assert.match(run(col('none')).map(x => x.message).join(), /is empty/);
   assert.match(run(col('posts')).map(x => x.rule + ': ' + x.message).join(), /^duplicate-slug: .*"a"/);
   assert.equal(run(col('posts', { groupBy: 'tags' })).length, 0, 'groups are slugged by name');
+  // fields some items lack, unclear drafts; a Markdown collection needs no path
+  const j2 = { 'data/p.json': [{ title: 'A', excerpt: 'x', draft: 'yes' }, { title: 'B' }, { title: 'C', draft: false }], 'content/notes': [{ slug: 'n' }] };
+  const run2 = (pg, rules) => auditSite({ pages: { post: pg }, ctx: makeCtx({ pages: ['post'], collections: ['post'], json: j2 }), assets: [] }).filter(x => rules.includes(x.rule));
+  const tpl = n('Canvas', [{ type: 'Canvas', props: { title: '{{item.title}}', description: 'D', collection: 'data/p.json' } }],
+    [text('T', '{{item.title}}', { tag: 'h1' }), text('E', '{{item.excerpt}}'), text('S', '{{item.sub | default: -}}')]);
+  const f2 = run2(tpl, ['binding-missing', 'draft-unclear']);
+  assert.deepEqual(f2.map(x => x.rule + ':' + x.name), ['binding-missing:E', 'draft-unclear:Canvas'], JSON.stringify(f2));
+  assert.match(f2[0].message, /\{\{item\.excerpt\}\} finds no field in 2 of 3 items .*"B", "C"/);
+  const rep = n('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D' } }], [n('List', [{ type: 'Repeat', props: { source: 'data/p.json' } }], [text('E', '{{item.excerpt}}')])]);
+  assert.deepEqual(run2(rep, ['binding-missing']).map(x => x.name), ['E'], 'Repeats over a file are checked too');
+  const md = n('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D', collection: 'content/notes', collectionPath: 'posts' } }]);
+  assert.match(run2(md, ['collection-empty'])[0].message, /leave Collection Path empty/);
 }
 
 // breakpoints and languages: their overrides are checked too, and reported with their name

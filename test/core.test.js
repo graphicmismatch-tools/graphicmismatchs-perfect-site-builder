@@ -452,7 +452,8 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   assert.equal(typeof componentDef('Carousel').methods.next, 'function');
   assert.throws(() => registerComponent('Carousel', {}), /built-in/);
 }
-// classes: unique names are the class; shared names get the object's id, so inserting another object changes nothing
+// classes: unique names are the class; shared names keep it and add one with the object's id (used by the CSS), so
+// inserting another object takes no class away
 {
   const mk = (id, name) => ({ ...newNode(name), id });
   const pg = mk('root', 'Canvas');
@@ -460,10 +461,14 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   const cls = html => Object.fromEntries([...html.matchAll(/class="([^"]+)" data-gpsb="(\w+)"/g)].map(m => [m[2], m[1]]));
   const before = cls(renderPage(pg, makeCtx()).body);
   assert.equal(before.aa1, 'hero');
-  assert.equal(before.bb2, 'card-bb2');
+  assert.equal(before.bb2, 'card card-bb2');
+  pg.children = [mk('aa1', 'Hero'), mk('bb2', 'Card')];
+  assert.equal(cls(renderPage(pg, makeCtx()).body).bb2, 'card', 'one Card: just its name');
+  pg.children.push(mk('cc3', 'Card'));
   pg.children.unshift(mk('dd4', 'Card'));
-  const after = cls(renderPage(pg, makeCtx()).body);
-  assert.equal(after.bb2, 'card-bb2'); assert.equal(after.cc3, 'card-cc3'); assert.equal(after.dd4, 'card-dd4');
+  const after = cls(renderPage(pg, makeCtx()).body), css = renderPage(pg, makeCtx()).css;
+  assert.equal(after.bb2, 'card card-bb2', 'adding a second Card keeps .card on the first'); assert.equal(after.dd4, 'card card-dd4');
+  assert.ok(css.includes('.card-bb2 {') && !/\.card \{/.test(css), 'generated CSS targets the id class');
 }
 // formatJSON: short plain arrays/objects on one line, round-trips
 {
