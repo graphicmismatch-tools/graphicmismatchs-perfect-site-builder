@@ -115,6 +115,8 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   `publishedJSON(P.json)` (those items removed from every array, any depth) before rendering; the dev server and editor
   keep them. `groupItems(items, field)` → `[{ name, slug, count, items }]` (slug = `slugify`, alphabetical);
   `sortItems(items, 'a,-b')` (empty last); `rssFeed`, `feedFields`.
+  `slugify`, `sortItems`, `groupItems` (and `at`) live in `lib/items.js`, which the page runtime loads; content.js
+  re-exports them and is never loaded by published pages.
 - `Canvas.sortBy` / `groupBy` (one page per group, scope item = the group; output `<page>/<group slug>.html`) / `feed`
   (`<page>/feed.xml`, newest 50, needs `siteUrl`; `ctx.feeds` → `<link rel="alternate">` on every page) / `feedTitle`.
   `ctx.repeatItems[id]` replaces a Repeat's items (runtime `setItems`). `Repeat.url`: live items, see `GPSB.setItems`.

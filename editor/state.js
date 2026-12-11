@@ -283,9 +283,14 @@ export const PRESETS = {
   Image: () => newNode('Image', [{ type: 'Image', props: { element: 'img' } }]),
   'Raw Image': () => newNode('Raw Image', [{ type: 'RawImage', props: {} }]),
   Text: () => Object.assign(newNode('Text', [{ type: 'Text', props: {} }, { type: 'ContentSizeFitter', props: { vertical: 'preferred' } }]), { rect: rect({ size: [240, 30] }) }), // grows with its text
+  // the theme's primary colour and button text style when the project has them; as wide as its label, in any layout
   Button: () => {
-    const b = Object.assign(newNode('Button', [{ type: 'Image', props: { color: '#ffffff', radius: 4 } }, { type: 'Button', props: {} }]), { rect: rect({ size: [160, 30] }) });
-    b.children.push(Object.assign(newNode('Text', [{ type: 'Text', props: { text: 'Button', size: 14, align: 'center', valign: 'middle' } }]), { rect: rect(stretch) }));
+    const t = S.P.project.tokens ?? {}, color = (k, f) => (t.colors?.[k] ? '$' + k : f), ts = t.textStyles?.button ? { textStyle: 'button' } : { size: 15, weight: 600 };
+    const b = Object.assign(newNode('Button', [{ type: 'Image', props: { color: color('primary', '#3b5bfd'), radius: 8 } }, { type: 'Button', props: { transition: 'none' } },
+      { type: 'HorizontalLayoutGroup', props: { padding: [22, 22, 0, 0], childAlignment: 'middle-center' } }, { type: 'ContentSizeFitter', props: { horizontal: 'preferred' } },
+      { type: 'Style', props: { css: 'transition: filter .15s; cursor: pointer;', hover: 'filter: brightness(1.08);' } }]), { rect: rect({ size: [120, 44] }) });
+    b.children.push(Object.assign(newNode('Label', [{ type: 'Text', props: { text: 'Button', ...ts, color: color('onPrimary', '#ffffff'), align: 'center', valign: 'middle', wrap: false } },
+      { type: 'ContentSizeFitter', props: { horizontal: 'preferred' } }]), { rect: rect({ size: [60, 20] }) }));
     return b;
   },
   Link: () => Object.assign(newNode('Link', [{ type: 'Text', props: { text: 'Link', color: '#2060ff' } }, { type: 'Link', props: {} }]), { rect: rect({ size: [160, 30] }) }),
