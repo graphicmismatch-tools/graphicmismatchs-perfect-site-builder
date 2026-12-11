@@ -48,7 +48,7 @@ The page switcher in the toolbar (and File ▸ Page, and the Hierarchy's page me
   the Audit then lists them as broken).
 
 The **Pages** folder of the Project window lists the same pages, with folders for names like `blog/hello`. The home
-page comes first and the open page has a dot. Double-click one to open it. Right-click it to rename, duplicate, set it
+page comes first, the open page has a dot, and a collection page shows how many pages it makes (`post (12)`). Double-click one to open it. Right-click it to rename, duplicate, set it
 as home or delete it. Drag it onto a folder to move it there; links to it follow. Selecting one shows its title,
 description, address and how many links point to it in the Inspector.
 

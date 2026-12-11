@@ -7,6 +7,9 @@ in a Unity-style editor and it writes plain HTML, CSS and JS.
 
 Start here if you want to build a site.
 
+- [Using the site builder](using-the-builder.md): one walkthrough of pages, prefabs, collections and Markdown posts,
+  bindings and Repeat, redirects, the audit, preview, build and the render API, linking to the guides below.
+
 1. [Getting started](getting-started.md): install, create a project, build your first page, publish it.
 2. [The editor](editor.md): the panels, tools, menus and shortcuts.
 3. [Layout](layout.md): RectTransforms, anchors and pivots, layout groups, scroll views, Canvas Scaler, responsive
