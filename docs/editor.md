@@ -47,6 +47,11 @@ The page switcher in the toolbar (and File ▸ Page, and the Hierarchy's page me
 - **Delete…:** lists the links that point to the page and offers to point them at another page instead (or leave them:
   the Audit then lists them as broken).
 
+The **Pages** folder of the Project window lists the same pages, with folders for names like `blog/hello`. The home
+page comes first and the open page has a dot. Double-click one to open it. Right-click it to rename, duplicate, set it
+as home or delete it. Drag it onto a folder to move it there; links to it follow. Selecting one shows its title,
+description, address and how many links point to it in the Inspector.
+
 ### Hierarchy
 
 The page tree. Click to select, Ctrl/Shift-click to select several, drag to reparent or reorder, F2 to rename.
@@ -98,9 +103,9 @@ When several objects are selected, the Inspector shows the first one, and RectTr
 
 ### Project
 
-Your project's files: Assets, Prefabs, Components, Behaviours, Extensions and Animations.
+Your project's files: Assets, Pages, Prefabs, Components, Behaviours, Extensions and Animations.
 - Drag files in from your desktop to import them. Drag assets out onto the Scene, Hierarchy or Inspector.
-- **+ ▾** creates a folder, JSON file, component, behaviour script, extension component or animation clip from a
+- **+ ▾** creates a folder, page, JSON file, component, behaviour script, extension component or animation clip from a
   template.
 - Double-click a script, component or JSON file to edit it in the built-in code editor. You can also edit files in
   your own editor; gpsb reloads them when they change.

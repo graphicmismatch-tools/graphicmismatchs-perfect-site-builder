@@ -10,6 +10,8 @@ const I = {
   font: '<path d="M3 13.5L7.2 2.5h1.6L13 13.5M5 9h6" stroke="#d8d8d8" stroke-width="1.5"/>',
   text: '<path d="M3.5 1.5h6l3 3v10h-9z" fill="#4a4a4a" stroke="#bdbdbd"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="#bdbdbd"/>',
   file: '<path d="M3.5 1.5h6l3 3v10h-9z" fill="#444" stroke="#999"/><path d="M9.5 1.5v3h3" stroke="#999"/>',
+  page: '<path d="M3.5 1.5h6l3 3v10h-9z" fill="#3b4a5e" stroke="#9fb7d8"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" stroke="#9fb7d8"/>',
+  home: '<path d="M2 7.5L8 2l6 5.5M3.8 6v7.5h8.4V6" fill="#3b4a5e" stroke="#9fb7d8"/><path d="M6.5 13.5v-4h3v4" stroke="#9fb7d8"/>',
   prefab: '<path d="M8 1.5l6 3.3v6.4L8 14.5l-6-3.3V4.8z" fill="#2d5fa3" stroke="#9cc2ff"/><path d="M2 4.8l6 3.3 6-3.3M8 8.1v6.4" stroke="#9cc2ff"/>',
   extension: '<path d="M2.5 3.5h4v1.2a1.3 1.3 0 1 0 2.6 0V3.5h4.4v4.4h-1.2a1.3 1.3 0 1 0 0 2.6h1.2v4h-11z" fill="#6a4a8c" stroke="#d2b4f5"/>',
   component: '<path d="M2.5 5.5h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3h-9z" fill="#2f7d6d" stroke="#7fe0c8"/>',

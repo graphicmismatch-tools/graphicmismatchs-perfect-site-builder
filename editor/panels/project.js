@@ -1,16 +1,19 @@
 // Project window: folder tree, breadcrumb, search, thumbnail grid, import, create, rename, delete, drag out.
 // Emits 'asset-select' with a project-relative path ('assets/img/a.png', 'components/Card.html',
-// 'behaviours/Spin.js', 'animations/Intro.anim.json', or a folder 'assets/img/').
+// 'behaviours/Spin.js', 'animations/Intro.anim.json', 'pages/about.json', or a folder 'assets/img/').
+// Pages: the site's pages (folders from names like blog/news); open, rename, duplicate, set as home, delete, and drag
+// one onto a folder to move it there (links follow).
 import * as S from '../state.js';
 import { h, menu, fmtSize, hidden, setDragAsset } from '../fields.js';
 import { icon } from '../icons.js';
+import { newPageDialog, renamePageDialog, duplicatePageDialog, setHomePage, deletePage } from '../pages.js';
 import { openCode, createClip, uniqueName, renamePath, deletePath, behaviourTemplate, behaviourTemplateTS, componentTemplate, extensionTemplate, extensionTemplateTS, validName } from '../files.js';
 
-const ROOTS = { assets: 'Assets', prefabs: 'Prefabs', components: 'Components', behaviours: 'Behaviours', extensions: 'Extensions', animations: 'Animations' };
+const ROOTS = { assets: 'Assets', pages: 'Pages', prefabs: 'Prefabs', components: 'Components', behaviours: 'Behaviours', extensions: 'Extensions', animations: 'Animations' };
 const OPENABLE = ['component', 'behaviour', 'extension', 'json', 'text', 'file'];
 let el, treeEl, gridEl, crumbs, footPath, searchEl, slider, fileIn;
 let cur = 'assets', selPath = null, size = 72, query = '', renaming = false, pending = false, M = { items: [], folders: new Set() };
-const expanded = new Set(['assets']);
+const expanded = new Set(['assets', 'pages']);
 try { size = +localStorage.gpsbTile || 72; cur = localStorage.gpsbFolder || 'assets'; } catch {}
 
 export function mount(root) {
@@ -34,6 +37,21 @@ export function mount(root) {
   gridEl.onclick = e => { if (e.target === gridEl) { selPath = null; mark(); } };
   gridEl.oncontextmenu = e => { if (e.target === gridEl) { e.preventDefault(); createMenu(e.clientX, e.clientY); } };
 
+  // a page dragged onto a Pages folder moves there (renamed blog/<name>; links follow)
+  const pageTarget = e => { const f = e.target.closest?.('[data-folder]')?.dataset.folder; return f === 'pages' || f?.startsWith('pages/') ? f : null; };
+  el.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('application/x-gpsb-page') || !pageTarget(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    el.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+    e.target.closest('[data-folder]').classList.add('drop');
+  });
+  el.addEventListener('drop', e => {
+    const name = e.dataTransfer.getData('application/x-gpsb-page'), f = name && pageTarget(e);
+    if (!f) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    el.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+    movePage(name, f);
+  });
   // OS file drops import into the folder under the pointer (or the current one)
   el.addEventListener('dragover', e => {
     if (!e.dataTransfer.types.includes('Files')) return;
@@ -52,7 +70,7 @@ export function mount(root) {
   });
   el.addEventListener('keydown', keys);
 
-  for (const ev of ['assets', 'anim', 'load']) S.on(ev, draw);
+  for (const ev of ['assets', 'anim', 'load', 'page']) S.on(ev, draw);
   S.on('asset-ping', p => reveal(p));
   S.on('selection', () => { if (S.S.selection.length && selPath) { selPath = null; mark(); } });
   draw();
@@ -70,13 +88,18 @@ function model() {
     if (hidden(a.path)) continue;
     items.push({ path: 'assets/' + a.path, name: segs.at(-1), dir: join('assets', segs.slice(0, -1).join('/')), kind: a.type === 'other' ? 'file' : a.type, size: a.size, drag: a.path, ren: 'asset' });
   }
-  for (const f of folders) if (f !== 'assets') items.push({ path: f + '/', name: f.split('/').pop(), dir: parentDir(f), kind: 'folder', folder: f, ren: 'folder' });
+  for (const n of Object.keys(P.pages)) {
+    const segs = n.split('/');
+    for (let i = 1; i < segs.length; i++) folders.add('pages/' + segs.slice(0, i).join('/'));
+    items.push({ path: `pages/${n}.json`, name: n === 'index' ? 'index (home)' : segs.at(-1), dir: join('pages', segs.slice(0, -1).join('/')), kind: n === 'index' ? 'home' : 'page', page: n, drag: n, ren: 'page' });
+  }
+  for (const f of folders) if (f !== 'assets' && f !== 'pages') items.push({ path: f + '/', name: f.split('/').pop(), dir: parentDir(f), kind: 'folder', folder: f, ren: f.startsWith('pages/') ? null : 'folder' });
   for (const n of Object.keys(P.components)) items.push({ path: `components/${n}.html`, name: n, dir: 'components', kind: 'component', ren: 'component', comp: 'component:' + n });
   for (const [n, b] of Object.entries(P.behaviours)) items.push({ path: b.path, name: n, dir: 'behaviours', kind: 'behaviour', ren: 'behaviour', comp: 'behaviour:' + n });
   for (const [n, e] of Object.entries(P.extensions ?? {})) items.push({ path: e.path, name: n, dir: 'extensions', kind: 'extension', ren: 'extension', comp: n });
   for (const n of Object.keys(P.prefabs ?? {})) items.push({ path: `prefabs/${n}.prefab.json`, name: n, dir: 'prefabs', kind: 'prefab', drag: 'prefab:' + n, ren: 'prefab' });
   for (const n of Object.keys(P.clips)) items.push({ path: `animations/${n}.anim.json`, name: n, dir: 'animations', kind: 'anim', drag: n, ren: 'anim' });
-  const cmp = (a, b) => (a.kind === 'folder') !== (b.kind === 'folder') ? (a.kind === 'folder' ? -1 : 1) : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  const cmp = (a, b) => (a.kind === 'folder') !== (b.kind === 'folder') ? (a.kind === 'folder' ? -1 : 1) : (a.kind === 'home') !== (b.kind === 'home') ? (a.kind === 'home' ? -1 : 1) : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
   items.sort(cmp);
   return { items, folders };
 }
@@ -108,7 +131,7 @@ function drawTree() {
     return out;
   };
   const sub = k => [...M.folders].filter(f => parentDir(f) === k).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  treeEl.replaceChildren(...row('assets', 'Assets', 0, sub('assets')), ...Object.keys(ROOTS).slice(1).flatMap(k => row(k, ROOTS[k], 0, [])));
+  treeEl.replaceChildren(...row('assets', 'Assets', 0, sub('assets')), ...Object.keys(ROOTS).slice(1).flatMap(k => row(k, ROOTS[k], 0, sub(k))));
 }
 
 function drawCrumbs() {
@@ -132,6 +155,7 @@ function drawGrid() {
   const its = visible();
   gridEl.replaceChildren(...its.map(tile));
   if (!its.length) gridEl.append(h('div', { class: 'pj-empty' }, query ? 'No results' : cur.startsWith('assets') ? 'Drop images, video, audio, JSON or fonts here to import them.' : `Empty. Use + to create one.`));
+  for (const t of gridEl.querySelectorAll('.pi[data-page]')) t.classList.toggle('cur', t.dataset.page === S.S.page);
   footPath.textContent = selPath ?? `${its.length} item(s)`;
 }
 
@@ -140,6 +164,7 @@ function tile(it) {
   const t = h('div', { class: 'pi', tabindex: 0, draggable: 'true', 'data-path': it.path, title: it.size != null ? `${it.path}\n${fmtSize(it.size)}` : it.path },
     h('div', { class: 'pi-th' + (it.kind === 'image' ? ' checker' : '') }, preview(it)), nm);
   if (it.kind === 'folder') t.dataset.folder = it.folder;
+  if (it.page) { t.dataset.page = it.page; t.title = `${it.page}${it.page === 'index' ? ' (home page)' : ''}\nDouble-click to open; drag onto a folder to move it`; }
   t.onclick = () => select(it);
   t.ondblclick = () => openItem(it);
   nm.ondblclick = e => { e.stopPropagation(); select(it); startRename(it); };
@@ -147,6 +172,7 @@ function tile(it) {
   t.ondragstart = e => {
     if (it.kind === 'folder') return e.preventDefault();
     const dt = e.dataTransfer;
+    if (it.page) { dt.setData('application/x-gpsb-page', it.page); dt.setData('text/plain', it.page); dt.effectAllowed = 'move'; return; }
     if (it.drag != null) { dt.setData('application/x-gpsb-asset', it.drag); setDragAsset({ kind: it.kind, value: it.drag }); }
     if (it.comp) dt.setData('application/x-gpsb-component', it.comp);
     dt.setData('text/plain', it.drag ?? it.path);
@@ -187,6 +213,7 @@ function openItem(it) {
   if (OPENABLE.includes(it.kind)) return openCode(it.path);
   if (it.kind === 'anim') { S.S.anim.clip = it.name; S.emit('anim'); S.emit('show-tab', 'animation'); return; }
   if (it.kind === 'prefab') return S.openPrefab(it.name);
+  if (it.page) { S.setPage(it.page); return draw(); }
   open(S.assetUrl(it.drag), '_blank');
 }
 
@@ -207,6 +234,8 @@ const targetPath = (it, v) => ({
 }[it.ren]());
 
 function startRename(it) {
+  if (it.page) return renamePageDialog(it.page); // links to it follow
+  if (!it.ren) return;
   const t = gridEl.querySelector(`[data-path="${CSS.escape(it.path)}"]`);
   if (!t) return;
   renaming = true;
@@ -247,6 +276,8 @@ function startRename(it) {
 }
 
 async function remove(it) {
+  if (it.page) return deletePage(it.page);
+  if (it.folder?.startsWith('pages/')) return S.log('A page folder goes away with its last page: move or delete its pages.', 'warn');
   if (it.kind === 'prefab') {
     const uses = S.prefabUses(it.name);
     if (confirm(`Delete prefab ${it.name}?${uses ? `\n${uses} instance(s) will show as missing (Unpack them first to keep their objects).` : ''}\nThe file is removed on the next save.`)) S.deletePrefab(it.name);
@@ -261,6 +292,7 @@ async function remove(it) {
 }
 
 async function create(kind) {
+  if (kind === 'page') return newPageDialog(cur.startsWith('pages/') ? cur.slice(6) + '/' : '');
   const P = S.S.P, dir = cur.startsWith('assets') ? cur : 'assets', sub = dir.slice(7);
   const used = rel => P.assets.some(a => a.path === rel || a.path.startsWith(rel + '/'));
   let path;
@@ -303,6 +335,7 @@ function createMenu(x, y) {
   menu([
     { label: 'Folder', action: () => create('folder') },
     '-',
+    { label: 'Page…', action: () => create('page') },
     { label: 'JSON File', action: () => create('json') },
     { label: 'Component', action: () => create('component') },
     { label: 'Behaviour Script', action: () => create('behaviour') },
@@ -317,6 +350,15 @@ function createMenu(x, y) {
 }
 
 function itemMenu(it, x, y) {
+  if (it.page) return menu([
+    { label: 'Open', action: () => openItem(it) },
+    { label: 'Rename…', action: () => renamePageDialog(it.page) },
+    { label: 'Duplicate…', action: () => duplicatePageDialog(it.page) },
+    { label: 'Set as Home Page', action: () => setHomePage(it.page), disabled: it.page === 'index' },
+    { label: 'Delete…', action: () => deletePage(it.page), disabled: Object.keys(S.S.P.pages).length < 2 },
+    '-',
+    { label: 'Copy Link Name', action: () => navigator.clipboard?.writeText(it.page).then(() => S.log(`Copied ${it.page}: use it as a link's Href`)) },
+  ], x, y);
   menu([
     { label: it.kind === 'folder' ? 'Open' : OPENABLE.includes(it.kind) ? 'Open in Editor' : it.kind === 'anim' ? 'Open in Animation Window' : it.kind === 'prefab' ? 'Open Prefab' : 'Open in New Tab', action: () => openItem(it) },
     ...(it.kind === 'prefab' ? [{ label: 'Add to Page', action: () => S.instantiate(it.name) }] : []),
@@ -370,4 +412,14 @@ function keys(e) {
   else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'f') searchEl.focus();
   else return;
   e.preventDefault(); e.stopPropagation();
+}
+
+// pages/<folder>: a page keeps its own name in the new folder (index stays the home page)
+function movePage(name, folder) {
+  if (name === 'index') return S.log('The home page stays at the top: Set as Home Page on another page first.', 'warn');
+  const to = join(folder.slice(6), name.split('/').pop());
+  if (to === name) return;
+  if (S.S.P.pages[to]) return S.log(`A page named ${to} exists`, 'warn');
+  if (!confirm(`Move "${name}" to ${to}? Its address becomes ${to}.html and links to it follow. This clears the undo history.`)) return;
+  if (S.renamePage(name, to)) { selPath = `pages/${to}.json`; setFolder(folder); }
 }

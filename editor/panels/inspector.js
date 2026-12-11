@@ -490,8 +490,10 @@ function assetMeta(p) {
   if (p.startsWith('components/')) { const n = p.slice(11, -5); return S.S.P.components[n] && { kind: 'component', name: n }; }
   if (p.startsWith('behaviours/')) { const n = Object.keys(S.S.P.behaviours).find(k => S.S.P.behaviours[k].path === p); return n && { kind: 'behaviour', name: n }; }
   if (p.startsWith('animations/')) { const n = p.slice(11, -10); return S.S.P.clips[n] && { kind: 'anim', name: n }; }
+  if (p.startsWith('pages/')) { const n = p.slice(6, -5); return S.S.P.pages[n] && { kind: n === 'index' ? 'home' : 'page', name: n }; }
+  if (p.startsWith('prefabs/')) { const n = p.slice(8, -12); return S.S.P.prefabs?.[n] && { kind: 'prefab', name: n }; }
 }
-const KIND_NAME = { image: 'Image', video: 'Video', audio: 'Audio', json: 'JSON', font: 'Font', text: 'Text', file: 'File', component: 'Custom Component', behaviour: 'Behaviour Script', anim: 'Animation Clip', folder: 'Folder' };
+const KIND_NAME = { image: 'Image', video: 'Video', audio: 'Audio', json: 'JSON', font: 'Font', text: 'Text', file: 'File', component: 'Custom Component', behaviour: 'Behaviour Script', anim: 'Animation Clip', folder: 'Folder', page: 'Page', home: 'Home Page', prefab: 'Prefab' };
 const EDITABLE = ['json', 'text', 'component', 'behaviour', 'anim', 'file'];
 
 function renderAsset(p) {
@@ -509,7 +511,21 @@ function renderAsset(p) {
   const usage = (...parts) => hint.append(h('b', {}, 'Usage'), h('div', {}, ...parts));
   const sizeOf = text => { if (m.size == null) info.textContent += ` · ${fmtSize(new Blob([text]).size)}`; };
 
-  if (m.kind === 'folder') {
+  if (m.kind === 'page' || m.kind === 'home') {
+    const t = S.S.P.pages[m.name], c = t.components?.find(x => x.type === 'Canvas')?.props ?? {};
+    const links = S.retargetPageLinks(m.name, '', { dry: true }).filter(l => l.page !== m.name).length;
+    body.append(h('div', { class: 'as-kv' }, ...kv({ Title: c.title || '—', Description: c.description || '—', Address: m.name === 'index' ? '/' : `${m.name}.html`, 'Links to it': links, ...(c.collection ? { Collection: c.collection } : {}) })));
+    body.append(h('button', { class: 'btn', onclick: () => S.setPage(m.name) }, m.name === S.S.page ? 'Open (current page)' : 'Open'));
+    usage('Link to it with the Href ', code(m.name), '. Right-click it in the Project window to rename, duplicate, set as home or delete; drag it onto a folder to move it. Links follow.');
+  } else if (m.kind === 'prefab') {
+    const uses = S.prefabUses(m.name);
+    body.append(h('div', { class: 'as-kv' }, ...kv({ Instances: uses })));
+    body.append(h('button', { class: 'btn', onclick: () => S.openPrefab(m.name) }, 'Open Prefab'), ' ', h('button', { class: 'btn', onclick: () => S.instantiate(m.name) }, 'Add to Page'));
+    usage('Drag it into the Scene or Hierarchy to add an instance. Edits to the prefab show in every instance.');
+  } else if (m.kind === 'folder' && p.startsWith('pages/')) {
+    const n = Object.keys(S.S.P.pages).filter(x => x.startsWith(p.slice(6))).length;
+    body.append(h('div', { class: 'in-note' }, `${n} page(s), published under ${p.slice(6)}`));
+  } else if (m.kind === 'folder') {
     const dir = p.slice(7, -1), items = S.S.P.assets.filter(a => a.path.startsWith(dir + '/') && !hidden(a.path));
     body.append(h('div', { class: 'in-note' }, `${items.length} file(s), ${fmtSize(items.reduce((s, a) => s + a.size, 0))}`));
     usage('Drop files here in the Project window to import them into ', code(`assets/${dir}/`));

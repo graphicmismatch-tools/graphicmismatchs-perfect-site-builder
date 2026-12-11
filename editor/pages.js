@@ -50,7 +50,8 @@ function pageDialog({ title, value, ok, layout = false, note = '' }, onOk) {
 
 const freeName = base => { let n = base, i = 2; while (S.S.P.pages[n]) n = `${base}-${i++}`; return n; };
 
-export const newPageDialog = () => pageDialog({ title: 'New Page', value: freeName('page'), ok: 'Create', layout: true }, (name, layout) => { S.newPage(name, layout); });
+// dir: a folder for it ('blog/'), from the Project window's Pages folder
+export const newPageDialog = dir => pageDialog({ title: 'New Page', value: freeName((typeof dir === 'string' ? dir : '') + 'page'), ok: 'Create', layout: true }, (name, layout) => { S.newPage(name, layout); });
 export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageLinks(name, '', { dry: true }).length; return pageDialog({ title: `Rename "${name}"`, value: name, ok: 'Rename',
   note: `${n ? `The ${n} link${n > 1 ? 's' : ''} to this page ${n > 1 ? 'are' : 'is'} updated` : 'No links point to this page'}. Renaming clears the undo history.` }, to => (to === name ? true : S.renamePage(name, to))); };
 export const duplicatePageDialog = (name = S.S.page) => pageDialog({ title: `Duplicate "${name}"`, value: freeName(`${name}-copy`), ok: 'Duplicate' }, to => S.duplicatePage(name, to));
