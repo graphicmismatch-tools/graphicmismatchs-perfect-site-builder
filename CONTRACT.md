@@ -82,8 +82,8 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
 ## Content pages
 
 - Flowing layout: a layout group on the Canvas stacks top-level sections (children are `position: relative`) and the
-  page grows with its content. Presets `Section`, `Content Column`, `Text Block`, `Markdown`; File ▸ New Flowing
-  Page (`newPage(name, 'flow')`). `LayoutElement.maxWidth` in a vertical layout: `width: 100%` + auto side margins.
+  page grows with its content. Presets `Section`, `Content Column`, `Text Block`, `Markdown`; New Page
+  (`newPage(name, 'flow')`, the default; `startPage(title, free)` in `lib/sections.js` makes its Canvas). `LayoutElement.maxWidth` in a vertical layout: `width: 100%` + auto side margins.
 - `Markdown` (`lib/markdown.js` `markdown(src, { href, asset, html })`): `text` or a `.md`/`.txt` asset (`src`;
   `ctx.text` holds text assets ≤ 512 KB from `loadProject`); links go through `ctx.href`, relative images through
   `ctx.asset`, headings get slug ids, raw HTML is escaped unless `html`.
@@ -156,7 +156,7 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   Image `$background` + VerticalLayoutGroup + ContentSizeFitter; content in a 1120px `Container`), built only from
   built-in components and those tokens; rows wrap (`HorizontalLayoutGroup.wrap`, children `LayoutElement` flexible +
   min width); `Phone` breakpoint overrides shrink padding, h1 → h2 and tall pictures. `o`: site, nav, images, texts.
-- Editor: WebObject ▸ UI ▸ Section… (`editor/sectionpicker.js`: previews rendered with `renderPage` in the project's
+- Editor: WebObject ▸ Section from Library… (`editor/sectionpicker.js`: previews rendered with `renderPage` in the project's
   tokens) → `S.insertSection(id)`: after the selected top-level section (else at the end), adding missing tokens from
   Clean. Project Settings ▸ Design Tokens ▸ Theme applies `applyTheme`.
 - `TEMPLATES` { landing, business, portfolio, blog: { name, desc, theme } } and `templateFiles(id, name, theme)` →
@@ -643,10 +643,15 @@ view(id) breakpoints() editNames() setBreakpoint(name) setBreakpoints(list) isOv
 edit(label, fn, { kind, ids, merge, files })   undo() redo()
 setProp(id, path, value, opts)     // ALWAYS use this for property edits (record mode hooks in);
                                    // opts.label groups many setProps into one undo step (drags, presets)
-select(ids, additive) setTool(t) PRESETS PRESET_GROUPS (submenus of WebObject ▸ UI: Widgets) create(preset, parentId) addNode(node, parentId, index)
+select(ids, additive) setTool(t) PRESETS PRESET_GROUPS (WebObject submenus: Shapes, Widgets) addNode(node, parentId, index)
+create(preset | node, parentId, { nest })  // LEAF types (Text, Image, Button, InputField, …) take no new children:
+                                           // inserts after them unless nest; staggers 24px in free parents
 deleteNodes(ids) duplicate(ids) cloneTree(node) reparent(id, newParentId, index) addComponent(id, type) removeComponent(id, i) moveComponent(id, i, to)
 // cloneTree: fresh ids, internal references remapped; remove/moveComponent keep <Type>[n] override/track paths on the same component
-setPage(name) newPage(name) previewHTML(editor) generatedCode() setPlaying(bool)
+validPageName(name) newPage(name, template = 'flow' | 'blank') renamePage(from, to) duplicatePage(name, to)
+retargetPageLinks(from, to)  // href props + overrides, NavigationMenu items, Markdown and Text links; marks files dirty
+// editor/pages.js: page dialogs and pageActions() (shared by File ▸ Page, the page switcher and the Hierarchy menu)
+setPage(name) previewHTML(editor) generatedCode() setPlaying(bool)
 api.get/put/del/rename/build   save() build() upload(file, dir) load() reloadMeta()
 ```
 

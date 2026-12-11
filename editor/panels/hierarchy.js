@@ -1,6 +1,7 @@
 // Hierarchy: page (scene) tree with selection, drag & drop reparenting, inline rename, copy/paste, asset drops.
 import * as S from '../state.js';
-import { menu, menuAt, createItems, newPagePrompt, deletePage, buildSite, prefabItems } from './toolbar.js';
+import { menu, menuAt, createItems, buildSite, prefabItems } from './toolbar.js';
+import { pageActions } from '../pages.js';
 import { shortcut as sc } from '../preferences.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -208,9 +209,7 @@ const sceneMenu = () => [
   { label: 'Save', shortcut: sc('save'), action: S.save },
   { label: 'Build Site', action: buildSite },
   '-',
-  { label: 'New Page…', action: () => newPagePrompt() },
-  { label: 'New Flowing Page…', action: () => newPagePrompt('flow') },
-  { label: `Delete Page "${S.S.page}"…`, action: () => deletePage(), disabled: Object.keys(S.S.P.pages).length < 2 },
+  ...pageActions(),
   '-',
   { label: 'Expand All', action: () => { collapsed.clear(); render(); } },
   { label: 'Collapse All', action: () => { for (const [n] of S.walk(S.root())) if (n.children.length && n !== S.root()) collapsed.add(n.id); render(); } },
@@ -232,7 +231,7 @@ function rowMenu(onRow) {
     { label: 'Select Children', action: () => S.select(S.selected().flatMap(n => [...S.walk(n)].slice(1).map(([c]) => c.id))), disabled: !a?.children.length },
     { label: a && !a.active ? 'Set Active' : 'Set Inactive', action: () => { const v = !a.active; S.selected().forEach(n => S.setProp(n.id, 'active', v)); }, disabled: !sel || a === S.root() },
     '-',
-    { label: onRow ? 'Create Empty Child' : 'Create Empty', action: () => S.create('Create Empty', pid) },
+    { label: onRow ? 'Create Empty Child' : 'Create Empty', action: () => S.create('Create Empty', pid, { nest: true }) },
     { label: 'UI', sub: createItems(pid) },
     '-',
     ...prefabItems(a),

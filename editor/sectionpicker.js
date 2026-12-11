@@ -1,4 +1,4 @@
-// Insert Section window (WebObject ▸ Section…): the section library (lib/sections.js) as live previews in the
+// Insert Section window (WebObject ▸ UI ▸ Section from Library…): the section library (lib/sections.js) as live previews in the
 // project's own theme, by category. A click inserts one into the page after the selected section.
 import * as S from './state.js';
 import { h } from './fields.js';

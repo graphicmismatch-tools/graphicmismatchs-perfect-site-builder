@@ -46,7 +46,7 @@ The project opens in the editor. Later you can reopen it from the Hub, or from F
    - In the RectTransform, click the anchor preset square and pick **top centre**. Hold Alt while clicking to move
      the object there too. Now it stays centred at the top however wide the window is.
 3. **Add a button.** Choose WebObject ▸ Button. Change its label (the Text child) to "About".
-4. **Make the button go somewhere.** Create a second page with File ▸ New Page… and name it `about`. Go back to
+4. **Make the button go somewhere.** Create a second page with File ▸ Page ▸ New Page…, name it `about` and pick Free. Go back to
    `index` with the page switcher in the toolbar. Select the button and, under Button ▸ On Click (), click **+**.
    Leave the target empty (the button itself), pick **Node.Navigate** and type `about` as the argument.
 5. **Try it.** Press Play (Ctrl+P). The Web view runs the page the way visitors will see it. Click the button.

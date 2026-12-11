@@ -8,6 +8,7 @@ import { openProjectSettings } from '../settings.js';
 import { openPackageManager } from '../packages.js';
 import { openSectionPicker } from '../sectionpicker.js';
 import { openFind } from '../find.js';
+import { pageActions } from '../pages.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d ? `<path d="${d}"/>` : ''}${extra}</svg>`;
@@ -83,13 +84,26 @@ const customNode = name => {
   return Object.assign(n, { name, components: [{ type, props: S.propsOf({ type, props: {} }) }], rect: { ...n.rect, size: [300, 200] } });
 };
 // WebObject create entries (presets except Create Empty + custom components) under parentId.
+// WebObject menu: the everyday objects first, the rest in groups ([label, preset] pairs; label defaults to the preset)
+const BASIC = ['Text', 'Text Block', 'Image', 'Button', 'Link', 'Panel'];
+const GROUPS = {
+  Layout: [['Empty Section', 'Section'], 'Content Column', 'Horizontal Layout', 'Vertical Layout', 'Grid Layout', 'Scroll View', 'Scrollbar'],
+  Media: ['Raw Image', 'Video', 'Audio', 'IFrame', 'Markdown'],
+  Forms: ['Input Field', 'Dropdown', 'Toggle', 'Slider', 'Contact Form'],
+  Data: ['Repeat'],
+};
 export function createItems(parentId) {
   const customs = Object.keys(S.S.P?.components ?? {});
+  const item = x => { const [label, k] = Array.isArray(x) ? x : [x, x]; return { label, action: () => S.create(k, parentId) }; };
+  const listed = new Set(['Create Empty', ...BASIC, ...Object.values(GROUPS).flat().map(x => (Array.isArray(x) ? x[1] : x)), ...Object.values(S.PRESET_GROUPS).flat()]);
+  const rest = Object.keys(S.PRESETS).filter(k => !listed.has(k)); // presets added later still show up
   return [
-    { label: 'Section…', action: () => openSectionPicker() }, '-',
-    ...Object.keys(S.PRESETS).filter(k => k !== 'Create Empty' && !Object.values(S.PRESET_GROUPS).flat().includes(k)).map(k => ({ label: k, action: () => S.create(k, parentId) })),
-    '-', ...Object.entries(S.PRESET_GROUPS).map(([g, ks]) => ({ label: g, sub: ks.map(k => ({ label: k, action: () => S.create(k, parentId) })) })),
-    ...(customs.length ? ['-', ...customs.map(n => ({ label: n, action: () => S.addNode(customNode(n), parentId) }))] : []),
+    { label: 'Section from Library…', action: () => openSectionPicker() }, '-',
+    ...BASIC.map(item), '-',
+    ...Object.entries(GROUPS).map(([g, ks]) => ({ label: g, sub: ks.map(item) })),
+    ...Object.entries(S.PRESET_GROUPS).map(([g, ks]) => ({ label: g, sub: ks.map(item) })),
+    ...(rest.length ? [{ label: 'More', sub: rest.map(item) }] : []),
+    ...(customs.length ? ['-', { label: 'Custom Components', sub: customs.map(n => ({ label: n, action: () => S.create(customNode(n), parentId) })) }] : []),
   ];
 }
 // Prefab submenu for the active node: create one from it, or work with the instance it belongs to
@@ -121,21 +135,6 @@ function historyItems() {
   h.undo.slice(0, 25).forEach((l, i) => out.push({ label: l, action: () => S.jump(-(i + 1)) }));
   if (h.undo.length > 25) out.push({ label: `… ${h.undo.length - 25} older`, disabled: true });
   return out.length > 1 ? out : [{ label: 'Nothing to undo', disabled: true }];
-}
-export function newPagePrompt(template = 'blank') {
-  const name = prompt('New page name (letters, digits, - and _):', 'page' + (Object.keys(S.S.P.pages).length + 1))?.trim();
-  if (!name) return;
-  if (!/^[\w-]+$/.test(name)) return S.log(`Invalid page name "${name}"`, 'error');
-  S.newPage(name, template);
-}
-export function deletePage(name = S.S.page) {
-  const names = Object.keys(S.S.P.pages);
-  if (names.length < 2) return S.log('Cannot delete the only page', 'warn');
-  if (!confirm(`Delete page "${name}"? The file is removed on the next save.`)) return;
-  delete S.S.P.pages[name];
-  S.S.dirty.add(`pages/${name}.json`);
-  S.setPage(name !== S.S.page ? S.S.page : names.includes('index') && name !== 'index' ? 'index' : names.find(n => n !== name));
-  S.log(`Deleted page ${name}`);
 }
 let building = false, refreshFiles = () => {};
 export async function buildSite() {
@@ -179,9 +178,7 @@ function componentItems() {
 }
 const MENUS = {
   File: () => [
-    { label: 'New Page…', action: () => newPagePrompt() },
-    { label: 'New Flowing Page…', action: () => newPagePrompt('flow') },
-    { label: 'Delete Page…', action: () => deletePage(), disabled: Object.keys(S.S.P.pages).length < 2 },
+    { label: 'Page', sub: pageActions() },
     '-',
     { label: 'Save', shortcut: sc('save'), action: S.save },
     { label: 'Build Site', shortcut: sc('build'), action: buildSite },
@@ -225,7 +222,7 @@ const MENUS = {
     const a = S.active();
     return [
       { label: 'Create Empty', action: () => S.create('Create Empty') },
-      { label: 'Create Empty Child', action: () => S.create('Create Empty', a.id), disabled: !a },
+      { label: 'Create Empty Child', action: () => S.create('Create Empty', a.id, { nest: true }), disabled: !a },
       '-',
       ...createItems(a?.id),
       '-',
@@ -336,9 +333,7 @@ export function mount(root) {
       menuAt([
         ...Object.keys(S.S.P.pages).sort().map(n => ({ label: n, checked: n === S.S.page, action: () => S.setPage(n) })),
         '-',
-        { label: 'New Page…', action: () => newPagePrompt() },
-    { label: 'New Flowing Page…', action: () => newPagePrompt('flow') },
-        { label: `Delete "${S.S.page}"…`, action: () => deletePage(), disabled: Object.keys(S.S.P.pages).length < 2 },
+        ...pageActions(),
       ], pageBtn);
     }
   };

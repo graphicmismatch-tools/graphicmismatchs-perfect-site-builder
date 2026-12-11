@@ -6,7 +6,7 @@ sections.
 
 ## Sections
 
-**WebObject ▸ UI ▸ Section…** opens the section library. Each section is shown in your project's own colours and
+**WebObject ▸ UI ▸ Section from Library…** opens the section library. Each section is shown in your project's own colours and
 fonts. Click one to add it to the page, after the section you have selected (or at the end).
 
 | Category | Sections |
@@ -23,7 +23,7 @@ A section is ordinary objects: select any part of it and change it in the Inspec
 Hierarchy. Replace the sample text and pictures (drag an image onto a picture's Image ▸ Sprite), and point the buttons'
 Link ▸ Href at your pages. Make a section you'll reuse into a [prefab](prefabs-and-tokens.md).
 
-Sections are made for **flowing pages** (File ▸ New Flowing Page, and every template page): they stack from top to
+Sections are made for **flowing pages** (the default for File ▸ Page ▸ New Page…, and every template page): they stack from top to
 bottom and the page grows with them. Each one stretches across the window, keeps its content in a readable 1120px
 column, and wraps its rows of cards on narrow screens. On phones (the Phone breakpoint) the padding shrinks, big
 headlines get smaller and tall pictures get shorter.

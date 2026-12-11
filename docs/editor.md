@@ -23,15 +23,27 @@ the Hierarchy draws on top.
 ### Toolbar
 
 - **Menus:**
-  - **File:** new page, new flowing page, delete page, save, build, Project Settings, Project Hub, recent projects.
+  - **File:** Page ▸ New, Rename, Duplicate, Set as Home, Delete (see [Pages](#pages)); save, build, Project Settings, Project Hub, recent projects.
   - **Edit:** undo, redo, undo history, select all, find & replace, rename, duplicate, delete, frame selected,
     breakpoints, play/pause/step, Preferences.
-  - **WebObject:** create objects from presets (Panel, Image, Text, Button, Link, form controls, media, layouts, Scroll
-    View, Section, Markdown, Repeat, …) and your custom components; Align / Distribute; prefabs.
+  - **WebObject:** Section from Library…, the basics (Text, Text Block, Image, Button, Link, Panel), then submenus:
+    Layout, Media, Forms, Data, Shapes, Widgets, and your custom components; Align / Distribute; prefabs. A new object
+    goes into the selected object, but a Text, Image, Button and other objects that hold no children get it as the next
+    sibling instead (Create Empty Child always nests). In a free-placed parent each new object is offset from the last so
+    they don't pile up at one spot.
   - **Component:** add a component to the selected object.
   - **Window:** the [Package Manager](packages.md) (npm packages), reopen closed panels, switch or save layouts.
 - **Tools:** View (Q), Move (W), Rotate (E), Scale (R), Rect (T).
 - **Play** runs the page with its scripts and animations. **Page switcher.** **Build Site.**
+
+### Pages
+
+The page switcher in the toolbar (and File ▸ Page, and the Hierarchy's page menu) has:
+- **New Page…:** a name and a layout. *Flowing* (the default) stacks sections down the page, which grows with its
+  content; *Free* is a fixed-size board you place objects on by hand. Use `/` for folders: `blog/hello` is published
+  as `blog/hello.html`. Names use letters, digits, `-` and `_`.
+- **Rename…:** links to the page (Button and Link targets, navigation menus, Markdown links, links in text) follow it.
+- **Duplicate…**, **Set as Home** (it becomes `index`; the old home page is renamed and its links follow), **Delete**.
 
 ### Hierarchy
 
@@ -43,6 +55,8 @@ object inactive, or make a prefab. Prefab instances are shown in blue.
 
 The real page, rendered live as it will be built.
 - Drag objects to move them, or use the handles of the current tool. The Rect tool (T) resizes from edges and corners.
+- Text that doesn't fit its box gets a **dashed red outline** (Scene view only). Make the box bigger, or give it a
+  Content Size Fitter so it grows with its text, as new Text objects have.
 - The **anchor gizmo** (four small triangles) shows where the selected object is anchored. Drag it to re-anchor.
 - **Snapping:** turn on Snap in the Scene toolbar, or hold Ctrl while dragging, to snap to the grid increment.
 - **Smart guides** snap moved objects to their neighbours' edges and centres. Hold Alt to ignore them.

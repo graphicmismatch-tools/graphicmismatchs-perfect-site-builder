@@ -23,7 +23,7 @@ import { registerComponent, unregisterComponent, extensionNames, builtins } from
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
 import { newNode, walk, getComponent } from './lib/node.js';
 import { expandPrefabs } from './lib/prefab.js';
-import { templateFiles, TEMPLATES } from './lib/sections.js';
+import { templateFiles, TEMPLATES, startPage } from './lib/sections.js';
 import { languagesOf, languageOptions } from './lib/i18n.js';
 import { auditSite } from './lib/audit.js';
 import * as pm from './pm.js';
@@ -483,8 +483,7 @@ export async function create(root, template = 'empty', theme) {
     return;
   }
   await fsp.writeFile(path.join(root, 'project.json'), JSON.stringify({ name: path.basename(root) }, null, 2));
-  const canvas = newNode('Canvas', [{ type: 'Canvas', props: { title: path.basename(root) } }, { type: 'CanvasScaler', props: {} }]);
-  await fsp.writeFile(path.join(root, 'pages/index.json'), JSON.stringify(canvas, null, 2));
+  await fsp.writeFile(path.join(root, 'pages/index.json'), JSON.stringify(startPage(path.basename(root)), null, 2)); // a flowing page
 }
 
 // ---------- user config: project registry + editor preferences (shared by every project and port) ----------

@@ -342,6 +342,22 @@ function swap(f) {
   if (!fitted) { fitted = true; frameCanvas(); }
   S.emit('preview-ready');
 }
+// Edit mode: outline text that doesn't fit its box (a fixed-size Text whose words run out of it), so it's noticed
+// before visitors do. Not in Play mode, never in the built page.
+function markOverflow() {
+  const w = win;
+  if (!w || S.S.playing) return;
+  try {
+    const d = w.document;
+    if (!d.getElementById('gpsb-overflow')) d.head.append(Object.assign(d.createElement('style'), { id: 'gpsb-overflow',
+      textContent: '[data-gpsb-overflow] { outline: 2px dashed #e5534b !important; outline-offset: -2px; }' }));
+    for (const t of d.querySelectorAll('.gpsb-text')) {
+      const el = t.parentElement, a = t.getBoundingClientRect(), b = el.getBoundingClientRect();
+      const over = !!t.textContent.trim() && b.height > 0 && (a.bottom > b.bottom + 2 || a.right > b.right + 2 || a.top < b.top - 2);
+      if (over !== el.hasAttribute('data-gpsb-overflow')) el.toggleAttribute('data-gpsb-overflow', over);
+    }
+  } catch { /* the frame is being replaced */ }
+}
 const rebuildLater = () => { clearTimeout(propsTimer); propsTimer = setTimeout(() => (drag ? rebuildLater() : rebuild()), 300); };
 
 // ---------- picking ----------
@@ -813,10 +829,12 @@ export function mount(root) {
       const n = S.node(id);
       if (n) try { GPSB.applyNode(n, S.parentOf(id)); } catch (e) { console.warn(e); }
     }
+    requestAnimationFrame(markOverflow);
     if (!S.S.playing) rebuildLater(); // playing: keep the running page, patch only
   });
   S.on('frame', frameSel);
   S.on('preview-ready', () => editingText() && endTextEdit()); // the preview was rebuilt under the edited text
+  S.on('preview-ready', () => { markOverflow(); win?.document.fonts?.ready.then(markOverflow); }); // web fonts change text size
   S.on('align', align);
   S.on('tool', () => { hotKey = null; });
   S.on('page', () => { hover = null; });

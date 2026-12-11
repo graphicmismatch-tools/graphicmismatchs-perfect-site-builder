@@ -4,7 +4,7 @@ import { componentDef, withDefaults, builtins, registerComponent, unregisterComp
 import { renderDocument, makeCtx, collectionItems, collectionScope } from '/lib/render.js';
 import * as iconSet from '/lib/icons.js';
 import { setIcons } from '/lib/widgets.js';
-import { sectionById, missingTokens, applyTheme } from '/lib/sections.js';
+import { sectionById, missingTokens, applyTheme, startPage } from '/lib/sections.js';
 import { languagesOf, languageOptions, langKey, isLangKey } from '/lib/i18n.js';
 import { expandPrefabs, collapsePrefabs, overrideKey, bakeInstance, unpackInstance, OWN } from '/lib/prefab.js';
 
@@ -278,7 +278,7 @@ export const PRESETS = {
   Panel: () => Object.assign(newNode('Panel', [{ type: 'Image', props: { color: '#ffffffc0' } }]), { rect: rect(stretch) }),
   Image: () => newNode('Image', [{ type: 'Image', props: { element: 'img' } }]),
   'Raw Image': () => newNode('Raw Image', [{ type: 'RawImage', props: {} }]),
-  Text: () => Object.assign(newNode('Text', [{ type: 'Text', props: {} }]), { rect: rect({ size: [200, 50] }) }),
+  Text: () => Object.assign(newNode('Text', [{ type: 'Text', props: {} }, { type: 'ContentSizeFitter', props: { vertical: 'preferred' } }]), { rect: rect({ size: [240, 30] }) }), // grows with its text
   Button: () => {
     const b = Object.assign(newNode('Button', [{ type: 'Image', props: { color: '#ffffff', radius: 4 } }, { type: 'Button', props: {} }]), { rect: rect({ size: [160, 30] }) });
     b.children.push(Object.assign(newNode('Text', [{ type: 'Text', props: { text: 'Button', size: 14, align: 'center', valign: 'middle' } }]), { rect: rect(stretch) }));
@@ -516,7 +516,23 @@ export function addNode(n, parentId = root().id, index) {
   select(n.id);
   return n;
 }
-export const create = (preset, parentId) => addNode(PRESETS[preset](), parentId);
+// Objects whose element holds its own content (text, a control, media): a new object made while one is selected goes
+// next to it, not inside it (no <div> inside a <button> or inside a paragraph). Create Empty Child still nests.
+const LEAF = new Set(['Text', 'Button', 'Link', 'InputField', 'Dropdown', 'Toggle', 'Slider', 'Markdown', 'Video', 'Audio', 'IFrame', 'HTML', 'Icon', 'Shape', 'SVG', 'RawImage', 'VideoEmbed', 'Map', 'NavigationMenu', 'SocialLinks', 'Countdown', 'Divider', 'Accordion', 'Gallery']);
+export const isLeaf = n => !!n?.components?.some(c => LEAF.has(c.type));
+const hasLayout = n => !!n?.components?.some(c => def(c.type)?.childStyle);
+// preset: a PRESETS name or a node. parentId: where it was asked for (usually the selection).
+export function create(preset, parentId, { nest = false } = {}) {
+  const n = typeof preset === 'string' ? PRESETS[preset]() : preset;
+  let p = node(parentId) ?? root(), at;
+  if (!nest) while (p !== root() && isLeaf(p) && parentOf(p.id)) { const q = parentOf(p.id); at = q.children.indexOf(p) + 1; p = q; }
+  // in a free (non-layout) parent, don't stack on top of a sibling at the same spot: step down and right
+  if (!hasLayout(p) && n.rect) {
+    const same = r => r && JSON.stringify([r.anchorMin, r.anchorMax, r.pos]) === JSON.stringify([n.rect.anchorMin, n.rect.anchorMax, n.rect.pos]);
+    for (let i = 0; i < 50 && p.children.some(c => same(c.rect)); i++) n.rect.pos = [n.rect.pos[0] + 24, n.rect.pos[1] + 24];
+  }
+  return addNode(n, p.id, at);
+}
 
 export function deleteNodes(ids = S.selection) {
   ids = ids.filter(id => id !== root().id && id !== stageRoot()?.id && !(node(id)?._inst && structureLocked(id)));
@@ -613,17 +629,65 @@ function changeComponents(id, label, change) {
 // ---------- pages ----------
 export function setPage(name) { if (!S.P.pages[name]) return; S.collectionItem = 0; if (S.prefabEdit) { S.prefabEdit = null; refreshInstances(); } S.page = name; S.selection = []; emit('page'); emit('structure'); emit('selection'); }
 // template: 'blank' (free layout) | 'flow' (sections stack vertically and the page grows with its content)
-export function newPage(name, template = 'blank') {
+export function newPage(name, template = 'flow') {
+  if (!validPageName(name)) return log(`"${name}" is not a valid page name: letters, digits, - and _, with / for folders`, 'error');
   if (S.P.pages[name] || S.P.errors?.some(e => e.file === `pages/${name}.json`)) return log(`Page ${name} exists`, 'warn');
-  const canvas = newNode('Canvas', [{ type: 'Canvas', props: { title: name } }, { type: 'CanvasScaler', props: {} }]);
-  if (template === 'flow') {
-    canvas.components.push({ type: 'VerticalLayoutGroup', props: { controlWidth: true, expandWidth: true } });
-    const sec = PRESETS.Section(), col = PRESETS['Content Column'](), h1 = PRESETS['Text Block'](), p = PRESETS['Text Block']();
-    h1.name = 'Heading'; Object.assign(h1.components[0].props, { text: name, tag: 'h1', size: 40, weight: 'bold', lineHeight: 1.2 });
-    col.children.push(h1, p); sec.children.push(col); canvas.children.push(sec);
-  }
+  const canvas = startPage(name.split('/').pop(), template === 'blank');
   S.P.pages[name] = canvas; S.dirty.add(`pages/${name}.json`);
   setPage(name);
+}
+
+export const validPageName = name => /^[\w-]+(\/[\w-]+)*$/.test(name);
+// Point links at page `from` to `to` everywhere: href props (and their breakpoint / language overrides), Navigation
+// Menu items, Markdown and rich-text links. `from/<slug>` (a collection item) follows too. Returns how many changed.
+export function retargetPageLinks(from, to) {
+  const re = new RegExp(`^${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|#|/)`);
+  const fix = v => (typeof v === 'string' && re.test(v) ? v.replace(re, to) : v);
+  const inText = (t, open, close) => t.replace(new RegExp(`(${open})([^${close}]*)`, 'g'), (m, o, h) => o + fix(h));
+  let changed = 0;
+  for (const [t, file] of trees()) {
+    let hit = false;
+    const set = (o, k, v) => { if (v !== o[k]) { o[k] = v; hit = true; changed++; } };
+    for (const [n] of walk(t)) {
+      for (const c of n.components ?? []) {
+        const d = def(c.type), p = c.props ?? {};
+        for (const [k, sc] of Object.entries(d?.props ?? {})) {
+          if (typeof p[k] !== 'string') continue;
+          if (sc.type === 'href') set(p, k, fix(p[k]));
+          for (const o of Object.values(n.overrides ?? {})) for (const ok of Object.keys(o)) if (sc.type === 'href' && ok.endsWith(`${c.type}.${k}`)) set(o, ok, fix(o[ok]));
+        }
+        if (c.type === 'NavigationMenu' && typeof p.items === 'string') set(p, 'items', p.items.split('\n').map(l => { const i = l.indexOf('|'); return i < 0 ? l : `${l.slice(0, i + 1)} ${fix(l.slice(i + 1).trim())}`; }).join('\n'));
+        if (c.type === 'Markdown' && typeof p.text === 'string') set(p, 'text', inText(p.text, '\\]\\(\\s*', ')\\s'));
+        if (c.type === 'Text' && typeof p.text === 'string') set(p, 'text', inText(p.text, 'href="', '"'));
+      }
+    }
+    if (hit) S.dirty.add(file);
+  }
+  return changed;
+}
+// Rename a page (pages/a.json -> pages/b.json, nested names allowed) and update the links to it. Not undoable: the
+// undo history is cleared, as it holds snapshots under the old name.
+export function renamePage(from, to) {
+  if (!S.P.pages[from] || from === to) return false;
+  if (!validPageName(to)) return log(`"${to}" is not a valid page name: letters, digits, - and _, with / for folders`, 'error'), false;
+  if (S.P.pages[to]) return log(`A page named ${to} exists`, 'error'), false;
+  if (S.prefabEdit) closePrefab();
+  S.P.pages[to] = S.P.pages[from]; delete S.P.pages[from];
+  S.dirty.add(`pages/${from}.json`); S.dirty.add(`pages/${to}.json`); // the old file is deleted on save
+  const n = retargetPageLinks(from, to);
+  undoStack.length = redoStack.length = 0;
+  if (S.page === from) S.page = to;
+  emit('page'); emit('structure'); emit('selection');
+  log(`Renamed page ${from} to ${to}${n ? `; updated ${n} link(s)` : ''}. Save to write the files.`);
+  return true;
+}
+export function duplicatePage(name, to) {
+  if (!S.P.pages[name] || S.P.pages[to] || !validPageName(to)) return false;
+  const t = cloneTree(S.P.pages[name]), c = getComponent(t, 'Canvas');
+  if (c?.props?.title) c.props.title = `${c.props.title} (copy)`;
+  S.P.pages[to] = t; S.dirty.add(`pages/${to}.json`);
+  setPage(to);
+  return true;
 }
 
 // ---------- preview / generated code ----------

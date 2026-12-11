@@ -170,7 +170,7 @@ Record mode works as in Unity. Press the red button, then move things in the Sce
 
 ## Content pages
 
-- **File ▸ New Flowing Page** starts a page whose sections stack and grow with their content. It has a centred content
+- **File ▸ Page ▸ New Page…** starts a flowing page by default: one whose sections stack and grow with their content. It has a centred content
   column and text that wraps, for articles, docs and marketing copy. Add more with WebObject ▸ Section / Content
   Column / Text Block / Markdown.
 - **Markdown** renders a `.md` file or inline text: headings, lists, tables, code, links to pages and images from assets.

@@ -74,7 +74,7 @@ now.
 ## Flowing pages
 
 A page laid out entirely by hand has a fixed height (Canvas ▸ Height, 0 = one screen). For articles and long pages,
-use **File ▸ New Flowing Page…**. Its Canvas has a vertical layout group, so its **Sections** stack from the top and
+use a **flowing** page (the default in File ▸ Page ▸ New Page…). Its Canvas has a vertical layout group, so its **Sections** stack from the top and
 the page grows with its content. Add more with WebObject ▸ Section, Content Column, Text Block and Markdown.
 
 You can mix both styles: a flowing page can contain a hand-placed hero section, and any object can hold a layout
