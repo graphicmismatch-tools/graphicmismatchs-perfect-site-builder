@@ -6,6 +6,7 @@
 import * as S from '../state.js';
 import { h, menu, fmtSize, hidden, setDragAsset } from '../fields.js';
 import { icon } from '../icons.js';
+import { collectionItems } from '/lib/render.js';
 import { newPageDialog, renamePageDialog, duplicatePageDialog, setHomePage, deletePage } from '../pages.js';
 import { openCode, createClip, uniqueName, renamePath, deletePath, behaviourTemplate, behaviourTemplateTS, componentTemplate, extensionTemplate, extensionTemplateTS, validName } from '../files.js';
 
@@ -91,7 +92,9 @@ function model() {
   for (const n of Object.keys(P.pages)) {
     const segs = n.split('/');
     for (let i = 1; i < segs.length; i++) folders.add('pages/' + segs.slice(0, i).join('/'));
-    items.push({ path: `pages/${n}.json`, name: n === 'index' ? 'index (home)' : segs.at(-1), dir: join('pages', segs.slice(0, -1).join('/')), kind: n === 'index' ? 'home' : 'page', page: n, drag: n, ren: 'page' });
+    let count = null; // a collection template: how many pages it makes
+    if (S.getComponent(P.pages[n], 'Canvas')?.props?.collection) try { count = collectionItems(P.pages[n], S.ctx())?.length ?? 0; } catch { /* bad data: the Audit says */ }
+    items.push({ path: `pages/${n}.json`, name: (n === 'index' ? 'index (home)' : segs.at(-1)) + (count != null ? ` (${count})` : ''), count, dir: join('pages', segs.slice(0, -1).join('/')), kind: n === 'index' ? 'home' : 'page', page: n, drag: n, ren: 'page' });
   }
   for (const f of folders) if (f !== 'assets' && f !== 'pages') items.push({ path: f + '/', name: f.split('/').pop(), dir: parentDir(f), kind: 'folder', folder: f, ren: f.startsWith('pages/') ? null : 'folder' });
   for (const n of Object.keys(P.components)) items.push({ path: `components/${n}.html`, name: n, dir: 'components', kind: 'component', ren: 'component', comp: 'component:' + n });
@@ -164,7 +167,7 @@ function tile(it) {
   const t = h('div', { class: 'pi', tabindex: 0, draggable: 'true', 'data-path': it.path, title: it.size != null ? `${it.path}\n${fmtSize(it.size)}` : it.path },
     h('div', { class: 'pi-th' + (it.kind === 'image' ? ' checker' : '') }, preview(it)), nm);
   if (it.kind === 'folder') t.dataset.folder = it.folder;
-  if (it.page) { t.dataset.page = it.page; t.title = `${it.page}${it.page === 'index' ? ' (home page)' : ''}\nDouble-click to open; drag onto a folder to move it`; }
+  if (it.page) { t.dataset.page = it.page; t.title = `${it.page}${it.page === 'index' ? ' (home page)' : ''}${it.count != null ? `\nA collection template: one page per item (${it.count} now, drafts included)` : ''}\nDouble-click to open; drag onto a folder to move it`; }
   t.onclick = () => select(it);
   t.ondblclick = () => openItem(it);
   nm.ondblclick = e => { e.stopPropagation(); select(it); startRename(it); };

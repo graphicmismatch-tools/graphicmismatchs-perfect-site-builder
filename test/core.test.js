@@ -503,7 +503,21 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   const fsm = await import('node:fs'), seen = new Set();
   const go = f => { if (seen.has(f)) return; seen.add(f); for (const m of fsm.readFileSync(new URL(`../lib/${f}.js`, import.meta.url), 'utf8').matchAll(/(?:^|\n)\s*import\s[^;]*?from\s+'\.\/([\w]+)\.js'|import\('\.\/([\w]+)\.js'\)/g)) if ((m[1] || m[2]) !== 'icons') go(m[1] || m[2]); };
   go('runtime');
+  const { RUNTIME_CORE, RUNTIME_OPTIONAL, modulesOf } = await import('../lib/render.js');
+  for (const m of ['markdown', 'widgets', 'shapes']) go(m); // components.js imports these when the page needs them
   assert.deepEqual([...seen].sort(), [...RUNTIME_MODULES].sort());
+  assert.deepEqual([...RUNTIME_CORE, ...RUNTIME_OPTIONAL].sort(), [...RUNTIME_MODULES].sort());
+  // a page loads only the optional modules its components need, and preloads exactly those
+  const T = (type, props = {}) => ({ id: type + Math.random().toString(36).slice(2, 6), name: type, active: true, rect: defaultRect(), components: type ? [{ type, props }] : [], children: [] });
+  const pageOf = (...kids) => ({ ...T('Canvas'), children: kids });
+  assert.deepEqual(modulesOf(pageOf(T('Text'), T('Button'))), []);
+  assert.deepEqual(modulesOf(pageOf(T('Carousel'))), ['markdown', 'widgets']);
+  assert.deepEqual(modulesOf(pageOf(T('Markdown'), T('Shape'), T('Animator'))), ['anim', 'animator', 'markdown', 'shapes']);
+  assert.deepEqual(modulesOf(pageOf(T('Image', { lightbox: true }))), ['markdown', 'widgets']);
+  const html = renderDocument(pageOf(T('Text'), T('Shape')), makeCtx({ pages: ['index'] })).html;
+  assert.match(html, /id="gpsb-data" data-modules="shapes">/);
+  assert.deepEqual([...html.matchAll(/modulepreload" href="gpsb\/(\w+)\.js/g)].map(m => m[1]).sort(), [...RUNTIME_CORE, 'shapes'].sort());
+  assert.doesNotMatch(renderDocument(pageOf(T('Text')), makeCtx({ editor: true })).html, /data-modules/, 'the editor loads everything');
 }
 // NavigationMenu: a * line lists every page (home first; no 404, no collection templates)
 {

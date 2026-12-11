@@ -494,13 +494,14 @@ async function contentSection(page) {
     title.value = 'Hello Lakes'; title.dispatchEvent(new Event('input'));
     const tags = [...document.querySelectorAll('.cnt-field')].find(f => f.textContent.startsWith('Tags')).querySelector('input');
     tags.value = 'Travel, Water'; tags.dispatchEvent(new Event('input'));
-    document.querySelector('.cnt-status input[type=checkbox]').click(); // draft
+    out.newDraft = posts().at(-1).draft === true; // a new item starts as a draft
+    document.querySelector('.cnt-status input[type=checkbox]').click(); // publish it
     await w(50);
     const it = posts().at(-1);
     out.item = [it.title, it.slug, it.tags.join('/'), it.draft, typeof it.date];
     out.label = document.querySelector('.cnt-status .cnt-say').textContent;
     S.undo(); await w(50);
-    out.undo = posts().at(-1).draft === undefined && posts().length === 7;
+    out.undo = posts().at(-1).draft === true && posts().length === 7;
     document.querySelectorAll('.cnt-head .cnt-btn')[3].click(); // Duplicate
     await w(50);
     out.dup = [posts().length, posts().at(-1).slug];
@@ -509,8 +510,8 @@ async function contentSection(page) {
     return JSON.stringify(out);
   })()`);
   const saved = JSON.parse(fs.readFileSync(path.join(CT, 'assets/data/posts.json'), 'utf8')).posts;
-  check('editor: Content window adds an item (slug follows the title, tags, date), draft toggle, undo, duplicate, save',
-    r === JSON.stringify({ rows: 6, status: 'sppdpp', item: ['Hello Lakes', 'hello-lakes', 'Travel/Water', true, 'string'], label: 'Draft: not on the published site.', undo: true, dup: [8, 'hello-lakes-copy'], dirty: false })
+  check('editor: Content window adds an item (a draft; slug follows the title, tags, date), draft toggle, undo, duplicate, save',
+    r === JSON.stringify({ rows: 6, status: 'sppdpp', newDraft: true, item: ['Hello Lakes', 'hello-lakes', 'Travel/Water', null, 'string'], label: 'On the published site.', undo: true, dup: [8, 'hello-lakes-copy'], dirty: false })
     && saved.length === 8 && saved[6].title === 'Hello Lakes' && saved[7].slug === 'hello-lakes-copy', r + ' / saved ' + saved.length);
   check('editor: content zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }

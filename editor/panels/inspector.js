@@ -100,7 +100,9 @@ function driven(row, id, path) {
   live.push(() => {
     const n = S.view(id), p = S.parentOf(id), by = n ? drivenBy(n, p ? S.view(p.id) : null, S.ctx(), path) : null;
     row.classList.toggle('driven', !!by);
-    if (by) { note.textContent = `(affected by ${by.map(drivenName).join(', ')})`; if (!note.isConnected) row.append(note); } else note.remove();
+    // a driven size: what it is on the page now (the field keeps the stored value, which the fitter or layout replaces)
+    const el = by && /^rect\.size\./.test(path) && S.S.previewWin?.GPSB?.el(id), now = el && Math.round(/\.(x|0)$/.test(path) ? el.offsetWidth : el.offsetHeight);
+    if (by) { note.textContent = `(affected by ${by.map(drivenName).join(', ')}${now ? `: ${now} px now` : ''})`; if (!note.isConnected) row.append(note); } else note.remove();
     for (const i of row.querySelectorAll('input, select, textarea, button')) { // only re-enable what this disabled
       if (by && !i.disabled) { i.disabled = true; i.dataset.driven = '1'; } else if (!by && i.dataset.driven) { i.disabled = false; delete i.dataset.driven; }
     }

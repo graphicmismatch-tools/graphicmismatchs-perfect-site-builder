@@ -381,7 +381,11 @@ Definition shape is documented at the top of that file. `componentDef(type, cust
   (global bindings resolved; `clips` = clips used by Animators, or all clips in editor mode). The tree is written with
   `packTree` (no props/rect fields at their defaults, no `active: true`, empty props dropped; custom components and
   behaviours kept whole) and the runtime restores it with `unpackTree` before anything reads it, so `GPSB.data.tree` has
-  every default filled. `<link rel="modulepreload">` for `RUNTIME_MODULES` (render.js; not in editor mode).
+  every default filled. `<link rel="modulepreload">` for `RUNTIME_CORE` plus the page's `modulesOf(tree)` (render.js;
+  not in editor mode). Optional modules (`RUNTIME_OPTIONAL`: markdown, widgets, shapes, animator, anim) load only when
+  `pageModules(types, lightbox)` (components.js) says so: the build writes them as `data-modules` on `#gpsb-data`;
+  components.js imports markdown/widgets/shapes at top level only if listed (no attribute = editor, Node: all),
+  runtime.js imports animator only if listed. A widget pulls markdown too; an Image with lightbox pulls widgets.
 - `nodeStyle(node, parent, ctx)`, `nodeAttrs(node, ctx)`, `nodeTag`, `propsOf(component, ctx)`, `decl(styleObj)`.
 - `drivenBy(node, parent, ctx, path)` → `[{ type, parent }]` / `[{ textStyle }]` / null: what fixes a number/bool property so
   editing it changes nothing (the Inspector greys such fields out with "(affected by X)").
