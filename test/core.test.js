@@ -1,7 +1,7 @@
 // node test/core.test.js
 import assert from 'node:assert/strict';
 import { rectStyle, rectPixels, reanchor, defaultRect } from '../lib/rect.js';
-import { newNode, getProp, setProp, nodeAtPath, setOverride, clearOverride, isOverridden, withOverrides, effectiveTree, activeBreakpoints, componentPath } from '../lib/node.js';
+import { formatJSON, newNode, getProp, setProp, nodeAtPath, setOverride, clearOverride, isOverridden, withOverrides, effectiveTree, activeBreakpoints, componentPath } from '../lib/node.js';
 import { renderPage, renderDocument, makeCtx, bind, nodeStyle, collectionItems } from '../lib/render.js';
 import { registerComponent, unregisterComponent, componentDef, isExtension } from '../lib/components.js';
 
@@ -425,5 +425,27 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   assert.match(b, /<span class="gpsb-cd-done">Over<\/span>/);
   assert.equal(typeof componentDef('Carousel').methods.next, 'function');
   assert.throws(() => registerComponent('Carousel', {}), /built-in/);
+}
+// classes: unique names are the class; shared names get the object's id, so inserting another object changes nothing
+{
+  const mk = (id, name) => ({ ...newNode(name), id });
+  const pg = mk('root', 'Canvas');
+  pg.children = [mk('aa1', 'Hero'), mk('bb2', 'Card'), mk('cc3', 'Card')];
+  const cls = html => Object.fromEntries([...html.matchAll(/class="([^"]+)" data-gpsb="(\w+)"/g)].map(m => [m[2], m[1]]));
+  const before = cls(renderPage(pg, makeCtx()).body);
+  assert.equal(before.aa1, 'hero');
+  assert.equal(before.bb2, 'card-bb2');
+  pg.children.unshift(mk('dd4', 'Card'));
+  const after = cls(renderPage(pg, makeCtx()).body);
+  assert.equal(after.bb2, 'card-bb2'); assert.equal(after.cc3, 'card-cc3'); assert.equal(after.dd4, 'card-dd4');
+}
+// formatJSON: short plain arrays/objects on one line, round-trips
+{
+  const v = { rect: { pos: [0, 24], size: [240, 30] }, props: { text: 'a', list: [{ a: 1 }] }, gone: undefined, e: [] };
+  const t = formatJSON(v);
+  assert.match(t, /"pos": \[0, 24\]/);
+  assert.match(t, /"rect": \{ "pos": \[0, 24\], "size": \[240, 30\] \}/);
+  assert.deepEqual(JSON.parse(t), JSON.parse(JSON.stringify(v)));
+  assert.ok(t.endsWith('}\n'));
 }
 console.log('core ok');

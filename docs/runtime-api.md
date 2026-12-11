@@ -46,7 +46,13 @@ change copies independently: `GPSB.applyNode(GPSB.nodeFor(el), undefined, el)`.
 | `GPSB.canvas` | The root element (class `gpsb-canvas`). |
 
 Every element also has `data-gpsb="<node id>"` and a CSS class made from its object name, so
-`document.querySelector('.hero-title')` works too.
+`document.querySelector('.hero-title')` works too. When several objects on a page share a name, each one's class gets
+its id as a suffix (`card-k3x9fa`), so adding or moving objects never changes another object's class; renaming an
+object changes its own.
+
+For hooks that code outside the builder relies on (your own CSS or scripts, or a server that takes the site over
+later), set them yourself: **Element ▸ Id** gives an HTML id and **Style ▸ Class Name** adds classes. The builder never
+changes either one, and `data-gpsb` ids never change.
 
 ### Changing things
 

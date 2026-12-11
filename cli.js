@@ -21,7 +21,7 @@ import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionS
 import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
-import { newNode, walk, getComponent } from './lib/node.js';
+import { newNode, walk, getComponent, formatJSON } from './lib/node.js';
 import { expandPrefabs } from './lib/prefab.js';
 import { templateFiles, TEMPLATES, startPage } from './lib/sections.js';
 import { languagesOf, languageOptions } from './lib/i18n.js';
@@ -483,7 +483,7 @@ export async function create(root, template = 'empty', theme) {
     return;
   }
   await fsp.writeFile(path.join(root, 'project.json'), JSON.stringify({ name: path.basename(root) }, null, 2));
-  await fsp.writeFile(path.join(root, 'pages/index.json'), JSON.stringify(startPage(path.basename(root)), null, 2)); // a flowing page
+  await fsp.writeFile(path.join(root, 'pages/index.json'), formatJSON(startPage(path.basename(root)))); // a flowing page
 }
 
 // ---------- user config: project registry + editor preferences (shared by every project and port) ----------

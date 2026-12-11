@@ -2,6 +2,7 @@
 // list and a form, like a CMS. Changes are undoable, saved with the project, and show in the Scene at once.
 // Fields come from <file>.schema.json or are inferred (lib/content.js); drafts and publish dates control what's built.
 import * as S from '../state.js';
+import { formatJSON } from '/lib/node.js';
 import { h, menu, pickAsset, nice, accept } from '../fields.js';
 import { translationFile, translationOf } from '/lib/i18n.js';
 import { findCollections, collectionLabel, fieldsOf, titleOf, statusOf, slugify, sortItems, schemaFile, inferSchema, FIELD_TYPES } from '/lib/content.js';
@@ -229,7 +230,7 @@ export function mount(el) {
     const file = `data/${slugify(name)}.json`;
     if (S.S.P.json[file] !== undefined) return S.log(`assets/${file} exists`, 'warn');
     const body = { [slugify(name).replace(/-/g, '_')]: [{ title: 'First item', slug: 'first-item', date: today() }] };
-    try { await S.api.put(`assets/${file}`, JSON.stringify(body, null, 2)); await S.reloadMeta(); }
+    try { await S.api.put(`assets/${file}`, formatJSON(body)); await S.reloadMeta(); }
     catch (e) { return S.log(`Could not create assets/${file}: ${e.message}`, 'error'); }
     curKey = `${file}|${Object.keys(body)[0]}`; store('Col', curKey); cur = 0;
     S.log(`Created the collection assets/${file}. Make a page show it: Canvas ▸ Collection.`);
@@ -243,7 +244,7 @@ export function mount(el) {
   // a copy of the file as <name>.<code>.json: the pages in that language read it instead (lib/i18n.js)
   async function translate(c, l) {
     const f = translationFile(c.file, l.code);
-    try { await S.api.put(`assets/${f}`, JSON.stringify(S.S.P.json[c.file], null, 2) + '\n'); await S.reloadMeta(); }
+    try { await S.api.put(`assets/${f}`, formatJSON(S.S.P.json[c.file])); await S.reloadMeta(); }
     catch (e) { return S.log(`Could not create assets/${f}: ${e.message}`, 'error'); }
     S.log(`Created assets/${f}: translate its items here; the ${l.name} pages use it`);
     showFile(f, c.path);

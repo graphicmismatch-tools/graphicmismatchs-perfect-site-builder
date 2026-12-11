@@ -336,7 +336,9 @@ Definition shape is documented at the top of that file. `componentDef(type, cust
   `assetVersions` `{path: v}` appends `?v=` to asset URLs (build: content hash; dev server/editor: size+mtime) and is
   passed to the runtime in the page data so it builds identical URLs. Versioned URLs are served `immutable`.
 - `renderPage(root, ctx)` → `{ body, css, data }`; `renderDocument(root, ctx, { name, cssHref })` → `{ html, css }`.
-- Every element: `class="<slug-of-name>"` (unique per page) and `data-gpsb="<node id>"`. Root also has `gpsb-canvas`.
+- Every element: `class="<slug-of-name>"` and `data-gpsb="<node id>"`. Root also has `gpsb-canvas`. A name shared by
+  several nodes on the page gives `<slug>-<slug-of-id>` to each of them, so inserts and moves never change another
+  node's class. Stable hooks for outside code: `Element.id`, `Style.className`, `data-gpsb`.
 - Page data for the runtime: `<script type="application/json" id="gpsb-data">{ tree, clips, pages, behaviours, customs, editor }</script>`
   (tree has defaults filled and global bindings resolved; `clips` = clips used by Animators, or all clips in editor mode).
 - `nodeStyle(node, parent, ctx)`, `nodeAttrs(node, ctx)`, `nodeTag`, `propsOf(component, ctx)`, `decl(styleObj)`.
@@ -593,7 +595,7 @@ in the editor's edit-mode preview), `PageMeta.head` (one page's `<head>`).
 `{ html, css }`; `afterBuild({ out, root, project, pages })` (RSS, search index, upload). Errors fail the build.
 
 **Output contract** (what code added later can rely on):
-- every node element has `data-gpsb="<node id>"` and a class from its name (unique per page); the root has `gpsb-canvas`
+- every node element has `data-gpsb="<node id>"` and a class from its name (id-suffixed when the name is shared); the root has `gpsb-canvas`
 - page data in `<script type="application/json" id="gpsb-data">`; `window.GPSB` (see Page runtime) and `gpsb:ready`
 - unbundled ES modules: `gpsb/*.js` (runtime and lib), `components/<Name>.js`, `behaviours/<Name>.js`, `extensions/<Name>.js`
 - asset URLs always come from `ctx.asset` (`GPSB.ctx.asset` / `GPSB.assets.url` at runtime), never hand-built
@@ -653,6 +655,7 @@ retargetPageLinks(from, to)  // href props + overrides, NavigationMenu items, Ma
 // editor/pages.js: page dialogs and pageActions() (shared by File ▸ Page, the page switcher and the Hierarchy menu)
 setPage(name) previewHTML(editor) generatedCode() setPlaying(bool)
 api.get/put/del/rename/build   save() build() upload(file, dir) load() reloadMeta()
+// save() writes JSON with formatJSON (lib/node.js): like JSON.stringify(v, null, 2), short plain arrays/objects on one line
 ```
 
 - `fitToChildren(ids, axes)` (Inspector ⤢ on Width/Height or Right/Bottom, and Canvas Height): one-shot size that encloses

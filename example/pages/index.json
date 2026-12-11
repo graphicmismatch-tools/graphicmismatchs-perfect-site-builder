@@ -3,31 +3,13 @@
   "name": "Canvas",
   "active": true,
   "rect": {
-    "anchorMin": [
-      0.5,
-      0.5
-    ],
-    "anchorMax": [
-      0.5,
-      0.5
-    ],
-    "pivot": [
-      0.5,
-      0.5
-    ],
-    "pos": [
-      0,
-      0
-    ],
-    "size": [
-      100,
-      100
-    ],
+    "anchorMin": [0.5, 0.5],
+    "anchorMax": [0.5, 0.5],
+    "pivot": [0.5, 0.5],
+    "pos": [0, 0],
+    "size": [100, 100],
     "rotation": 0,
-    "scale": [
-      1,
-      1
-    ]
+    "scale": [1, 1]
   },
   "components": [
     {
@@ -42,12 +24,7 @@
     },
     {
       "type": "CanvasScaler",
-      "props": {
-        "mode": "scale-with-screen",
-        "refWidth": 1440,
-        "refHeight": 900,
-        "match": 0
-      }
+      "props": { "mode": "scale-with-screen", "refWidth": 1440, "refHeight": 900, "match": 0 }
     }
   ],
   "children": [
@@ -56,39 +33,16 @@
       "name": "Nav",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          0,
-          76
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 0],
+        "size": [0, 76],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "Image",
-          "props": {
-            "color": "#0b0c16cc"
-          }
-        },
+        { "type": "Image", "props": { "color": "#0b0c16cc" } },
         {
           "type": "Style",
           "props": {
@@ -99,16 +53,7 @@
         },
         {
           "type": "HorizontalLayoutGroup",
-          "props": {
-            "padding": [
-              64,
-              64,
-              0,
-              0
-            ],
-            "spacing": 8,
-            "childAlignment": "middle-left"
-          }
+          "props": { "padding": [64, 64, 0, 0], "spacing": 8, "childAlignment": "middle-left" }
         }
       ],
       "children": [
@@ -117,46 +62,17 @@
           "name": "Nav Logo",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              36,
-              36
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [36, 36],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "index"
-              }
-            },
-            {
-              "type": "Image",
-              "props": {
-                "sprite": "img/logo.svg",
-                "alt": "Home"
-              }
-            }
+            { "type": "Link", "props": { "href": "index" } },
+            { "type": "Image", "props": { "sprite": "img/logo.svg", "alt": "Home" } }
           ],
           "children": []
         },
@@ -165,31 +81,13 @@
           "name": "Brand",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              340,
-              36
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [340, 36],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -210,39 +108,16 @@
           "name": "Spacer",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              10,
-              10
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [10, 10],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "LayoutElement",
-              "props": {
-                "flexibleWidth": 1
-              }
-            }
+            { "type": "LayoutElement", "props": { "flexibleWidth": 1 } }
           ],
           "children": []
         },
@@ -251,31 +126,13 @@
           "name": "Nav Features",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              100,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [100, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -284,13 +141,7 @@
                 "normal": "#00000000",
                 "highlighted": "#ffffff12",
                 "pressed": "#ffffff22",
-                "onClick": [
-                  {
-                    "target": "features",
-                    "call": "scrollTo",
-                    "arg": ""
-                  }
-                ]
+                "onClick": [{ "target": "features", "call": "scrollTo", "arg": "" }]
               }
             },
             {
@@ -306,11 +157,7 @@
             },
             {
               "type": "Style",
-              "props": {
-                "css": "border-radius: 10px;",
-                "hover": "color: #eef0fa;",
-                "rules": ""
-              }
+              "props": { "css": "border-radius: 10px;", "hover": "color: #eef0fa;", "rules": "" }
             }
           ],
           "children": []
@@ -320,31 +167,13 @@
           "name": "Nav Gallery",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              100,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [100, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -353,13 +182,7 @@
                 "normal": "#00000000",
                 "highlighted": "#ffffff12",
                 "pressed": "#ffffff22",
-                "onClick": [
-                  {
-                    "target": "gallery",
-                    "call": "scrollTo",
-                    "arg": ""
-                  }
-                ]
+                "onClick": [{ "target": "gallery", "call": "scrollTo", "arg": "" }]
               }
             },
             {
@@ -375,11 +198,7 @@
             },
             {
               "type": "Style",
-              "props": {
-                "css": "border-radius: 10px;",
-                "hover": "color: #eef0fa;",
-                "rules": ""
-              }
+              "props": { "css": "border-radius: 10px;", "hover": "color: #eef0fa;", "rules": "" }
             }
           ],
           "children": []
@@ -389,40 +208,16 @@
           "name": "Nav About",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              88,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [88, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "about",
-                "newTab": false
-              }
-            },
+            { "type": "Link", "props": { "href": "about", "newTab": false } },
             {
               "type": "Text",
               "props": {
@@ -450,39 +245,18 @@
           "name": "Nav GitHub",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              104,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [104, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "Link",
-              "props": {
-                "href": "https://github.com/graphicmismatch",
-                "newTab": true
-              }
+              "props": { "href": "https://github.com/graphicmismatch", "newTab": true }
             },
             {
               "type": "Text",
@@ -513,53 +287,23 @@
       "name": "Hero",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          76
-        ],
-        "size": [
-          0,
-          784
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 76],
+        "size": [0, 784],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "CanvasGroup",
-          "props": {}
-        },
+        { "type": "CanvasGroup", "props": {  } },
         {
           "type": "Animator",
-          "props": {
-            "clips": [
-              "HeroIntro"
-            ],
-            "playOn": "start"
-          }
+          "props": { "clips": ["HeroIntro"], "playOn": "start" }
         },
         {
           "type": "behaviour:Typewriter",
-          "props": {
-            "target": "subtitle",
-            "autoplay": false,
-            "speed": 45
-          }
+          "props": { "target": "subtitle", "autoplay": false, "speed": 45 }
         }
       ],
       "children": [
@@ -568,54 +312,21 @@
           "name": "Blob Violet",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.68,
-              0.38
-            ],
-            "anchorMax": [
-              0.68,
-              0.38
-            ],
-            "pivot": [
-              0.68,
-              0.38
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              560,
-              560
-            ],
+            "anchorMin": [0.68, 0.38],
+            "anchorMax": [0.68, 0.38],
+            "pivot": [0.68, 0.38],
+            "pos": [0, 0],
+            "size": [560, 560],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#7c5cff",
-                "radius": 300
-              }
-            },
+            { "type": "Image", "props": { "color": "#7c5cff", "radius": 300 } },
             {
               "type": "Style",
-              "props": {
-                "css": "filter: blur(100px); opacity: .42;",
-                "hover": "",
-                "rules": ""
-              }
+              "props": { "css": "filter: blur(100px); opacity: .42;", "hover": "", "rules": "" }
             },
-            {
-              "type": "behaviour:MouseParallax",
-              "props": {
-                "strength": 40
-              }
-            }
+            { "type": "behaviour:MouseParallax", "props": { "strength": 40 } }
           ],
           "children": []
         },
@@ -624,54 +335,21 @@
           "name": "Blob Mint",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.9,
-              0.8
-            ],
-            "anchorMax": [
-              0.9,
-              0.8
-            ],
-            "pivot": [
-              0.9,
-              0.8
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              380,
-              380
-            ],
+            "anchorMin": [0.9, 0.8],
+            "anchorMax": [0.9, 0.8],
+            "pivot": [0.9, 0.8],
+            "pos": [0, 0],
+            "size": [380, 380],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#3ee6c4",
-                "radius": 200
-              }
-            },
+            { "type": "Image", "props": { "color": "#3ee6c4", "radius": 200 } },
             {
               "type": "Style",
-              "props": {
-                "css": "filter: blur(90px); opacity: .22;",
-                "hover": "",
-                "rules": ""
-              }
+              "props": { "css": "filter: blur(90px); opacity: .22;", "hover": "", "rules": "" }
             },
-            {
-              "type": "behaviour:MouseParallax",
-              "props": {
-                "strength": -28
-              }
-            }
+            { "type": "behaviour:MouseParallax", "props": { "strength": -28 } }
           ],
           "children": []
         },
@@ -680,54 +358,21 @@
           "name": "Blob Pink",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.12,
-              0.15
-            ],
-            "anchorMax": [
-              0.12,
-              0.15
-            ],
-            "pivot": [
-              0.12,
-              0.15
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              420,
-              420
-            ],
+            "anchorMin": [0.12, 0.15],
+            "anchorMax": [0.12, 0.15],
+            "pivot": [0.12, 0.15],
+            "pos": [0, 0],
+            "size": [420, 420],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#ff5c8a",
-                "radius": 200
-              }
-            },
+            { "type": "Image", "props": { "color": "#ff5c8a", "radius": 200 } },
             {
               "type": "Style",
-              "props": {
-                "css": "filter: blur(110px); opacity: .18;",
-                "hover": "",
-                "rules": ""
-              }
+              "props": { "css": "filter: blur(110px); opacity: .18;", "hover": "", "rules": "" }
             },
-            {
-              "type": "behaviour:MouseParallax",
-              "props": {
-                "strength": 18
-              }
-            }
+            { "type": "behaviour:MouseParallax", "props": { "strength": 18 } }
           ],
           "children": []
         },
@@ -736,39 +381,18 @@
           "name": "Copy",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0,
-              0.5
-            ],
-            "anchorMax": [
-              0,
-              0.5
-            ],
-            "pivot": [
-              0,
-              0.5
-            ],
-            "pos": [
-              112,
-              0
-            ],
-            "size": [
-              640,
-              560
-            ],
+            "anchorMin": [0, 0.5],
+            "anchorMax": [0, 0.5],
+            "pivot": [0, 0.5],
+            "pos": [112, 0],
+            "size": [640, 560],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 22,
-                "childAlignment": "middle-left"
-              }
+              "props": { "spacing": 22, "childAlignment": "middle-left" }
             }
           ],
           "children": [
@@ -777,31 +401,13 @@
               "name": "Eyebrow",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  640,
-                  20
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [640, 20],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -823,31 +429,13 @@
               "name": "Title",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  640,
-                  160
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [640, 160],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -877,31 +465,13 @@
               "name": "Subtitle",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  580,
-                  64
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [580, 64],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -930,39 +500,18 @@
               "name": "Buttons",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  640,
-                  56
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [640, 56],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "HorizontalLayoutGroup",
-                  "props": {
-                    "spacing": 14,
-                    "childAlignment": "middle-left"
-                  }
+                  "props": { "spacing": 14, "childAlignment": "middle-left" }
                 }
               ],
               "children": [
@@ -971,41 +520,18 @@
                   "name": "Cta Wrap",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      196,
-                      52
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [196, 52],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
                       "type": "Animator",
-                      "props": {
-                        "clips": [
-                          "ButtonPulse"
-                        ],
-                        "playOn": "hover"
-                      }
+                      "props": { "clips": ["ButtonPulse"], "playOn": "hover" }
                     }
                   ],
                   "children": [
@@ -1014,31 +540,13 @@
                       "name": "Replay Button",
                       "active": true,
                       "rect": {
-                        "anchorMin": [
-                          0,
-                          0
-                        ],
-                        "anchorMax": [
-                          1,
-                          1
-                        ],
-                        "pivot": [
-                          0.5,
-                          0.5
-                        ],
-                        "pos": [
-                          0,
-                          0
-                        ],
-                        "size": [
-                          0,
-                          0
-                        ],
+                        "anchorMin": [0, 0],
+                        "anchorMax": [1, 1],
+                        "pivot": [0.5, 0.5],
+                        "pos": [0, 0],
+                        "size": [0, 0],
                         "rotation": 0,
-                        "scale": [
-                          1,
-                          1
-                        ]
+                        "scale": [1, 1]
                       },
                       "components": [
                         {
@@ -1048,11 +556,7 @@
                             "highlighted": "#8f73ff",
                             "pressed": "#6a4be6",
                             "onClick": [
-                              {
-                                "target": "hero",
-                                "call": "Animator.play",
-                                "arg": "HeroIntro"
-                              }
+                              { "target": "hero", "call": "Animator.play", "arg": "HeroIntro" }
                             ]
                           }
                         },
@@ -1070,22 +574,11 @@
                         },
                         {
                           "type": "Style",
-                          "props": {
-                            "css": "border-radius: 14px;",
-                            "hover": "",
-                            "rules": ""
-                          }
+                          "props": { "css": "border-radius: 14px;", "hover": "", "rules": "" }
                         },
                         {
                           "type": "Shadow",
-                          "props": {
-                            "color": "#7c5cff66",
-                            "distance": [
-                              0,
-                              8
-                            ],
-                            "blur": 22
-                          }
+                          "props": { "color": "#7c5cff66", "distance": [0, 8], "blur": 22 }
                         }
                       ],
                       "children": []
@@ -1097,31 +590,13 @@
                   "name": "Panel Button",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      186,
-                      52
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [186, 52],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -1131,11 +606,7 @@
                         "highlighted": "#ffffff1c",
                         "pressed": "#ffffff2a",
                         "onClick": [
-                          {
-                            "target": "inspector-panel",
-                            "call": "setActive",
-                            "arg": "toggle"
-                          },
+                          { "target": "inspector-panel", "call": "setActive", "arg": "toggle" },
                           {
                             "target": "inspector-panel",
                             "call": "Animator.play",
@@ -1172,31 +643,13 @@
                   "name": "Spin Button",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      150,
-                      52
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [150, 52],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -1206,11 +659,7 @@
                         "highlighted": "#ffffff1c",
                         "pressed": "#ffffff2a",
                         "onClick": [
-                          {
-                            "target": "ring",
-                            "call": "behaviour:Spin.spinFaster",
-                            "arg": ""
-                          }
+                          { "target": "ring", "call": "behaviour:Spin.spinFaster", "arg": "" }
                         ]
                       }
                     },
@@ -1244,31 +693,13 @@
               "name": "Hint",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  600,
-                  22
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [600, 22],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1289,31 +720,13 @@
           "name": "Stage",
           "active": true,
           "rect": {
-            "anchorMin": [
-              1,
-              0.5
-            ],
-            "anchorMax": [
-              1,
-              0.5
-            ],
-            "pivot": [
-              1,
-              0.5
-            ],
-            "pos": [
-              -112,
-              10
-            ],
-            "size": [
-              520,
-              520
-            ],
+            "anchorMin": [1, 0.5],
+            "anchorMax": [1, 0.5],
+            "pivot": [1, 0.5],
+            "pos": [-112, 10],
+            "size": [520, 520],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [],
           "children": [
@@ -1322,45 +735,17 @@
               "name": "Ring",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  470,
-                  470
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [470, 470],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
-                {
-                  "type": "Image",
-                  "props": {
-                    "sprite": "img/ring.svg"
-                  }
-                },
-                {
-                  "type": "behaviour:Spin",
-                  "props": {
-                    "speed": 24
-                  }
-                }
+                { "type": "Image", "props": { "sprite": "img/ring.svg" } },
+                { "type": "behaviour:Spin", "props": { "speed": 24 } }
               ],
               "children": []
             },
@@ -1369,59 +754,23 @@
               "name": "Orbiter",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  13
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  18,
-                  18
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 13],
+                "pos": [0, 0],
+                "size": [18, 18],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
-                {
-                  "type": "Image",
-                  "props": {
-                    "color": "#3ee6c4",
-                    "radius": 9
-                  }
-                },
+                { "type": "Image", "props": { "color": "#3ee6c4", "radius": 9 } },
                 {
                   "type": "Shadow",
-                  "props": {
-                    "color": "#3ee6c4aa",
-                    "distance": [
-                      0,
-                      0
-                    ],
-                    "blur": 10
-                  }
+                  "props": { "color": "#3ee6c4aa", "distance": [0, 0], "blur": 10 }
                 },
                 {
                   "type": "Animator",
-                  "props": {
-                    "clips": [
-                      "Orbit"
-                    ],
-                    "playOn": "start"
-                  }
+                  "props": { "clips": ["Orbit"], "playOn": "start" }
                 }
               ],
               "children": []
@@ -1431,67 +780,30 @@
               "name": "Logo Big",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  170,
-                  170
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [170, 170],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "Image",
-                  "props": {
-                    "sprite": "img/logo.svg",
-                    "alt": "perfect site builder logo"
-                  }
+                  "props": { "sprite": "img/logo.svg", "alt": "perfect site builder logo" }
                 },
                 {
                   "type": "Shadow",
-                  "props": {
-                    "color": "#7c5cff88",
-                    "distance": [
-                      0,
-                      18
-                    ],
-                    "blur": 40
-                  }
+                  "props": { "color": "#7c5cff88", "distance": [0, 18], "blur": 40 }
                 },
                 {
                   "type": "Animator",
-                  "props": {
-                    "clips": [
-                      "LogoWobble"
-                    ],
-                    "playOn": "click"
-                  }
+                  "props": { "clips": ["LogoWobble"], "playOn": "click" }
                 },
                 {
                   "type": "Style",
-                  "props": {
-                    "css": "cursor: pointer;",
-                    "hover": "",
-                    "rules": ""
-                  }
+                  "props": { "css": "cursor: pointer;", "hover": "", "rules": "" }
                 }
               ],
               "children": []
@@ -1501,48 +813,22 @@
               "name": "Chomper",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  1
-                ],
-                "anchorMax": [
-                  0.5,
-                  1
-                ],
-                "pivot": [
-                  0.5,
-                  1
-                ],
-                "pos": [
-                  -170,
-                  -6
-                ],
-                "size": [
-                  64,
-                  64
-                ],
+                "anchorMin": [0.5, 1],
+                "anchorMax": [0.5, 1],
+                "pivot": [0.5, 1],
+                "pos": [-170, -6],
+                "size": [64, 64],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "Image",
-                  "props": {
-                    "sprite": "img/sprite/chomp-0.png",
-                    "alt": "sprite swap demo"
-                  }
+                  "props": { "sprite": "img/sprite/chomp-0.png", "alt": "sprite swap demo" }
                 },
                 {
                   "type": "Animator",
-                  "props": {
-                    "clips": [
-                      "SpriteRun"
-                    ],
-                    "playOn": "start"
-                  }
+                  "props": { "clips": ["SpriteRun"], "playOn": "start" }
                 }
               ],
               "children": []
@@ -1554,40 +840,16 @@
           "name": "Inspector Panel",
           "active": false,
           "rect": {
-            "anchorMin": [
-              0.7,
-              0.2
-            ],
-            "anchorMax": [
-              0.97,
-              0.8
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              0,
-              0
-            ],
+            "anchorMin": [0.7, 0.2],
+            "anchorMax": [0.97, 0.8],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [0, 0],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#151729f0",
-                "radius": 18
-              }
-            },
+            { "type": "Image", "props": { "color": "#151729f0", "radius": 18 } },
             {
               "type": "Style",
               "props": {
@@ -1598,37 +860,17 @@
             },
             {
               "type": "Shadow",
-              "props": {
-                "color": "#000000aa",
-                "distance": [
-                  0,
-                  24
-                ],
-                "blur": 48
-              }
+              "props": { "color": "#000000aa", "distance": [0, 24], "blur": 48 }
             },
-            {
-              "type": "CanvasGroup",
-              "props": {}
-            },
+            { "type": "CanvasGroup", "props": {  } },
             {
               "type": "Animator",
-              "props": {
-                "clips": [
-                  "PanelSlide"
-                ],
-                "playOn": "manual"
-              }
+              "props": { "clips": ["PanelSlide"], "playOn": "manual" }
             },
             {
               "type": "VerticalLayoutGroup",
               "props": {
-                "padding": [
-                  26,
-                  26,
-                  24,
-                  24
-                ],
+                "padding": [26, 26, 24, 24],
                 "spacing": 14,
                 "controlWidth": true,
                 "expandWidth": true
@@ -1641,31 +883,13 @@
               "name": "Panel Kicker",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  16
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [0, 16],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1686,31 +910,13 @@
               "name": "Panel Name",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  30
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [0, 30],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1730,31 +936,13 @@
               "name": "Panel Fields",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  232
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [0, 232],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1779,31 +967,13 @@
               "name": "Panel Close",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  42
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [0, 42],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1813,11 +983,7 @@
                     "highlighted": "#ffffff1c",
                     "pressed": "#ffffff2a",
                     "onClick": [
-                      {
-                        "target": "inspector-panel",
-                        "call": "setActive",
-                        "arg": "false"
-                      }
+                      { "target": "inspector-panel", "call": "setActive", "arg": "false" }
                     ]
                   }
                 },
@@ -1833,11 +999,7 @@
                 },
                 {
                   "type": "Style",
-                  "props": {
-                    "css": "border-radius: 12px;",
-                    "hover": "",
-                    "rules": ""
-                  }
+                  "props": { "css": "border-radius: 12px;", "hover": "", "rules": "" }
                 }
               ],
               "children": []
@@ -1851,46 +1013,19 @@
       "name": "Stats",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          880
-        ],
-        "size": [
-          0,
-          160
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 880],
+        "size": [0, 160],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "Repeat",
-          "props": {
-            "source": "data/site.json",
-            "path": "stats"
-          }
-        },
+        { "type": "Repeat", "props": { "source": "data/site.json", "path": "stats" } },
         {
           "type": "HorizontalLayoutGroup",
-          "props": {
-            "childAlignment": "middle-center",
-            "spacing": 40
-          }
+          "props": { "childAlignment": "middle-center", "spacing": 40 }
         },
         {
           "type": "Style",
@@ -1907,31 +1042,13 @@
           "name": "Stat",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              320,
-              100
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [320, 100],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -1952,45 +1069,19 @@
       "name": "Features",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          1120
-        ],
-        "size": [
-          0,
-          760
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 1120],
+        "size": [0, 760],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "CanvasGroup",
-          "props": {}
-        },
+        { "type": "CanvasGroup", "props": {  } },
         {
           "type": "Animator",
-          "props": {
-            "clips": [
-              "Reveal"
-            ],
-            "playOn": "visible"
-          }
+          "props": { "clips": ["Reveal"], "playOn": "visible" }
         }
       ],
       "children": [
@@ -1999,39 +1090,18 @@
           "name": "Heading",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0
-            ],
-            "anchorMax": [
-              0.5,
-              0
-            ],
-            "pivot": [
-              0.5,
-              0
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              900,
-              140
-            ],
+            "anchorMin": [0.5, 0],
+            "anchorMax": [0.5, 0],
+            "pivot": [0.5, 0],
+            "pos": [0, 0],
+            "size": [900, 140],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 12,
-                "childAlignment": "upper-center"
-              }
+              "props": { "spacing": 12, "childAlignment": "upper-center" }
             }
           ],
           "children": [
@@ -2040,31 +1110,13 @@
               "name": "Heading Kicker",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  20
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 20],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2086,31 +1138,13 @@
               "name": "Heading Title",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  56
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 56],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2133,31 +1167,13 @@
               "name": "Heading Sub",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  30
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 30],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2188,51 +1204,21 @@
           "name": "Grid",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0
-            ],
-            "anchorMax": [
-              0.5,
-              0
-            ],
-            "pivot": [
-              0.5,
-              0
-            ],
-            "pos": [
-              0,
-              200
-            ],
-            "size": [
-              1200,
-              500
-            ],
+            "anchorMin": [0.5, 0],
+            "anchorMax": [0.5, 0],
+            "pivot": [0.5, 0],
+            "pos": [0, 200],
+            "size": [1200, 500],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Repeat",
-              "props": {
-                "source": "data/site.json",
-                "path": "features"
-              }
-            },
+            { "type": "Repeat", "props": { "source": "data/site.json", "path": "features" } },
             {
               "type": "GridLayoutGroup",
               "props": {
-                "cellSize": [
-                  384,
-                  236
-                ],
-                "spacing": [
-                  24,
-                  24
-                ],
+                "cellSize": [384, 236],
+                "spacing": [24, 24],
                 "constraint": "fixedColumns",
                 "count": 3,
                 "childAlignment": "upper-center"
@@ -2245,31 +1231,13 @@
               "name": "Feature Card",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  384,
-                  236
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [384, 236],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2282,14 +1250,7 @@
                 },
                 {
                   "type": "Shadow",
-                  "props": {
-                    "color": "#00000066",
-                    "distance": [
-                      0,
-                      10
-                    ],
-                    "blur": 24
-                  }
+                  "props": { "color": "#00000066", "distance": [0, 10], "blur": 24 }
                 },
                 {
                   "type": "Style",
@@ -2311,31 +1272,13 @@
       "name": "Gallery",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          1920
-        ],
-        "size": [
-          0,
-          740
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 1920],
+        "size": [0, 740],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [],
       "children": [
@@ -2344,39 +1287,18 @@
           "name": "Gallery Heading",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0
-            ],
-            "anchorMax": [
-              0.5,
-              0
-            ],
-            "pivot": [
-              0.5,
-              0
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              900,
-              140
-            ],
+            "anchorMin": [0.5, 0],
+            "anchorMax": [0.5, 0],
+            "pivot": [0.5, 0],
+            "pos": [0, 0],
+            "size": [900, 140],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 12,
-                "childAlignment": "upper-center"
-              }
+              "props": { "spacing": 12, "childAlignment": "upper-center" }
             }
           ],
           "children": [
@@ -2385,31 +1307,13 @@
               "name": "Gallery Heading Kicker",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  20
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 20],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2431,31 +1335,13 @@
               "name": "Gallery Heading Title",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  56
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 56],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2478,31 +1364,13 @@
               "name": "Gallery Heading Sub",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  900,
-                  30
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [900, 30],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -2533,50 +1401,18 @@
           "name": "Gallery Mask",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0,
-              0
-            ],
-            "anchorMax": [
-              0,
-              0
-            ],
-            "pivot": [
-              0,
-              0
-            ],
-            "pos": [
-              120,
-              190
-            ],
-            "size": [
-              664,
-              420
-            ],
+            "anchorMin": [0, 0],
+            "anchorMax": [0, 0],
+            "pivot": [0, 0],
+            "pos": [120, 190],
+            "size": [664, 420],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#151729",
-                "radius": 20
-              }
-            },
-            {
-              "type": "Mask",
-              "props": {}
-            },
-            {
-              "type": "ScrollRect",
-              "props": {
-                "vertical": true
-              }
-            },
+            { "type": "Image", "props": { "color": "#151729", "radius": 20 } },
+            { "type": "Mask", "props": {  } },
+            { "type": "ScrollRect", "props": { "vertical": true } },
             {
               "type": "Style",
               "props": {
@@ -2592,52 +1428,23 @@
               "name": "Gallery Grid",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0,
-                  0
-                ],
-                "anchorMax": [
-                  1,
-                  0
-                ],
-                "pivot": [
-                  0.5,
-                  0
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  458
-                ],
+                "anchorMin": [0, 0],
+                "anchorMax": [1, 0],
+                "pivot": [0.5, 0],
+                "pos": [0, 0],
+                "size": [0, 458],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "GridLayoutGroup",
                   "props": {
-                    "cellSize": [
-                      200,
-                      134
-                    ],
-                    "spacing": [
-                      12,
-                      12
-                    ],
+                    "cellSize": [200, 134],
+                    "spacing": [12, 12],
                     "constraint": "fixedColumns",
                     "count": 3,
-                    "padding": [
-                      16,
-                      16,
-                      16,
-                      16
-                    ]
+                    "padding": [16, 16, 16, 16]
                   }
                 }
               ],
@@ -2647,31 +1454,13 @@
                   "name": "Shot 1",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2699,31 +1488,13 @@
                   "name": "Shot 2",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2751,31 +1522,13 @@
                   "name": "Shot 3",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2803,31 +1556,13 @@
                   "name": "Shot 4",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2855,31 +1590,13 @@
                   "name": "Shot 5",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2907,31 +1624,13 @@
                   "name": "Shot 6",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -2959,31 +1658,13 @@
                   "name": "Shot 7",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -3011,31 +1692,13 @@
                   "name": "Shot 8",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      200,
-                      134
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [200, 134],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -3067,40 +1730,18 @@
           "name": "Media Column",
           "active": true,
           "rect": {
-            "anchorMin": [
-              1,
-              0
-            ],
-            "anchorMax": [
-              1,
-              0
-            ],
-            "pivot": [
-              1,
-              0
-            ],
-            "pos": [
-              -120,
-              190
-            ],
-            "size": [
-              500,
-              420
-            ],
+            "anchorMin": [1, 0],
+            "anchorMax": [1, 0],
+            "pivot": [1, 0],
+            "pos": [-120, 190],
+            "size": [500, 420],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 16,
-                "controlWidth": true,
-                "expandWidth": true
-              }
+              "props": { "spacing": 16, "controlWidth": true, "expandWidth": true }
             }
           ],
           "children": [
@@ -3109,54 +1750,20 @@
               "name": "Video Frame",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  500,
-                  282
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [500, 282],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
-                {
-                  "type": "Image",
-                  "props": {
-                    "color": "#000000",
-                    "radius": 20
-                  }
-                },
-                {
-                  "type": "Mask",
-                  "props": {}
-                },
+                { "type": "Image", "props": { "color": "#000000", "radius": 20 } },
+                { "type": "Mask", "props": {  } },
                 {
                   "type": "Shadow",
-                  "props": {
-                    "color": "#00000088",
-                    "distance": [
-                      0,
-                      14
-                    ],
-                    "blur": 30
-                  }
+                  "props": { "color": "#00000088", "distance": [0, 14], "blur": 30 }
                 }
               ],
               "children": [
@@ -3165,39 +1772,16 @@
                   "name": "Flow Video",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0,
-                      0
-                    ],
-                    "anchorMax": [
-                      1,
-                      1
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      0,
-                      0
-                    ],
+                    "anchorMin": [0, 0],
+                    "anchorMax": [1, 1],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [0, 0],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
-                    {
-                      "type": "Video",
-                      "props": {
-                        "src": "media/flow.mp4"
-                      }
-                    }
+                    { "type": "Video", "props": { "src": "media/flow.mp4" } }
                   ],
                   "children": []
                 },
@@ -3206,31 +1790,13 @@
                   "name": "Video Label",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0,
-                      1
-                    ],
-                    "anchorMax": [
-                      0,
-                      1
-                    ],
-                    "pivot": [
-                      0,
-                      1
-                    ],
-                    "pos": [
-                      14,
-                      -14
-                    ],
-                    "size": [
-                      200,
-                      28
-                    ],
+                    "anchorMin": [0, 1],
+                    "anchorMax": [0, 1],
+                    "pivot": [0, 1],
+                    "pos": [14, -14],
+                    "size": [200, 28],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -3252,12 +1818,7 @@
                         "rules": ""
                       }
                     },
-                    {
-                      "type": "ContentSizeFitter",
-                      "props": {
-                        "horizontal": "preferred"
-                      }
-                    }
+                    { "type": "ContentSizeFitter", "props": { "horizontal": "preferred" } }
                   ],
                   "children": []
                 }
@@ -3268,39 +1829,18 @@
               "name": "Audio Row",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  500,
-                  54
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [500, 54],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "HorizontalLayoutGroup",
-                  "props": {
-                    "spacing": 12,
-                    "childAlignment": "middle-left"
-                  }
+                  "props": { "spacing": 12, "childAlignment": "middle-left" }
                 }
               ],
               "children": [
@@ -3309,31 +1849,13 @@
                   "name": "Chime Button",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      140,
-                      52
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [140, 52],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
                     {
@@ -3342,13 +1864,7 @@
                         "normal": "#7c5cff",
                         "highlighted": "#8f73ff",
                         "pressed": "#6a4be6",
-                        "onClick": [
-                          {
-                            "target": "chime",
-                            "call": "Media.toggle",
-                            "arg": ""
-                          }
-                        ]
+                        "onClick": [{ "target": "chime", "call": "Media.toggle", "arg": "" }]
                       }
                     },
                     {
@@ -3365,22 +1881,11 @@
                     },
                     {
                       "type": "Style",
-                      "props": {
-                        "css": "border-radius: 14px;",
-                        "hover": "",
-                        "rules": ""
-                      }
+                      "props": { "css": "border-radius: 14px;", "hover": "", "rules": "" }
                     },
                     {
                       "type": "Shadow",
-                      "props": {
-                        "color": "#7c5cff66",
-                        "distance": [
-                          0,
-                          8
-                        ],
-                        "blur": 22
-                      }
+                      "props": { "color": "#7c5cff66", "distance": [0, 8], "blur": 22 }
                     }
                   ],
                   "children": []
@@ -3390,47 +1895,19 @@
                   "name": "Chime",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0.5,
-                      0.5
-                    ],
-                    "anchorMax": [
-                      0.5,
-                      0.5
-                    ],
-                    "pivot": [
-                      0.5,
-                      0.5
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      340,
-                      48
-                    ],
+                    "anchorMin": [0.5, 0.5],
+                    "anchorMax": [0.5, 0.5],
+                    "pivot": [0.5, 0.5],
+                    "pos": [0, 0],
+                    "size": [340, 48],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
-                    {
-                      "type": "Audio",
-                      "props": {
-                        "src": "media/chime.mp3",
-                        "controls": true
-                      }
-                    },
+                    { "type": "Audio", "props": { "src": "media/chime.mp3", "controls": true } },
                     {
                       "type": "Style",
-                      "props": {
-                        "css": "color-scheme: dark;",
-                        "hover": "",
-                        "rules": ""
-                      }
+                      "props": { "css": "color-scheme: dark;", "hover": "", "rules": "" }
                     }
                   ],
                   "children": []
@@ -3442,31 +1919,13 @@
               "name": "Media Note",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  500,
-                  48
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [500, 48],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3498,31 +1957,13 @@
       "name": "Components",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          2620
-        ],
-        "size": [
-          0,
-          540
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 2620],
+        "size": [0, 540],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [],
       "children": [
@@ -3531,39 +1972,16 @@
           "name": "Comp Column",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0,
-              0
-            ],
-            "anchorMax": [
-              0,
-              0
-            ],
-            "pivot": [
-              0,
-              0
-            ],
-            "pos": [
-              120,
-              0
-            ],
-            "size": [
-              600,
-              540
-            ],
+            "anchorMin": [0, 0],
+            "anchorMax": [0, 0],
+            "pivot": [0, 0],
+            "pos": [120, 0],
+            "size": [600, 540],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 18
-              }
-            }
+            { "type": "VerticalLayoutGroup", "props": { "spacing": 18 } }
           ],
           "children": [
             {
@@ -3571,31 +1989,13 @@
               "name": "Comp Kicker",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  600,
-                  20
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [600, 20],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3617,31 +2017,13 @@
               "name": "Comp Title",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  600,
-                  96
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [600, 96],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3663,31 +2045,13 @@
               "name": "Comp Body",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  600,
-                  80
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [600, 80],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3715,40 +2079,18 @@
               "name": "Counter",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  260,
-                  58
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [260, 58],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
                   "type": "component:Counter",
-                  "props": {
-                    "label": "Clicks",
-                    "start": 0,
-                    "step": 1
-                  }
+                  "props": { "label": "Clicks", "start": 0, "step": 1 }
                 }
               ],
               "children": []
@@ -3758,31 +2100,13 @@
               "name": "Spin Source",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  600,
-                  190
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [600, 190],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3809,51 +2133,20 @@
           "name": "Posts",
           "active": true,
           "rect": {
-            "anchorMin": [
-              1,
-              0
-            ],
-            "anchorMax": [
-              1,
-              0
-            ],
-            "pivot": [
-              1,
-              0
-            ],
-            "pos": [
-              -120,
-              0
-            ],
-            "size": [
-              500,
-              460
-            ],
+            "anchorMin": [1, 0],
+            "anchorMax": [1, 0],
+            "pivot": [1, 0],
+            "pos": [-120, 0],
+            "size": [500, 460],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "color": "#151729",
-                "radius": 20
-              }
-            },
-            {
-              "type": "Mask",
-              "props": {}
-            },
+            { "type": "Image", "props": { "color": "#151729", "radius": 20 } },
+            { "type": "Mask", "props": {  } },
             {
               "type": "Style",
-              "props": {
-                "css": "border: 1px solid #ffffff10;",
-                "hover": "",
-                "rules": ""
-              }
+              "props": { "css": "border: 1px solid #ffffff10;", "hover": "", "rules": "" }
             }
           ],
           "children": [
@@ -3862,31 +2155,13 @@
               "name": "Posts Title",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0,
-                  0
-                ],
-                "anchorMax": [
-                  0,
-                  0
-                ],
-                "pivot": [
-                  0,
-                  0
-                ],
-                "pos": [
-                  26,
-                  18
-                ],
-                "size": [
-                  300,
-                  32
-                ],
+                "anchorMin": [0, 0],
+                "anchorMax": [0, 0],
+                "pivot": [0, 0],
+                "pos": [26, 18],
+                "size": [300, 32],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -3907,39 +2182,16 @@
               "name": "Posts Scroll",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0,
-                  0
-                ],
-                "anchorMax": [
-                  1,
-                  1
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  32
-                ],
-                "size": [
-                  0,
-                  -64
-                ],
+                "anchorMin": [0, 0],
+                "anchorMax": [1, 1],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 32],
+                "size": [0, -64],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
-                {
-                  "type": "ScrollRect",
-                  "props": {
-                    "vertical": true
-                  }
-                },
+                { "type": "ScrollRect", "props": { "vertical": true } },
                 {
                   "type": "Style",
                   "props": {
@@ -3955,49 +2207,20 @@
                   "name": "Posts List",
                   "active": true,
                   "rect": {
-                    "anchorMin": [
-                      0,
-                      0
-                    ],
-                    "anchorMax": [
-                      1,
-                      0
-                    ],
-                    "pivot": [
-                      0.5,
-                      0
-                    ],
-                    "pos": [
-                      0,
-                      0
-                    ],
-                    "size": [
-                      0,
-                      560
-                    ],
+                    "anchorMin": [0, 0],
+                    "anchorMax": [1, 0],
+                    "pivot": [0.5, 0],
+                    "pos": [0, 0],
+                    "size": [0, 560],
                     "rotation": 0,
-                    "scale": [
-                      1,
-                      1
-                    ]
+                    "scale": [1, 1]
                   },
                   "components": [
-                    {
-                      "type": "Repeat",
-                      "props": {
-                        "source": "data/site.json",
-                        "path": "posts"
-                      }
-                    },
+                    { "type": "Repeat", "props": { "source": "data/site.json", "path": "posts" } },
                     {
                       "type": "VerticalLayoutGroup",
                       "props": {
-                        "padding": [
-                          20,
-                          20,
-                          0,
-                          40
-                        ],
+                        "padding": [20, 20, 0, 40],
                         "spacing": 12,
                         "controlWidth": true,
                         "expandWidth": true
@@ -4010,49 +2233,20 @@
                       "name": "Post",
                       "active": true,
                       "rect": {
-                        "anchorMin": [
-                          0.5,
-                          0.5
-                        ],
-                        "anchorMax": [
-                          0.5,
-                          0.5
-                        ],
-                        "pivot": [
-                          0.5,
-                          0.5
-                        ],
-                        "pos": [
-                          0,
-                          0
-                        ],
-                        "size": [
-                          0,
-                          92
-                        ],
+                        "anchorMin": [0.5, 0.5],
+                        "anchorMax": [0.5, 0.5],
+                        "pivot": [0.5, 0.5],
+                        "pos": [0, 0],
+                        "size": [0, 92],
                         "rotation": 0,
-                        "scale": [
-                          1,
-                          1
-                        ]
+                        "scale": [1, 1]
                       },
                       "components": [
-                        {
-                          "type": "Image",
-                          "props": {
-                            "color": "#1b1e33",
-                            "radius": 14
-                          }
-                        },
+                        { "type": "Image", "props": { "color": "#1b1e33", "radius": 14 } },
                         {
                           "type": "VerticalLayoutGroup",
                           "props": {
-                            "padding": [
-                              18,
-                              18,
-                              14,
-                              14
-                            ],
+                            "padding": [18, 18, 14, 14],
                             "spacing": 4,
                             "controlWidth": true,
                             "expandWidth": true
@@ -4073,31 +2267,13 @@
                           "name": "Post Date",
                           "active": true,
                           "rect": {
-                            "anchorMin": [
-                              0.5,
-                              0.5
-                            ],
-                            "anchorMax": [
-                              0.5,
-                              0.5
-                            ],
-                            "pivot": [
-                              0.5,
-                              0.5
-                            ],
-                            "pos": [
-                              0,
-                              0
-                            ],
-                            "size": [
-                              0,
-                              16
-                            ],
+                            "anchorMin": [0.5, 0.5],
+                            "anchorMax": [0.5, 0.5],
+                            "pivot": [0.5, 0.5],
+                            "pos": [0, 0],
+                            "size": [0, 16],
                             "rotation": 0,
-                            "scale": [
-                              1,
-                              1
-                            ]
+                            "scale": [1, 1]
                           },
                           "components": [
                             {
@@ -4118,31 +2294,13 @@
                           "name": "Post Title",
                           "active": true,
                           "rect": {
-                            "anchorMin": [
-                              0.5,
-                              0.5
-                            ],
-                            "anchorMax": [
-                              0.5,
-                              0.5
-                            ],
-                            "pivot": [
-                              0.5,
-                              0.5
-                            ],
-                            "pos": [
-                              0,
-                              0
-                            ],
-                            "size": [
-                              0,
-                              22
-                            ],
+                            "anchorMin": [0.5, 0.5],
+                            "anchorMax": [0.5, 0.5],
+                            "pivot": [0.5, 0.5],
+                            "pos": [0, 0],
+                            "size": [0, 22],
                             "rotation": 0,
-                            "scale": [
-                              1,
-                              1
-                            ]
+                            "scale": [1, 1]
                           },
                           "components": [
                             {
@@ -4162,31 +2320,13 @@
                           "name": "Post Summary",
                           "active": true,
                           "rect": {
-                            "anchorMin": [
-                              0.5,
-                              0.5
-                            ],
-                            "anchorMax": [
-                              0.5,
-                              0.5
-                            ],
-                            "pivot": [
-                              0.5,
-                              0.5
-                            ],
-                            "pos": [
-                              0,
-                              0
-                            ],
-                            "size": [
-                              0,
-                              20
-                            ],
+                            "anchorMin": [0.5, 0.5],
+                            "anchorMax": [0.5, 0.5],
+                            "pivot": [0.5, 0.5],
+                            "pos": [0, 0],
+                            "size": [0, 20],
                             "rotation": 0,
-                            "scale": [
-                              1,
-                              1
-                            ]
+                            "scale": [1, 1]
                           },
                           "components": [
                             {
@@ -4220,31 +2360,13 @@
               "name": "Posts Fade",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0,
-                  1
-                ],
-                "anchorMax": [
-                  1,
-                  1
-                ],
-                "pivot": [
-                  0.5,
-                  1
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  0,
-                  60
-                ],
+                "anchorMin": [0, 1],
+                "anchorMax": [1, 1],
+                "pivot": [0.5, 1],
+                "pos": [0, 0],
+                "size": [0, 60],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -4267,40 +2389,18 @@
       "name": "Footer",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          3220
-        ],
-        "size": [
-          0,
-          140
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 3220],
+        "size": [0, 140],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
         {
           "type": "Style",
-          "props": {
-            "css": "border-top: 1px solid #ffffff10;",
-            "hover": "",
-            "rules": ""
-          }
+          "props": { "css": "border-top: 1px solid #ffffff10;", "hover": "", "rules": "" }
         }
       ],
       "children": [
@@ -4309,39 +2409,16 @@
           "name": "Footer Logo",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0,
-              0.5
-            ],
-            "anchorMax": [
-              0,
-              0.5
-            ],
-            "pivot": [
-              0,
-              0.5
-            ],
-            "pos": [
-              120,
-              0
-            ],
-            "size": [
-              28,
-              28
-            ],
+            "anchorMin": [0, 0.5],
+            "anchorMax": [0, 0.5],
+            "pivot": [0, 0.5],
+            "pos": [120, 0],
+            "size": [28, 28],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Image",
-              "props": {
-                "sprite": "img/logo.svg"
-              }
-            }
+            { "type": "Image", "props": { "sprite": "img/logo.svg" } }
           ],
           "children": []
         },
@@ -4350,31 +2427,13 @@
           "name": "Footer Text",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0,
-              0.5
-            ],
-            "anchorMax": [
-              0,
-              0.5
-            ],
-            "pivot": [
-              0,
-              0.5
-            ],
-            "pos": [
-              164,
-              0
-            ],
-            "size": [
-              720,
-              24
-            ],
+            "anchorMin": [0, 0.5],
+            "anchorMax": [0, 0.5],
+            "pivot": [0, 0.5],
+            "pos": [164, 0],
+            "size": [720, 24],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -4403,31 +2462,13 @@
           "name": "Footer Credit",
           "active": true,
           "rect": {
-            "anchorMin": [
-              1,
-              0.5
-            ],
-            "anchorMax": [
-              1,
-              0.5
-            ],
-            "pivot": [
-              1,
-              0.5
-            ],
-            "pos": [
-              -120,
-              0
-            ],
-            "size": [
-              360,
-              24
-            ],
+            "anchorMin": [1, 0.5],
+            "anchorMax": [1, 0.5],
+            "pivot": [1, 0.5],
+            "pos": [-120, 0],
+            "size": [360, 24],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {

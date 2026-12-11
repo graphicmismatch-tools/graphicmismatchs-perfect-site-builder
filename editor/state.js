@@ -1,5 +1,5 @@
 // Editor state store. Every panel imports this; see CONTRACT.md "Editor".
-import { findNode, walk, setProp as setPath, getProp, newNode, newId, clone, getComponent, sortBreakpoints, withOverrides, setOverride, clearOverride, isOverridden as overridden, componentPath, nodeAtPath } from '/lib/node.js';
+import { findNode, walk, setProp as setPath, getProp, newNode, newId, clone, getComponent, sortBreakpoints, withOverrides, setOverride, clearOverride, isOverridden as overridden, componentPath, nodeAtPath, formatJSON } from '/lib/node.js';
 import { componentDef, withDefaults, builtins, registerComponent, unregisterComponent, extensionNames } from '/lib/components.js';
 import { renderDocument, makeCtx, collectionItems, collectionScope } from '/lib/render.js';
 import * as iconSet from '/lib/icons.js';
@@ -728,7 +728,7 @@ export async function save() {
     const body = f === 'project.json' ? S.P.project : tree ? collapsePrefabs(tree) // instances are saved as references
       : f.startsWith('animations/') ? S.P.clips[f.slice(11, -10)]
         : f.startsWith('assets/') && f.endsWith('.json') ? S.P.json[f.slice(7)] ?? undefined : undefined; // Content window edits
-    return body === undefined ? undefined : JSON.stringify(body, null, 2);
+    return body === undefined ? undefined : formatJSON(body);
   };
   let ok = 0;
   for (const f of files) {

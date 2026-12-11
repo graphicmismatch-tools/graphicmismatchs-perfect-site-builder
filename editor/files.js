@@ -1,6 +1,7 @@
 // Project file helpers shared by the Inspector and Project panels: templates, create/rename with
 // reference fix-up, and the built-in code editor modal.
 import * as S from './state.js';
+import { formatJSON } from '/lib/node.js';
 import { h, codeKeys } from './fields.js';
 
 export const behaviourTemplate = name => `// ${name}: attach with Add Component > Scripts > ${name}.
@@ -156,7 +157,7 @@ export async function createComponent(name) {
 export async function createClip(name) {
   const clip = clipTemplate(name);
   S.S.P.clips[name] = clip;
-  await S.api.put(`animations/${name}.anim.json`, JSON.stringify(clip, null, 2));
+  await S.api.put(`animations/${name}.anim.json`, formatJSON(clip));
   S.S.dirty.delete(`animations/${name}.anim.json`);
   S.emit('anim');
   S.log(`Created animations/${name}.anim.json`);
@@ -218,7 +219,7 @@ export async function renamePath(from, to, kind) {
     const a = from.slice(11, -10), b = to.slice(11, -10);
     if (S.S.P.clips[b]) throw new Error(`${b} exists`);
     const clip = { ...S.S.P.clips[a], name: b };
-    await S.api.put(to, JSON.stringify(clip, null, 2));
+    await S.api.put(to, formatJSON(clip));
     await S.api.del(from);
     delete S.S.P.clips[a]; S.S.P.clips[b] = clip;
     S.S.dirty.delete(from); S.S.dirty.delete(to);

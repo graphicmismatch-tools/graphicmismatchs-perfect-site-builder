@@ -3,31 +3,13 @@
   "name": "Canvas",
   "active": true,
   "rect": {
-    "anchorMin": [
-      0.5,
-      0.5
-    ],
-    "anchorMax": [
-      0.5,
-      0.5
-    ],
-    "pivot": [
-      0.5,
-      0.5
-    ],
-    "pos": [
-      0,
-      0
-    ],
-    "size": [
-      100,
-      100
-    ],
+    "anchorMin": [0.5, 0.5],
+    "anchorMax": [0.5, 0.5],
+    "pivot": [0.5, 0.5],
+    "pos": [0, 0],
+    "size": [100, 100],
     "rotation": 0,
-    "scale": [
-      1,
-      1
-    ]
+    "scale": [1, 1]
   },
   "components": [
     {
@@ -40,12 +22,7 @@
         "font": "fonts/Lato-Regular.ttf"
       }
     },
-    {
-      "type": "CanvasScaler",
-      "props": {
-        "mode": "constant"
-      }
-    }
+    { "type": "CanvasScaler", "props": { "mode": "constant" } }
   ],
   "children": [
     {
@@ -53,39 +30,16 @@
       "name": "Nav",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          0,
-          76
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 0],
+        "size": [0, 76],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "Image",
-          "props": {
-            "color": "#0b0c16cc"
-          }
-        },
+        { "type": "Image", "props": { "color": "#0b0c16cc" } },
         {
           "type": "Style",
           "props": {
@@ -96,16 +50,7 @@
         },
         {
           "type": "HorizontalLayoutGroup",
-          "props": {
-            "padding": [
-              64,
-              64,
-              0,
-              0
-            ],
-            "spacing": 8,
-            "childAlignment": "middle-left"
-          }
+          "props": { "padding": [64, 64, 0, 0], "spacing": 8, "childAlignment": "middle-left" }
         }
       ],
       "children": [
@@ -114,46 +59,17 @@
           "name": "Nav Logo",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              36,
-              36
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [36, 36],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "index"
-              }
-            },
-            {
-              "type": "Image",
-              "props": {
-                "sprite": "img/logo.svg",
-                "alt": "Home"
-              }
-            }
+            { "type": "Link", "props": { "href": "index" } },
+            { "type": "Image", "props": { "sprite": "img/logo.svg", "alt": "Home" } }
           ],
           "children": []
         },
@@ -162,31 +78,13 @@
           "name": "Brand",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              340,
-              36
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [340, 36],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -201,51 +99,23 @@
             }
           ],
           "children": [],
-          "overrides": {
-            "Phone": {
-              "Text.text": "perfect site builder",
-              "rect.size.x": 170
-            }
-          }
+          "overrides": { "Phone": { "Text.text": "perfect site builder", "rect.size.x": 170 } }
         },
         {
           "id": "about-spacer",
           "name": "Spacer",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              10,
-              10
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [10, 10],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "LayoutElement",
-              "props": {
-                "flexibleWidth": 1
-              }
-            }
+            { "type": "LayoutElement", "props": { "flexibleWidth": 1 } }
           ],
           "children": []
         },
@@ -254,40 +124,16 @@
           "name": "Nav Home",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              88,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [88, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "index",
-                "newTab": false
-              }
-            },
+            { "type": "Link", "props": { "href": "index", "newTab": false } },
             {
               "type": "Text",
               "props": {
@@ -315,40 +161,16 @@
           "name": "Nav About",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              88,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [88, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "about",
-                "newTab": false
-              }
-            },
+            { "type": "Link", "props": { "href": "about", "newTab": false } },
             {
               "type": "Text",
               "props": {
@@ -370,50 +192,25 @@
             }
           ],
           "children": [],
-          "overrides": {
-            "Phone": {
-              "active": false
-            }
-          }
+          "overrides": { "Phone": { "active": false } }
         },
         {
           "id": "about-nav-github",
           "name": "Nav GitHub",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              104,
-              40
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [104, 40],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "Link",
-              "props": {
-                "href": "https://github.com/graphicmismatch",
-                "newTab": true
-              }
+              "props": { "href": "https://github.com/graphicmismatch", "newTab": true }
             },
             {
               "type": "Text",
@@ -436,30 +233,12 @@
             }
           ],
           "children": [],
-          "overrides": {
-            "Phone": {
-              "active": false
-            }
-          }
+          "overrides": { "Phone": { "active": false } }
         }
       ],
       "overrides": {
-        "Tablet": {
-          "HorizontalLayoutGroup.padding": [
-            32,
-            32,
-            0,
-            0
-          ]
-        },
-        "Phone": {
-          "HorizontalLayoutGroup.padding": [
-            16,
-            16,
-            0,
-            0
-          ]
-        }
+        "Tablet": { "HorizontalLayoutGroup.padding": [32, 32, 0, 0] },
+        "Phone": { "HorizontalLayoutGroup.padding": [16, 16, 0, 0] }
       }
     },
     {
@@ -467,57 +246,24 @@
       "name": "About Glow",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0.5,
-          0
-        ],
-        "anchorMax": [
-          0.5,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          40
-        ],
-        "size": [
-          700,
-          360
-        ],
+        "anchorMin": [0.5, 0],
+        "anchorMax": [0.5, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 40],
+        "size": [700, 360],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
-        {
-          "type": "Image",
-          "props": {
-            "color": "#7c5cff",
-            "radius": 300
-          }
-        },
+        { "type": "Image", "props": { "color": "#7c5cff", "radius": 300 } },
         {
           "type": "Style",
-          "props": {
-            "css": "filter: blur(120px); opacity: .25;",
-            "hover": "",
-            "rules": ""
-          }
+          "props": { "css": "filter: blur(120px); opacity: .25;", "hover": "", "rules": "" }
         }
       ],
       "children": [],
       "overrides": {
-        "Phone": {
-          "rect.size": [
-            360,
-            260
-          ]
-        }
+        "Phone": { "rect.size": [360, 260] }
       }
     },
     {
@@ -525,31 +271,13 @@
       "name": "About Column",
       "active": true,
       "rect": {
-        "anchorMin": [
-          0,
-          0
-        ],
-        "anchorMax": [
-          1,
-          0
-        ],
-        "pivot": [
-          0.5,
-          0
-        ],
-        "pos": [
-          0,
-          140
-        ],
-        "size": [
-          -48,
-          1360
-        ],
+        "anchorMin": [0, 0],
+        "anchorMax": [1, 0],
+        "pivot": [0.5, 0],
+        "pos": [0, 140],
+        "size": [-48, 1360],
         "rotation": 0,
-        "scale": [
-          1,
-          1
-        ]
+        "scale": [1, 1]
       },
       "components": [
         {
@@ -563,9 +291,7 @@
         },
         {
           "type": "Style",
-          "props": {
-            "css": "right: 24px; width: auto; max-width: 760px; margin: 0 auto;"
-          }
+          "props": { "css": "right: 24px; width: auto; max-width: 760px; margin: 0 auto;" }
         }
       ],
       "children": [
@@ -574,31 +300,13 @@
           "name": "About Kicker",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              20
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 20],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -620,31 +328,13 @@
           "name": "About Title",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              120
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 120],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -660,45 +350,20 @@
             }
           ],
           "children": [],
-          "overrides": {
-            "Tablet": {
-              "Text.size": 44
-            },
-            "Phone": {
-              "Text.size": 34
-            }
-          }
+          "overrides": { "Tablet": { "Text.size": 44 }, "Phone": { "Text.size": 34 } }
         },
         {
           "id": "about-about-intro",
           "name": "About Intro",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              90
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 90],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -713,11 +378,7 @@
             },
             {
               "type": "Style",
-              "props": {
-                "css": "",
-                "hover": "",
-                "rules": "& b { color: #eef0fa; }"
-              }
+              "props": { "css": "", "hover": "", "rules": "& b { color: #eef0fa; }" }
             }
           ],
           "children": []
@@ -727,31 +388,13 @@
           "name": "About Card",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              250
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 250],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -763,12 +406,7 @@
                 "accent": "#3ee6c4"
               }
             },
-            {
-              "type": "LayoutElement",
-              "props": {
-                "preferredHeight": 250
-              }
-            },
+            { "type": "LayoutElement", "props": { "preferredHeight": 250 } },
             {
               "type": "Style",
               "props": {
@@ -784,31 +422,13 @@
               "name": "Card Slot Text",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0,
-                  1
-                ],
-                "anchorMax": [
-                  0,
-                  1
-                ],
-                "pivot": [
-                  0,
-                  1
-                ],
-                "pos": [
-                  28,
-                  -22
-                ],
-                "size": [
-                  600,
-                  20
-                ],
+                "anchorMin": [0, 1],
+                "anchorMax": [0, 1],
+                "pivot": [0, 1],
+                "pos": [28, -22],
+                "size": [600, 20],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -823,52 +443,24 @@
               ],
               "children": [],
               "overrides": {
-                "Phone": {
-                  "Text.wrap": true,
-                  "rect.size": [
-                    280,
-                    36
-                  ]
-                }
+                "Phone": { "Text.wrap": true, "rect.size": [280, 36] }
               }
             }
           ],
-          "overrides": {
-            "Phone": {
-              "LayoutElement.preferredHeight": 330
-            }
-          }
+          "overrides": { "Phone": { "LayoutElement.preferredHeight": 330 } }
         },
         {
           "id": "about-about-body",
           "name": "About Body",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              90
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 90],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -883,11 +475,7 @@
             },
             {
               "type": "Style",
-              "props": {
-                "css": "",
-                "hover": "",
-                "rules": "& b { color: #eef0fa; }"
-              }
+              "props": { "css": "", "hover": "", "rules": "& b { color: #eef0fa; }" }
             }
           ],
           "children": []
@@ -897,31 +485,13 @@
           "name": "About Posts Title",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              34
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 34],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
@@ -942,48 +512,22 @@
           "name": "About Posts",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              300
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 300],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "Repeat",
-              "props": {
-                "source": "data/site.json",
-                "path": "posts",
-                "limit": 4
-              }
+              "props": { "source": "data/site.json", "path": "posts", "limit": 4 }
             },
             {
               "type": "VerticalLayoutGroup",
-              "props": {
-                "spacing": 10,
-                "controlWidth": true,
-                "expandWidth": true
-              }
+              "props": { "spacing": 10, "controlWidth": true, "expandWidth": true }
             }
           ],
           "children": [
@@ -992,31 +536,13 @@
               "name": "About Post",
               "active": true,
               "rect": {
-                "anchorMin": [
-                  0.5,
-                  0.5
-                ],
-                "anchorMax": [
-                  0.5,
-                  0.5
-                ],
-                "pivot": [
-                  0.5,
-                  0.5
-                ],
-                "pos": [
-                  0,
-                  0
-                ],
-                "size": [
-                  760,
-                  56
-                ],
+                "anchorMin": [0.5, 0.5],
+                "anchorMax": [0.5, 0.5],
+                "pivot": [0.5, 0.5],
+                "pos": [0, 0],
+                "size": [760, 56],
                 "rotation": 0,
-                "scale": [
-                  1,
-                  1
-                ]
+                "scale": [1, 1]
               },
               "components": [
                 {
@@ -1028,13 +554,7 @@
                     "valign": "middle"
                   }
                 },
-                {
-                  "type": "Image",
-                  "props": {
-                    "color": "#151729",
-                    "radius": 12
-                  }
-                },
+                { "type": "Image", "props": { "color": "#151729", "radius": 12 } },
                 {
                   "type": "Style",
                   "props": {
@@ -1053,47 +573,20 @@
           "name": "About Counter",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              300,
-              58
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [300, 58],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
             {
               "type": "component:Counter",
-              "props": {
-                "label": "Did this help?",
-                "start": 3,
-                "step": 1
-              }
+              "props": { "label": "Did this help?", "start": 3, "step": 1 }
             },
-            {
-              "type": "LayoutElement",
-              "props": {
-                "preferredHeight": 58
-              }
-            }
+            { "type": "LayoutElement", "props": { "preferredHeight": 58 } }
           ],
           "children": []
         },
@@ -1102,39 +595,16 @@
           "name": "About Back",
           "active": true,
           "rect": {
-            "anchorMin": [
-              0.5,
-              0.5
-            ],
-            "anchorMax": [
-              0.5,
-              0.5
-            ],
-            "pivot": [
-              0.5,
-              0.5
-            ],
-            "pos": [
-              0,
-              0
-            ],
-            "size": [
-              760,
-              24
-            ],
+            "anchorMin": [0.5, 0.5],
+            "anchorMax": [0.5, 0.5],
+            "pivot": [0.5, 0.5],
+            "pos": [0, 0],
+            "size": [760, 24],
             "rotation": 0,
-            "scale": [
-              1,
-              1
-            ]
+            "scale": [1, 1]
           },
           "components": [
-            {
-              "type": "Link",
-              "props": {
-                "href": "index"
-              }
-            },
+            { "type": "Link", "props": { "href": "index" } },
             {
               "type": "Text",
               "props": {
@@ -1146,11 +616,7 @@
             },
             {
               "type": "Style",
-              "props": {
-                "css": "transition: color .2s;",
-                "hover": "color: #ff5c8a;",
-                "rules": ""
-              }
+              "props": { "css": "transition: color .2s;", "hover": "color: #ff5c8a;", "rules": "" }
             }
           ],
           "children": []
