@@ -663,7 +663,9 @@ async function languagesSection(page) {
   // a switcher in the header, a French headline on the index, French posts
   const idx = JSON.parse(fs.readFileSync(path.join(LG, 'pages/index.json'), 'utf8'));
   const find = (n, name) => { if (n.name === name) return n; for (const c of n.children ?? []) { const x = find(c, name); if (x) return x; } };
-  find(idx, 'Bar').children.push({ id: 'langs', name: 'Langs', active: true, rect: { anchorMin: [0.5, 0.5], anchorMax: [0.5, 0.5], pivot: [0.5, 0.5], pos: [0, 0], size: [90, 30], rotation: 0, scale: [1, 1] }, components: [{ type: 'LanguageSwitcher', props: { label: 'code' } }], children: [] });
+  const hdr = JSON.parse(fs.readFileSync(path.join(LG, 'prefabs/Header.prefab.json'), 'utf8')); // the shared header: every page
+  find(hdr, 'Bar').children.push({ id: 'langs', name: 'Langs', active: true, rect: { anchorMin: [0.5, 0.5], anchorMax: [0.5, 0.5], pivot: [0.5, 0.5], pos: [0, 0], size: [90, 30], rotation: 0, scale: [1, 1] }, components: [{ type: 'LanguageSwitcher', props: { label: 'code' } }], children: [] });
+  fs.writeFileSync(path.join(LG, 'prefabs/Header.prefab.json'), JSON.stringify(hdr));
   const title = find(find(idx, 'Posts'), 'Title');
   title.overrides = { 'lang:fr': { 'Text.text': 'Derniers articles' } };
   fs.writeFileSync(path.join(LG, 'pages/index.json'), JSON.stringify(idx));

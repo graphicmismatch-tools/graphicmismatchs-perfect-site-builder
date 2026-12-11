@@ -469,4 +469,11 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   go('runtime');
   assert.deepEqual([...seen].sort(), [...RUNTIME_MODULES].sort());
 }
+// NavigationMenu: a * line lists every page (home first; no 404, no collection templates)
+{
+  const pg = { ...newNode('Canvas'), id: 'root' };
+  pg.children = [{ ...newNode('Nav'), id: 'nav', components: [{ type: 'NavigationMenu', props: { items: '*\nBlog | https://x.y/' } }] }];
+  const body = renderPage(pg, makeCtx({ pages: ['team-members', 'index', '404', 'post', 'docs/getting-started'], collections: ['post'] })).body;
+  assert.deepEqual([...body.matchAll(/<a href="([^"]*)">([^<]*)</g)].map(m => `${m[2]}=${m[1]}`), ['Home=index.html', 'Getting started=docs/getting-started.html', 'Team members=team-members.html', 'Blog=https://x.y/']);
+}
 console.log('core ok');

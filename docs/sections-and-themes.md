@@ -65,5 +65,8 @@ without these tokens, gpsb adds the Clean theme's.
 | Portfolio | Home with a grid of projects, one page per project (a [collection](content-and-data.md#collection-pages)), about and contact. | Bold |
 | Blog | Paged list of posts, a page per post, tag pages, an RSS feed, about. Posts are edited in Window ▸ Content. | Warm |
 
+Every template's header and footer are the prefabs `Header` and `Footer`, shared by all its pages, and New Page adds
+them to the pages you create. The Business template's menus list every page (`*`), so new pages appear in them too.
+
 Pick another theme when you create it, or later in Project Settings. The sample pictures are SVGs in `assets/img/`:
 replace them with your own.

@@ -58,6 +58,11 @@ for (const id of Object.keys(TEMPLATES)) {
   const pj = JSON.parse(files['project.json']);
   assert.equal(pj.tokens.colors.primary, THEMES[id === 'blog' ? 'mono' : TEMPLATES[id].theme].tokens.colors.primary, `${id} theme`);
   for (const f of Object.keys(files)) if (f.endsWith('.json')) JSON.parse(files[f]);
+  // one Header and one Footer, shared by every page as prefab instances
+  for (const nm of ['Header', 'Footer']) {
+    assert.ok(files[`prefabs/${nm}.prefab.json`], `${id} ${nm} prefab`);
+    for (const [f, b] of Object.entries(files)) if (f.startsWith('pages/')) assert.equal(JSON.parse(b).children.filter(c => c.prefab === nm).length, 1, `${id} ${f} uses ${nm}`);
+  }
 }
 assert.throws(() => templateFiles('nope'), /unknown template/);
 const OUT = path.join(ROOT, '.tmp/sections-test');

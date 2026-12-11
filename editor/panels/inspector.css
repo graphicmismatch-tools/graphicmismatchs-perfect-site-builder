@@ -47,6 +47,8 @@ textarea.mono { font: var(--mono); font-size: 11px; white-space: pre; tab-size: 
 .f-href { display: flex; gap: 3px; min-width: 0; }
 .f-href > input { flex: 1; }
 .f-pages { width: 22px !important; flex: none; padding: 0; }
+.f-links { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.f-links > .f-pages { width: auto !important; align-self: flex-start; padding: 0 4px; }
 .f-color .f-tok { height: 18px; }
 .f-color .hex.is-token { color: var(--accent-hi); }
 .f-color { display: grid; grid-template-columns: 1fr 44px 74px 22px; gap: 4px; align-items: center; }

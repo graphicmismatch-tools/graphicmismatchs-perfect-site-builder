@@ -84,7 +84,8 @@ for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
     if (file.startsWith('pages/')) P.pages[file.slice(6, -5)] = JSON.parse(body);
     else if (file.startsWith('assets/')) { P.assets.push({ path: file.slice(7), type: /\.svg$/.test(file) ? 'image' : 'json', size: body.length }); if (file.endsWith('.json')) P.json[file.slice(7)] = JSON.parse(body); }
   }
-  for (const tree of Object.values(P.pages)) expandPrefabs(tree, {});
+  const prefabs = Object.fromEntries(Object.entries(files).filter(([f]) => f.startsWith('prefabs/')).map(([f, b]) => [f.slice(8, -12), JSON.parse(b)]));
+  for (const tree of Object.values(P.pages)) expandPrefabs(tree, prefabs);
   const project = JSON.parse(files['project.json']);
   const cols = Object.keys(P.pages).filter(p => P.pages[p].components.find(c => c.type === 'Canvas')?.props?.collection);
   const found = auditSite({ pages: P.pages, ctx: makeCtx({ pages: Object.keys(P.pages), collections: cols, json: P.json, tokens: project.tokens }), assets: P.assets, project })

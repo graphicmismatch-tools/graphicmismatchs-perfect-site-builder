@@ -162,7 +162,10 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   Clean. Project Settings ▸ Design Tokens ▸ Theme applies `applyTheme`.
 - `TEMPLATES` { landing, business, portfolio, blog: { name, desc, theme } } and `templateFiles(id, name, theme)` →
   { path: text } (project.json with the theme's tokens, flowing pages, collections + schemas, placeholder SVGs in
-  assets/img). `cli.js create(root, template, theme)`; `gpsb new <dir> --template T --theme T`; the Hub's New project.
+  assets/img; `prefabs/Header|Footer.prefab.json` when every page's Header/Footer is the same, pages holding instances).
+  Editor `newPage(name, 'flow')` adds `PAGE_PREFABS` instances (Header first, Footer last) when they exist; new
+  instances (`instantiate`) take the prefab root's rect and `overrides`. NavigationMenu items: a `*` line = every page
+  (index first, no 404 or collection pages; label from the name). `cli.js create(root, template, theme)`; `gpsb new <dir> --template T --theme T`; the Hub's New project.
 
 ## Audit (`lib/audit.js`; isomorphic, not loaded by the page runtime)
 

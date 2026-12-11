@@ -2,6 +2,8 @@
 // both the toolbar's page button and File ▸ Page show.
 import * as S from './state.js';
 
+// the prefabs a new flowing page starts with, if the project has them
+const shared = () => { const p = S.PAGE_PREFABS.filter(n => S.S.P.prefabs?.[n]); return p.length ? ` Starts with your ${p.join(' and ')} prefab${p.length > 1 ? 's' : ''}.` : ''; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // A modal asking for a page name (and, for a new page, its layout). onOk(name, layout) returns true to close.
@@ -15,7 +17,7 @@ function pageDialog({ title, value, ok, layout = false, note = '' }, onOk) {
         <label class="pg-row"><span>Name</span><input class="prefs-in pg-name" spellcheck="false" value="${esc(value)}"></label>
         <p class="prefs-note pg-help">Letters, digits, - and _. Use / for folders: <code>blog/post</code> is published as <code>blog/post.html</code>. <code>index</code> is the home page.</p>
         ${layout ? `<div class="pg-row"><span>Layout</span><div class="pg-layouts">
-          <label><input type="radio" name="pg-l" value="flow" checked> <b>Flowing</b><small>Sections stack down the page, which grows with its content. Best for most pages, and works on phones.</small></label>
+          <label><input type="radio" name="pg-l" value="flow" checked> <b>Flowing</b><small>Sections stack down the page, which grows with its content. Best for most pages, and works on phones.${shared()}</small></label>
           <label><input type="radio" name="pg-l" value="blank"> <b>Free</b><small>Place objects anywhere on a fixed-size board, like a slide or a poster.</small></label>
         </div></div>` : ''}
         ${note ? `<p class="prefs-note">${note}</p>` : ''}

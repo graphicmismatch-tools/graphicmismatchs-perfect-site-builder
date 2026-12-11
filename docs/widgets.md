@@ -41,7 +41,12 @@ first needed.
 ## Navigation Menu
 
 **Items** is one link per line, `Label | where`. Where can be a page name (`about`, `blog/first-post`), a URL, or an
-`#anchor`. The link to the page being shown gets `aria-current="page"` and the **Active Color**.
+`#anchor`. The link to the page being shown gets `aria-current="page"` and the **Active Color**. **Add page…** under
+the box adds a line for a page you pick.
+
+A line with just `*` lists every page, home first: pages you add later join the menu by themselves, and renamed pages
+follow. Labels come from page names (`work-with-us` → "Work with us"). The 404 page and collection templates (such as
+`post`) are left out. Mix it with other lines: `*` then `Shop | https://shop.example.com`.
 
 Below **Collapse Below** pixels of screen width, the links fold into a ☰ button that opens them as a drop-down. Set it
 to 0 to keep them showing. Escape, a click elsewhere or a click on a link closes the menu.

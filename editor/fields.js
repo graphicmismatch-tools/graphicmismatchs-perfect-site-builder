@@ -338,6 +338,21 @@ function hrefW(b) {
   return { el: h('div', { class: 'f-href' }, t.el, sel), update: t.update };
 }
 
+// "Label | link" lines (NavigationMenu items) with a page picker that adds a line, or * for every page
+function linksW(b) {
+  const t = textW(b, true);
+  const sel = h('select', { class: 'f-pages', title: 'Add a link to a page' });
+  sel.onfocus = () => sel.replaceChildren(h('option', { value: '' }, 'Add page…'), h('option', { value: '*' }, 'Every page (*)'),
+    ...Object.keys(S.S.P?.pages ?? {}).sort().map(p => h('option', { value: p }, p)));
+  sel.onchange = () => {
+    const v = sel.value, cur = String(b.get() ?? '').replace(/\n+$/, '');
+    if (v) b.set((cur ? cur + '\n' : '') + (v === '*' ? '*' : `${v === 'index' ? 'Home' : nice(v.split('/').pop())} | ${v}`));
+    sel.value = ''; sel.blur(); t.update();
+  };
+  sel.onfocus();
+  return { el: h('div', { class: 'f-links' }, t.el, sel), update: t.update };
+}
+
 // Unity object field for assets
 function assetW(kind, b) {
   const nm = h('span', { class: 'obj-n' }), th = h('span', { class: 'obj-i' });
@@ -560,7 +575,7 @@ function widget(sc, b, label) {
     return { el: sel, update() { if (!focused(sel)) { fill(); sel.value = b.get() ?? ''; } tint(sel, b); } };
   }
   if (t === 'string') return textW(b);
-  if (t === 'text') return { ...(sc.rich ? richW(b) : textW(b, true)), wide: true };
+  if (t === 'text') return { ...(sc.rich ? richW(b) : sc.links ? linksW(b) : textW(b, true)), wide: true };
   if (t === 'code') return { ...textW(b, true, true), wide: true };
   if (t === 'bool') return boolW(b);
   if (t === 'color') return colorW(b);

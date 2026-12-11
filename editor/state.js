@@ -433,11 +433,14 @@ export function createPrefab(id, name) {
   log(`Created prefab ${name}`);
   return name;
 }
+// a new instance: the prefab root's rect and breakpoint overrides are its starting values
+const prefabRef = name => { const src = S.P.prefabs[name]; return { id: newId(), name, active: true, rect: clone(src.rect ?? rect()), ...(src.overrides ? { overrides: clone(src.overrides) } : {}), prefab: name, components: [], children: [] }; };
+export const PAGE_PREFABS = ['Header', 'Footer']; // a new flowing page starts with these prefabs, when the project has them
 export function instantiate(name, parentId = root().id) {
   const src = S.P.prefabs[name];
   if (!src || structureLocked(parentId, true)) return;
   if (S.prefabEdit?.name === name) return log('A prefab cannot contain itself', 'warn');
-  const n = { id: newId(), name, active: true, rect: clone(src.rect ?? rect()), prefab: name, components: [], children: [] };
+  const n = prefabRef(name);
   addNode(n, parentId);
   expandPrefabs(root(), S.P.prefabs, S.prefabEdit ? [S.prefabEdit.name] : []);
   emit('structure');
@@ -633,6 +636,11 @@ export function newPage(name, template = 'flow') {
   if (!validPageName(name)) return log(`"${name}" is not a valid page name: letters, digits, - and _, with / for folders`, 'error');
   if (S.P.pages[name] || S.P.errors?.some(e => e.file === `pages/${name}.json`)) return log(`Page ${name} exists`, 'warn');
   const canvas = startPage(name.split('/').pop(), template === 'blank');
+  if (template !== 'blank') {
+    const [top, bottom] = PAGE_PREFABS.map(n => (S.P.prefabs?.[n] ? [prefabRef(n)] : []));
+    canvas.children = [...top, ...canvas.children, ...bottom];
+    expandPrefabs(canvas, S.P.prefabs);
+  }
   S.P.pages[name] = canvas; S.dirty.add(`pages/${name}.json`);
   setPage(name);
 }
