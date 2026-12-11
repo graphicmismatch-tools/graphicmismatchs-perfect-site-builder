@@ -1,7 +1,7 @@
 // Editor state store. Every panel imports this; see CONTRACT.md "Editor".
 import { findNode, walk, setProp as setPath, getProp, newNode, newId, clone, getComponent, sortBreakpoints, withOverrides, setOverride, clearOverride, isOverridden as overridden, componentPath, nodeAtPath } from '/lib/node.js';
 import { componentDef, withDefaults, builtins, registerComponent, unregisterComponent, extensionNames } from '/lib/components.js';
-import { renderDocument, makeCtx, collectionItems } from '/lib/render.js';
+import { renderDocument, makeCtx, collectionItems, collectionScope } from '/lib/render.js';
 import * as iconSet from '/lib/icons.js';
 import { setIcons } from '/lib/widgets.js';
 import { sectionById, missingTokens, applyTheme } from '/lib/sections.js';
@@ -637,7 +637,7 @@ export const ctx = extra => makeCtx({ importMap: S.P.importMap, pages: Object.ke
 // Absolute <base>: Chrome's srcdoc preload scanner resolves a relative one against the editor URL.
 // collection (template) pages preview one item: [{ slug, item, index }] / the previewed one's scope
 export const pageItems = () => (S.P && root() ? collectionItems(root(), ctx()) : null);
-const previewScope = () => { const it = pageItems(); const x = it?.[Math.min(S.collectionItem, it.length - 1)]; return x ? { item: x.item, index: x.index } : null; };
+const previewScope = () => { const it = pageItems(); return it?.length ? collectionScope(it, Math.min(S.collectionItem, it.length - 1), S.page) : null; };
 export function setCollectionItem(i) { S.collectionItem = i; emit('structure'); }
 export const previewHTML = (editor = !S.playing) =>
   renderDocument(root(), ctx({ editor, base: location.origin + '/project/', ...languageOptions(S.P.project, S.P.json, editLanguage() || undefined) }), { name: S.page, cssHref: null, scope: previewScope() }).html;

@@ -17,7 +17,7 @@ import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import * as nodeModule from 'node:module';
-import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, pageCount } from './lib/render.js';
+import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount } from './lib/render.js';
 import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
@@ -401,7 +401,7 @@ function pagesOf(P, base, clean, site) {
   for (const [name, tree] of Object.entries(P.pages)) {
     const items = collectionItems(tree, base);
     if (!items) outputs.push({ name, tree, scope: null, ...pageOutput(name, clean, site), url: pageUrl(name, clean).replace(/^index\.html$/, '') });
-    else for (const it of items) outputs.push({ name: `${name}/${it.slug}`, tree, scope: { item: it.item, index: it.index }, ...itemOutput(name, it.slug, clean), url: itemUrl(name, it.slug, clean) });
+    else items.forEach((it, i) => outputs.push({ name: `${name}/${it.slug}`, tree, scope: collectionScope(items, i, name), ...itemOutput(name, it.slug, clean), url: itemUrl(name, it.slug, clean) }));
   }
   // a page with a paged Repeat (pageSize) continues on <page>/2.html, /3.html… (page/2.html for the home page);
   // scope.pagination = { page, pages, urls, prev, next } (URLs relative to the page, '' = none) for Pagination / bindings

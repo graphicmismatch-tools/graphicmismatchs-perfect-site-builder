@@ -130,8 +130,17 @@ A binding can end with **filters**, after a `|`, that change the value. Some tak
 | `length` | How many items (or characters). | `{{item.items \| length}} posts` |
 | `first`, `last` | One item of a list. | `{{item.photos \| first}}` |
 | `default` | A fallback for a missing or empty value. | `{{item.subtitle \| default: New}}` |
+| `words` | How many words a text has (Markdown and HTML syntax left out). | `{{item.body \| words}} words` |
+| `readingTime` | Minutes to read it, at 200 words a minute (or the given number), at least 1. | `{{item.body \| readingTime}} min read` |
 
 Filters can be chained: `{{item.tags | first | upper}}`.
+
+### Show If
+
+Add **Show If** (Add Component ▸ Data) to show an object only when a value is there, usually a binding: a *Sale* badge
+only on items on sale (`{{item.sale}}`), a link to the next post only when there is one (`{{nextLink}}`). **When** is
+*set* (the default: not empty, not `false`, and not a binding that found nothing), *not set*, *equals* or *not equals*
+the **To** value. A hidden object takes no space in its layout group.
 
 ### Repeat
 
@@ -177,6 +186,12 @@ make a blog, a portfolio or product pages.
 
 The build writes `post/<slug>.html` for each item (or `post/<slug>/` with clean URLs) and adds them to the sitemap.
 Link to one with `post/<slug>`, and build an index page with a Repeat over the same JSON.
+
+Each item page can also link to its neighbours in the collection's order (the Canvas's **Sort By**):
+`{{prev.title}}` and `{{next.title}}` (any field), and `{{prevLink}}` / `{{nextLink}}` to use as a Link's Href. The
+first item has no `prev` and the last no `next`: put a **Show If** on those links so they only show when they lead
+somewhere. With Sort By `-date` (newest first), `next` is the older post. The Blog template's posts show this, with a
+reading time (`{{item.body | readingTime}} min read`).
 
 ### Tag and category pages
 

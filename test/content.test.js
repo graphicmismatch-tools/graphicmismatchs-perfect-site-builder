@@ -5,7 +5,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { findCollections, fieldsOf, inferType, statusOf, publishedJSON, sortItems, groupItems, slugify, titleOf, rssFeed, feedFields, inferSchema } from '../lib/content.js';
-import { bind, makeCtx, repeatItems, collectionItems, pageCount } from '../lib/render.js';
+import { bind, makeCtx, repeatItems, collectionItems, collectionScope, pageCount, renderPage, wordCount } from '../lib/render.js';
+import { showIf } from '../lib/components.js';
 import { newNode } from '../lib/node.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,4 +103,24 @@ const c2 = fs.readFileSync(path.join(ROOT, '.tmp/content-clean-out/blog/2/index.
 assert.match(c2, /<a class="gpsb-pg-prev" href="..\/..\/blog\/">/, 'clean URLs');
 assert.ok(fs.existsSync(path.join(ROOT, '.tmp/content-clean-out/tags/travel/2/index.html')));
 fs.rmSync(path.join(ROOT, '.tmp/content-clean'), { recursive: true, force: true });
+// ---------- reading time, neighbours, Show If ----------
+assert.equal(wordCount('# Title\n\nSome **bold** words, a [link](https://example.com/x) and <b>html</b>.\n\n```\ncode is not counted\n```'), 8);
+const rc = makeCtx();
+assert.equal(bind('{{item.body | words}} words, {{item.body | readingTime}} min', rc, { item: { body: 'word '.repeat(450) } }), '450 words, 2 min');
+assert.equal(bind('{{item.body | readingTime: 100}}', rc, { item: { body: 'word '.repeat(450) } }), '5', 'words a minute as the argument');
+assert.equal(bind('{{item.body | readingTime}}', rc, { item: { body: 'Short.' } }), '1', 'at least a minute');
+const three = [{ slug: 'a', item: { title: 'A' }, index: 0 }, { slug: 'b', item: { title: 'B' }, index: 1 }, { slug: 'c', item: { title: 'C' }, index: 2 }];
+assert.deepEqual(collectionScope(three, 1, 'post'), { item: { title: 'B' }, index: 1, prev: { title: 'A' }, next: { title: 'C' }, prevLink: 'post/a', nextLink: 'post/c' });
+assert.deepEqual(collectionScope(three, 0, 'post'), { item: { title: 'A' }, index: 0, next: { title: 'B' }, prevLink: '', nextLink: 'post/b' });
+assert.equal(bind('{{prev.title}}', rc, collectionScope(three, 0, 'post')), '{{prev.title}}', 'no previous item: left unresolved');
+for (const [p, want] of [[{ value: 'x' }, true], [{ value: '' }, false], [{ value: 'false' }, false], [{ value: '{{prev.title}}' }, false], [{ value: ' ', when: 'not set' }, true],
+  [{ value: 'yes', when: 'equals', to: 'yes' }, true], [{ value: 'no', when: 'equals', to: 'yes' }, false], [{ value: 'no', when: 'not equals', to: 'yes' }, true]])
+  assert.equal(showIf({ when: 'set', ...p }), want, JSON.stringify(p));
+const card = Object.assign(newNode('Older', [{ type: 'Link', props: { href: '{{nextLink}}' } }, { type: 'VerticalLayoutGroup', props: {} }, { type: 'ShowIf', props: { value: '{{nextLink}}' } }]), { children: [] });
+const pg = Object.assign(newNode('Page', [{ type: 'Canvas', props: {} }]), { children: [card] });
+const cssOf = sc => renderPage(pg, makeCtx({ pages: [], collections: ['post'] }), sc).css.match(/\.older \{[^}]*\}/)[0];
+assert.match(cssOf(collectionScope(three, 2, 'post')), /display: none/, 'hidden on the last item, even with a layout group');
+assert.doesNotMatch(cssOf(collectionScope(three, 1, 'post')), /display: none/);
+assert.match(renderPage(pg, makeCtx({ pages: [], collections: ['post'] }), collectionScope(three, 1, 'post')).body, /href="post\/c\.html"/, 'nextLink resolves to the item page');
+
 console.log('content ok');

@@ -88,7 +88,9 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
 - Collection pages: `Canvas.collection` (JSON asset), `collectionPath`, `slugField`. `collectionItems(root, ctx)` →
   `[{ slug, item, index }]` (slugified, made unique). The build writes `<page>/<slug>.html` (or
   `<page>/<slug>/index.html` with clean URLs) for each item instead of the template, rendered with scope
-  `{ item, index }` (`renderDocument(root, ctx, { scope })`), and lists them in the sitemap. `ctx.collections` (template
+  `collectionScope(items, i, page)` = `{ item, index, prev?, next?, prevLink, nextLink }` (neighbours in collection order;
+  links are `'<page>/<slug>'` hrefs, '' at the ends; the build, dev server and editor preview all use it)
+  (`renderDocument(root, ctx, { scope })`), and lists them in the sitemap. `ctx.collections` (template
   names) makes `href('post/<slug>')` resolve; the runtime gets it in the page data. A `Repeat` without `source` reads
   `path` from the current scope (`item.tags`). The dev server renders `/project/<page>/<slug>.html`; the editor previews
   `S.S.collectionItem` (Scene toolbar dropdown; `pageItems()`, `setCollectionItem(i)`).
@@ -110,7 +112,7 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   and the dev server renders the one requested (and `<page>/feed.xml`). `Pagination` component renders from
   `scope.pagination` (`inner(p, ctx, node, scope)`; a sample in the editor).
 - Binding filters: `{{path | f | g: arg}}` (`FILTERS` in render.js: slug, lower, upper, length, join, first, last,
-  default, date); an unknown filter or unresolved value leaves the binding as written. `date` uses `ctx.lang`
+  default, date, words, readingTime [words a minute, default 200; `wordCount(text)`]); an unknown filter or unresolved value leaves the binding as written. `date` uses `ctx.lang`
   (renderDocument: PageMeta.language; passed to the runtime as `data.lang`) in UTC.
 - Editor Content window (`panels/content.js`, Window ▸ Content): `S.editContent(file, label, fn, { merge })` mutates
   `S.P.json[file]` as one undo step (touched JSON files join undo snapshots), marks `assets/<file>` dirty (saved by
@@ -257,8 +259,10 @@ Tablet and Phone apply, Phone last. `lib/node.js`: `sortBreakpoints`, `activeBre
 Canvas, CanvasScaler, PageMeta, Image, RawImage, Text, Button, Toggle, ToggleGroup, Slider, Scrollbar, InputField, Dropdown,
 Link, Video, Audio, IFrame, Form, Element, HTML, Style, HorizontalLayoutGroup, VerticalLayoutGroup, GridLayoutGroup,
 LayoutElement, ContentSizeFitter, AspectRatioFitter, ScrollRect, Mask, RectMask2D, CanvasGroup, Shadow, Outline, Animator, Repeat,
-Captcha, Pagination; Shape and SVG (`lib/shapes.js`); widgets (`lib/widgets.js`, a factory merged into `builtins`): Icon, Divider, Marquee, Countdown, NavigationMenu,
+Captcha, Pagination, ShowIf; Shape and SVG (`lib/shapes.js`); widgets (`lib/widgets.js`, a factory merged into `builtins`): Icon, Divider, Marquee, Countdown, NavigationMenu,
 SocialLinks, Carousel, Tabs, Accordion, Modal, Gallery, VideoEmbed, Map.
+- `ShowIf { value, when: set | not set | equals | not equals, to }` (`last`, so its `display: none` beats layout
+  groups): `showIf(p)` in components.js; set = not empty, not `false`, no unresolved `{{binding}}`.
 - Scroll views follow Unity: `Scroll View > Viewport (ScrollRect, native scrolling; its first child is the content) >
   Content`, with Scrollbars outside the viewport (`ScrollRect.horizontalScrollbar/verticalScrollbar` = node ids). A
   Scrollbar positions its `handle` node inside the handle's parent via `--gpsb-bar-start/size`; the runtime keeps
