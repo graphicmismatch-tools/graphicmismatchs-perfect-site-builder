@@ -5,7 +5,7 @@
 gpsb has no dependencies. You only need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
-git clone https://github.com/graphicmismatch/graphicmismatch-s-perfect-site-builder.git gpsb
+git clone https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder.git gpsb
 cd gpsb
 npm link            # optional: makes the `gpsb` command available everywhere
 ```
@@ -41,11 +41,11 @@ The project opens in the editor. Later you can reopen it from the Hub, or from F
 ## Build your first page
 
 1. **Add a background.** In the Hierarchy, select `Canvas`. In the Inspector, set Canvas ▸ Background to a colour.
-2. **Add a heading.** Choose WebObject ▸ Text. A Text object appears in the middle of the page.
+2. **Add a heading.** Choose WebObject ▸ Text ▸ Text. A Text object appears in the middle of the page.
    - In the Inspector, type your heading into Text ▸ Text, set Size to 48 and Tag to `h1`.
    - In the RectTransform, click the anchor preset square and pick **top centre**. Hold Alt while clicking to move
      the object there too. Now it stays centred at the top however wide the window is.
-3. **Add a button.** Choose WebObject ▸ Button. Change its label (the Text child) to "About".
+3. **Add a button.** Choose WebObject ▸ Controls ▸ Button. Change its label (the Text child) to "About".
 4. **Make the button go somewhere.** Create a second page with File ▸ New Page… and name it `about`. Go back to
    `index` with the page switcher in the toolbar. Select the button and, under Button ▸ On Click (), click **+**.
    Leave the target empty (the button itself), pick **Node.Navigate** and type `about` as the argument.

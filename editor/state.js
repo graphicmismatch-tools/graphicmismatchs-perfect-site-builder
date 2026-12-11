@@ -29,7 +29,7 @@ export const S = {
 };
 
 // ---------- events ----------
-// load | structure | props(ids) | selection | tool | page | anim | assets | log(entry) | play | resolution | saved | preview-ready | breakpoint
+// load | structure | props(ids) | selection | tool | page | anim | assets | log(entry) | play | resolution | saved | preview-ready | breakpoint | file(path changed on disk)
 const subs = {};
 export const on = (ev, fn) => ((subs[ev] ??= []).push(fn), () => (subs[ev] = subs[ev].filter(f => f !== fn)));
 export const emit = (ev, ...a) => subs[ev]?.forEach(f => { try { f(...a); } catch (e) { console.error(e); if (ev !== 'log') log(`${ev} handler: ${e.message}`, 'error'); } });
@@ -374,7 +374,14 @@ export const PRESETS = {
   'SVG Image': () => Object.assign(newNode('SVG', [{ type: 'SVG', props: {} }]), { rect: rect({ size: [120, 120] }) }),
 };
 // presets shown in a submenu instead of the top level of WebObject > UI
-export const PRESET_GROUPS = { Shapes: ['Rectangle', 'Ellipse', 'Triangle', 'Polygon', 'Star', 'Arrow', 'Line', 'SVG Image'], Widgets: ['Icon', 'Divider', 'Marquee', 'Countdown', 'Navigation Menu', 'Social Links', 'Carousel', 'Tabs', 'Accordion', 'Modal', 'Gallery', 'Video Embed', 'Map', 'Contact Form'] };
+export const PRESET_GROUPS = {
+  Layout: ['Panel', 'Section', 'Content Column', 'Horizontal Layout', 'Vertical Layout', 'Grid Layout', 'Scroll View', 'Repeat'],
+  Text: ['Text', 'Text Block', 'Markdown', 'Link'],
+  Media: ['Image', 'Raw Image', 'Video', 'Audio', 'IFrame'],
+  Controls: ['Button', 'Toggle', 'Slider', 'Input Field', 'Dropdown', 'Scrollbar'],
+  Shapes: ['Rectangle', 'Ellipse', 'Triangle', 'Polygon', 'Star', 'Arrow', 'Line', 'SVG Image'],
+  Widgets: ['Icon', 'Divider', 'Marquee', 'Countdown', 'Navigation Menu', 'Social Links', 'Carousel', 'Tabs', 'Accordion', 'Modal', 'Gallery', 'Video Embed', 'Map', 'Contact Form'],
+};
 
 // a section from the library (lib/sections.js) after the selected section of the page, or at its end. Sections use
 // the design tokens: missing ones are added from the Clean theme.
@@ -754,6 +761,7 @@ export async function packagesChanged() {
 // external file edits (VS Code etc.) -> hot reload components/behaviours/assets
 new EventSource('/api/events').onmessage = e => {
   const { file } = JSON.parse(e.data);
+  emit('file', file);
   if (/^(components|behaviours|assets|extensions)\//.test(file)) { clearTimeout(load.t); load.t = setTimeout(reloadMeta, 150); }
   if (file === 'packages/packages-lock.json') { clearTimeout(load.p); load.p = setTimeout(packagesChanged, 300); }
 };

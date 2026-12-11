@@ -68,6 +68,11 @@ Shows the selected object's RectTransform and components.
   as its content.
 - Drop an asset from the Project panel onto an image, video, font or JSON field. Drop a Hierarchy object onto an
   object field.
+- The small striped button at the end of a colour field turns it into a gradient and opens the gradient editor:
+  linear, radial or conic, an angle, and colour stops (each with its own picker, alpha, token and position). **Solid**
+  goes back to the first stop. You can also type a CSS gradient into the hex box. Backgrounds (Canvas, Image, Button,
+  Shape rectangles and ellipses, menu and tab bars, modal backdrops) and Text colour show gradients; other colours
+  (shadows, outlines, strokes, link colours) use the gradient's first colour.
 - **Add Component** at the bottom lists every component by category, with a search box. It can also create a new
   behaviour or custom component and attach it in one step.
 - Each component's menu can reset it, remove it, or move it up or down.
@@ -86,8 +91,16 @@ Your project's files: Assets, Prefabs, Components, Behaviours, Extensions and An
 - Drag files in from your desktop to import them. Drag assets out onto the Scene, Hierarchy or Inspector.
 - **+ ▾** creates a folder, JSON file, component, behaviour script, extension component or animation clip from a
   template.
-- Double-click a script, component or JSON file to edit it in the built-in code editor. You can also edit files in
-  your own editor; gpsb reloads them when they change.
+- Double-click a script, component or JSON file to edit it in the built-in code editor (syntax highlighting for
+  JavaScript, TypeScript, JSON, HTML and CSS). Suggestions appear as you type, or with Ctrl+Space: words in the file,
+  keywords, and members after a dot from the engine API (`this.rectTransform.`, `Time.`, `tween(…).`), from your
+  own class (`this.`, `this.props.`) and from the browser (`Math.`, `this.el.`); in CSS, the properties and values
+  the browser supports; inside `getComponent('…')`, the project's component types. ↑ ↓ choose, Enter or Tab inserts,
+  Esc closes. Variables' types aren't followed: `const t = this.rectTransform; t.` falls back to names used in the file. **Open Externally** opens the file in your own editor instead, and
+  Preferences ▸ Code Editor can make that the default for every Open and Edit Script. Your own editor is VS Code's
+  `code` command, or whatever `GPSB_EDITOR` names when you start gpsb (`GPSB_EDITOR=subl gpsb`); it must be a
+  windowed app, not a terminal editor. gpsb reloads files when they change on disk, the built-in editor included
+  (unless it has unsaved changes).
 - Renaming a file updates every page, clip and prefab that refers to it.
 
 ### Animation
@@ -104,7 +117,8 @@ Generated Code shows the exact HTML and CSS the build will write for the current
 - Drag a panel tab to reorder it, move it to another area, or split an area.
 - Right-click a tab to maximize it (Shift+Space), close it or move it. Window reopens closed panels.
 - The layout dropdown in the toolbar offers Default, 2 by 3, 4 Split, Tall and Wide, and can save your own.
-- **Preferences** (Ctrl+,): dark or light theme, accent colour, UI font size, autosave, and a shortcut editor.
+- **Preferences** (Ctrl+,): dark or light theme, accent colour, UI font size, autosave, which code editor opens
+  files, and a shortcut editor.
 
 Preferences and the project list are stored in `~/.config/gpsb/` (or `$GPSB_CONFIG_DIR`), so they apply to every
 project.

@@ -1,4 +1,4 @@
-// Preferences window (Appearance, Shortcuts) + the shortcut table main.js dispatches from.
+// Preferences window (Appearance, Saving, Code Editor, Shortcuts) + the shortcut table main.js dispatches from.
 // Depends only on prefs.js + style.css so the Project Hub can open it without a project.
 import * as prefs from './prefs.js';
 
@@ -55,7 +55,7 @@ export function openPreferences(section = 'appearance') {
     <div class="prefs-win" role="dialog" aria-modal="true" aria-label="Preferences">
       <header><b>Preferences</b><button class="prefs-x" title="Close (Esc)">✕</button></header>
       <div class="prefs-main">
-        <nav>${[['appearance', 'Appearance'], ['saving', 'Saving'], ['shortcuts', 'Shortcuts']].map(([k, l]) => `<button data-sec="${k}">${l}</button>`).join('')}</nav>
+        <nav>${[['appearance', 'Appearance'], ['saving', 'Saving'], ['code', 'Code Editor'], ['shortcuts', 'Shortcuts']].map(([k, l]) => `<button data-sec="${k}">${l}</button>`).join('')}</nav>
         <section class="prefs-body"></section>
       </div>
     </div>`;
@@ -94,6 +94,17 @@ export function openPreferences(section = 'appearance') {
         before you save (crash, closed tab), they are offered back the next time you open the project.</p>`;
     body.querySelector('[data-autosave]').onchange = e => prefs.set('autosave', +e.target.value || undefined);
   };
+  const code = () => {
+    const ext = prefs.get('codeEditor') === 'external';
+    body.innerHTML = `
+      <h3>Code Editor</h3>
+      <label class="prefs-row"><span>Open scripts and files in</span><select class="prefs-in" data-code>
+        <option value=""${ext ? '' : ' selected'}>The built-in editor</option><option value="external"${ext ? ' selected' : ''}>My own code editor</option></select></label>
+      <p class="prefs-note">Your own editor is VS Code (its <code>code</code> command) unless you start gpsb with <code>GPSB_EDITOR</code>
+        set to another one, e.g. <code>GPSB_EDITOR=subl gpsb</code> or <code>GPSB_EDITOR="idea"</code>. It must be an app with
+        a window (not vim or nano). Changes you save there reload in gpsb. The built-in editor has an Open Externally button either way.</p>`;
+    body.querySelector('[data-code]').onchange = e => prefs.set('codeEditor', e.target.value || undefined);
+  };
   const shortcuts = () => {
     const km = keymap(), q = filter.toLowerCase();
     const conflicts = id => keysOf(id).flatMap(k => km[k].filter(x => x !== id).map(x => `${k} is also ${ACTIONS.find(a => a.id === x).label}`));
@@ -124,7 +135,7 @@ export function openPreferences(section = 'appearance') {
   const show = s => {
     sec = s; capture = null;
     ov.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.sec === s));
-    ({ shortcuts, saving }[s] ?? appearance)();
+    ({ shortcuts, saving, code }[s] ?? appearance)();
   };
 
   // capture-phase key handling: rebinding, Esc closes; nothing reaches the editor's global shortcuts while open

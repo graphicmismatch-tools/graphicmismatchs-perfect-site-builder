@@ -18,7 +18,7 @@ Text with scripts or event handlers opens as HTML, since the formatted view neve
   for the whole page.
 - **Text styles:** pick a project text style (Text ▸ Text Style) to set font, size, weight, line height and letter
   spacing in one go. See [Design tokens](prefabs-and-tokens.md#design-tokens).
-- **Long text:** use WebObject ▸ Text Block, which wraps and grows downwards, or Markdown.
+- **Long text:** use WebObject ▸ Text ▸ Text Block, which wraps and grows downwards, or Markdown.
 
 ## Images
 
@@ -104,7 +104,7 @@ The **Markdown** component renders a `.md` file from `assets/`, or text typed in
 links and images. Links to page names go to
 those pages, and relative images load from `assets/`. Raw HTML is escaped unless you tick **HTML**.
 
-WebObject ▸ Markdown creates one that grows with its content.
+WebObject ▸ Text ▸ Markdown creates one that grows with its content.
 
 ## JSON data and bindings
 
@@ -137,7 +137,7 @@ Filters can be chained: `{{item.tags | first | upper}}`.
 
 A **Repeat** makes one copy of its children for each item in a JSON array:
 
-1. WebObject ▸ Repeat. It comes with a vertical layout and an `Item` child.
+1. WebObject ▸ Layout ▸ Repeat. It comes with a vertical layout and an `Item` child.
 2. Set Repeat ▸ Source to a JSON file and Path to the array inside it (for example `team`). Limit caps the count.
 3. Design the child once. Inside it, `{{item.name}}`, `{{item.photo}}` and `{{index}}` refer to the current item.
    For an array of plain strings, use `{{item}}`.

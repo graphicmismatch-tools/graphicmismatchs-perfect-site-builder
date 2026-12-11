@@ -3,6 +3,7 @@
 import * as S from './state.js';
 import { icon } from './icons.js';
 import { ICONS } from '/lib/icons.js';
+import { isGradient, parseGradient, gradientCss, solid } from '/lib/gradient.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -286,34 +287,76 @@ function tokenSelect(kind, b, { prefix = '$', none = null } = {}) {
   fill();
   return sel;
 }
-function colorW(b) {
+// a colour field: picker, alpha, hex (or a gradient: linear-gradient(…)), design token, and (not for gradient stops)
+// the gradient editor (paints: false = the prop can't show one, it uses the first colour)
+function colorW(b, { stop = false, paints = true } = {}) {
   const pick = h('input', { type: 'color', tabindex: -1 });
   const sw = h('span', { class: 'sw-c' }), al = h('span', { class: 'sw-a' });
   const swatch = h('label', { class: 'swatch', title: 'Click to pick a color' }, sw, h('span', { class: 'sw-ab' }, al), pick);
   const alpha = h('input', { type: 'range', min: 0, max: 255, step: 1, class: 'alpha', title: 'Alpha' });
-  const hex = h('input', { class: 'hex', spellcheck: 'false', title: '#rrggbb or #rrggbbaa' });
+  const hex = h('input', { class: 'hex', spellcheck: 'false', title: '#rrggbb, #rrggbbaa or a CSS gradient' });
   const shown = () => { const v = b.get(); return isToken(v) ? tokensOf('colors')[v.slice(1)] : v; }; // a token shows its colour
   pick.oninput = () => b.set(outColor(pick.value, parseColor(shown())[1]));
   alpha.oninput = () => b.set(outColor(parseColor(shown())[0], +alpha.value));
   hex.onchange = () => {
     const s = hex.value.trim();
-    if (isToken(s)) b.set(s);
+    if (isToken(s) || (!stop && isGradient(s))) b.set(s);
     else if (/^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) b.set(outColor(...parseColor(s)));
     else w.update();
   };
-  hex.onkeydown = e => e.key === 'Enter' && hex.blur();
+  hex.onkeydown = e => { if (e.key === 'Enter') hex.blur(); };
+  swatch.onclick = e => { if (isGradient(shown())) { e.preventDefault(); gradientPopup(b, w.el); } };
+  const grad = !stop && h('button', { class: 'f-grad', title: paints ? 'Gradient' : 'Gradient (this property shows its first colour)', onclick: () => {
+    if (!isGradient(shown())) b.set(`linear-gradient(90deg, ${b.get() || '#000000'}, ${parseColor(shown())[0] === '#ffffff' ? '#000000' : '#ffffff'})`);
+    gradientPopup(b, w.el);
+  } });
   const tok = tokenSelect('colors', b);
   const w = {
-    el: h('div', { class: 'f-color' }, swatch, alpha, hex, tok),
+    el: h('div', { class: 'f-color' + (stop ? '' : ' with-grad') }, swatch, alpha, hex, tok, grad),
     update() {
-      const v = b.get(), [rgb, a] = parseColor(shown());
+      const v = b.get(), g = isGradient(shown()), [rgb, a] = parseColor(shown());
       hex.classList.toggle('is-token', isToken(v));
-      sw.style.background = rgb; al.style.width = `${(a / 255) * 100}%`;
+      sw.style.background = g ? withTokens(shown()) : rgb; al.style.width = `${g ? 100 : (a / 255) * 100}%`;
+      pick.disabled = alpha.disabled = g;
+      if (grad) grad.classList.toggle('on', g);
       if (!focused(w.el)) { pick.value = rgb; alpha.value = a; hex.value = v ?? ''; }
       tint(swatch, b); tint(hex, b);
     },
   };
   return w;
+}
+// $tokens in a gradient's stops -> their colours (for swatches; the page has them as CSS variables)
+const withTokens = v => String(v).replace(/\$([\w-]+)/g, (m, n) => tokensOf('colors')[n] ?? m);
+
+// Gradient editor: type, angle and colour stops; every change is written to b. A gradient token is copied into the field.
+const ANGLE = /(-?[\d.]+)deg/;
+function gradientPopup(b, anchor) {
+  const v = b.get(), g = parseGradient(isToken(v) ? tokensOf('colors')[v.slice(1)] : v);
+  if (!g) return;
+  const commit = () => b.set(gradientCss(g));
+  const type = h('select', { title: 'Gradient type' }, ['linear', 'radial', 'conic'].map(t => h('option', { value: t }, nice(t))));
+  const angle = h('input', { class: 'num', spellcheck: 'false', title: 'Angle (degrees)', placeholder: '180' });
+  const setup = () => {
+    const a = angle.value.trim() === '' ? (g.type === 'linear' ? 180 : 0) : +angle.value || 0;
+    g.setup = g.type === 'linear' ? `${a}deg` : g.type === 'conic' ? `from ${a}deg` : 'circle';
+  };
+  type.value = g.type; angle.value = ANGLE.exec(g.setup)?.[1] ?? ''; angle.disabled = g.type === 'radial';
+  type.onchange = () => { g.type = type.value; angle.disabled = g.type === 'radial'; setup(); commit(); };
+  angle.onchange = () => { setup(); commit(); };
+  angle.onkeydown = e => { if (e.key === 'Enter') angle.blur(); };
+  const stops = h('div', { class: 'g-stops' });
+  const rows = () => stops.replaceChildren(...g.stops.map((s, i) => {
+    const c = colorW({ get: () => s.color, set: x => { s.color = x; commit(); c.update(); } }, { stop: true });
+    const pos = h('input', { class: 'num', spellcheck: 'false', title: 'Position (%); empty = spread evenly', value: Number.isFinite(parseFloat(s.pos)) ? parseFloat(s.pos) : '' });
+    pos.onchange = () => { s.pos = pos.value.trim() === '' ? '' : `${+pos.value || 0}%`; commit(); };
+    const x = h('button', { class: 'obj-p', title: 'Remove stop', disabled: g.stops.length <= 2, onclick: () => { g.stops.splice(i, 1); commit(); rows(); } }, '×');
+    c.update();
+    return h('div', { class: 'g-stop' }, c.el, pos, x);
+  }));
+  rows();
+  const add = h('button', { onclick: () => { g.stops.push({ color: g.stops.at(-1).color, pos: '' }); commit(); rows(); } }, '+ Stop');
+  const flat = h('button', { title: 'Back to a single colour (the first stop)', onclick: () => { b.set(solid(gradientCss(g))); p.close(); } }, 'Solid');
+  const p = popup(h('div', { class: 'g-edit' }, h('div', { class: 'g-head' }, type, angle), stops, h('div', { class: 'g-foot' }, add, flat)), { anchor, cls: 'g-pop' });
 }
 
 function vecW(sc, b, n) {
@@ -489,7 +532,7 @@ function listW(sc, b, label) {
   const arr = () => structuredClone(b.get() ?? []);
   const count = h('input', { class: 'num ls-n', title: 'Size' });
   count.onchange = () => { const k = Math.max(0, Math.min(999, Math.round(+count.value) || 0)), a = arr(); while (a.length < k) a.push(a.length ? structuredClone(a.at(-1)) : dflt(of.type)); a.length = k; b.set(a); };
-  count.onkeydown = e => e.key === 'Enter' && count.blur();
+  count.onkeydown = e => { if (e.key === 'Enter') count.blur(); };
   const add = h('button', { class: 'mini', title: 'Add', onclick: () => { const a = arr(); a.push(dflt(of.type)); b.set(a); } }, '+');
   const rem = h('button', { class: 'mini', title: 'Remove last', onclick: () => { const a = arr(); a.pop(); b.set(a); } }, '−');
   const el = h('div', { class: 'ls', title: sc.help ?? null }, h('div', { class: 'ls-head' }, h('span', {}, label), count), items, h('div', { class: 'ev-foot' }, add, rem));
@@ -561,7 +604,7 @@ function widget(sc, b, label) {
   if (t === 'text') return { ...(sc.rich ? richW(b) : textW(b, true)), wide: true };
   if (t === 'code') return { ...textW(b, true, true), wide: true };
   if (t === 'bool') return boolW(b);
-  if (t === 'color') return colorW(b);
+  if (t === 'color') return colorW(b, { paints: !!sc.gradient });
   if (t === 'enum') return enumW(sc, b);
   if (t === 'vec2') return vecW(sc, b, 2);
   if (t === 'vec4') return vecW(sc, b, 4);
@@ -582,7 +625,7 @@ export function field(sc, b, label = '') {
 }
 
 // ---------- code textarea keys (Tab indent, Shift+Tab outdent, Enter keeps indentation) ----------
-function insert(ta, text) {
+export function insert(ta, text) {
   ta.focus();
   if (!document.execCommand('insertText', false, text)) { ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
 }

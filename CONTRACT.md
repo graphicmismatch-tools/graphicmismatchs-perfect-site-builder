@@ -197,7 +197,7 @@ while it returns true: `Shape.sides` for polygons).
 | `text` | multiline string (HTML allowed; opt `rich` → formatted editor + Source view, e.g. `Text.text`) | textarea / rich editor |
 | `code` | string (`lang`: html/css/js) | monospace textarea |
 | `bool` | boolean | checkbox |
-| `color` | `#rrggbb` or `#rrggbbaa` | color swatch + alpha |
+| `color` | `#rrggbb`, `#rrggbbaa`, `$token`, or a CSS gradient (`linear-/radial-/conic-gradient(…)`, stops may be `$tokens`; `lib/gradient.js`). Only props with `gradient: true` paint it (`paint()` / `textPaint()`); `propsOf` hands every other colour prop the first stop | color swatch + alpha + gradient editor |
 | `enum` | one of `options` | select |
 | `vec2` / `vec4` | number[2] / number[4] | X Y (Z W) fields |
 | `asset:image|video|audio|json|font|anim|any` | path relative to `assets/` (anim: clip name) | object field, drop target, picker |

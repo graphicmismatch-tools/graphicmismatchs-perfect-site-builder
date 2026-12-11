@@ -1,7 +1,10 @@
 // Project file helpers shared by the Inspector and Project panels: templates, create/rename with
-// reference fix-up, and the built-in code editor modal.
+// reference fix-up, and the code editor (built-in modal or external).
 import * as S from './state.js';
 import { h, codeKeys } from './fields.js';
+import { highlight } from './highlight.js';
+import { attachCompletion } from './complete.js';
+import * as prefs from './prefs.js';
 
 export const behaviourTemplate = name => `// ${name}: attach with Add Component > Scripts > ${name}.
 // Props show up in the Inspector. Any method can be called from an event: behaviour:${name}.<method>
@@ -261,18 +264,29 @@ export async function deletePath(path, kind) {
   S.log(`Deleted ${path}`);
 }
 
-// ---------- code editor modal ----------
+// ---------- code editor ----------
+// in the user's own editor (the server runs $GPSB_EDITOR, else VS Code's `code`); saves there hot-reload as usual
+export async function openExternal(path) {
+  try { await S.api.post('/api/open-external?path=' + encodeURIComponent(path)); S.log(`Opened ${path} in your code editor`); return true; }
+  catch (e) { S.log(`Open ${path} externally: ${e.message}`, 'error'); return false; }
+}
+
 let modal = null;
-export async function openCode(path) {
+// the external editor when Preferences ▸ Code Editor says so (every Open / Edit Script), else (or if it fails) the built-in one
+export async function openCode(path, builtIn = false) {
+  if (!builtIn && prefs.get('codeEditor') === 'external' && await openExternal(path)) return;
   if (modal) modal.close();
   let src;
   try { src = await S.api.get(path); } catch (e) { return S.log(`Open ${path}: ${e.message}`, 'error'); }
   const ta = h('textarea', { class: 'cm-ta', spellcheck: 'false', wrap: 'off' });
+  const hl = h('pre', { class: 'cm-hl', 'aria-hidden': 'true' });
   const gutter = h('pre', { class: 'cm-gut' });
   const title = h('span', { class: 'cm-title' }, path);
-  const status = h('span', { class: 'cm-status' }, 'Ctrl+S save · Esc close · Tab indent');
+  const status = h('span', { class: 'cm-status' }, 'Ctrl+S save · Esc close · Tab indent · Ctrl+Space suggestions');
   let saved = src, armed = false;
   const lines = () => { const n = ta.value.split('\n').length; if (gutter.childElementCount !== n) gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); };
+  // ponytail: re-highlights the whole file per keystroke (~10 ms per 50 KB); highlight only the visible lines if big files lag
+  const sync = () => { hl.innerHTML = highlight(path, ta.value) + '\n'; lines(); };
   const dirty = () => { title.textContent = path + (ta.value !== saved ? ' *' : ''); };
   async function save() {
     const text = ta.value;
@@ -286,14 +300,28 @@ export async function openCode(path) {
       if (clip) try { S.S.P.clips[clip] = JSON.parse(text); S.S.dirty.delete(path); S.emit('anim'); } catch {}
     } catch (e) { S.log(`Save ${path} failed: ${e.message}`, 'error'); }
   }
-  const close = () => { wrap.remove(); modal = null; };
+  // changed on disk (an external editor, git): reload it unless there are unsaved changes here
+  const offFile = S.on('file', async f => {
+    if (f !== path) return;
+    const disk = await S.api.get(path).catch(() => null);
+    if (disk == null || disk === saved) return;
+    if (ta.value !== saved) { status.textContent = 'Changed on disk: Save overwrites it, Close and reopen to load it'; return; }
+    const a = ta.selectionStart, z = ta.selectionEnd, top = ta.scrollTop;
+    ta.value = saved = disk;
+    ta.setSelectionRange(a, z); ta.scrollTop = top;
+    sync(); dirty(); comp.close();
+    status.textContent = `Reloaded (changed on disk) ${new Date().toLocaleTimeString()}`;
+  });
+  const close = () => { offFile(); comp.close(); wrap.remove(); modal = null; };
   ta.value = src;
-  ta.oninput = () => { lines(); dirty(); armed = false; };
-  ta.onscroll = () => { gutter.scrollTop = ta.scrollTop; };
+  ta.oninput = e => { sync(); dirty(); armed = false; comp.input(e); };
+  ta.onscroll = () => { gutter.scrollTop = ta.scrollTop; hl.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`; };
   const wrap = h('div', { class: 'cm-wrap' },
     h('div', { class: 'cm' },
-      h('div', { class: 'cm-head' }, title, status, h('button', { class: 'btn', onclick: save }, 'Save'), h('button', { class: 'btn', onclick: () => tryClose() }, 'Close')),
-      h('div', { class: 'cm-body' }, gutter, ta)));
+      h('div', { class: 'cm-head' }, title, status,
+        h('button', { class: 'btn', title: 'Open this file in your own code editor', onclick: async () => { if (ta.value !== saved) await save(); openExternal(path); } }, 'Open Externally'),
+        h('button', { class: 'btn', onclick: save }, 'Save'), h('button', { class: 'btn', onclick: () => tryClose() }, 'Close')),
+      h('div', { class: 'cm-body' }, gutter, h('div', { class: 'cm-edit' }, hl, ta))));
   function tryClose() {
     if (ta.value === saved || armed) return close();
     armed = true;
@@ -301,13 +329,15 @@ export async function openCode(path) {
   }
   wrap.addEventListener('keydown', e => {
     e.stopPropagation(); // keep editor shortcuts (undo, delete, tools) out of the modal
+    if (e.target === ta && comp.keydown(e)) return; // the suggestions popup: arrows, Enter / Tab, Esc, Ctrl+Space
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
     else if (e.key === 'Escape') { e.preventDefault(); tryClose(); }
     else if (e.target === ta) codeKeys(e, ta);
   });
-  wrap.onpointerdown = e => e.target === wrap && tryClose();
+  const comp = attachCompletion(ta, path, wrap);
+  wrap.onpointerdown = e => { if (e.target === wrap) tryClose(); }; // braces: an on* handler returning false cancels the event (no caret, no selection)
   document.body.append(wrap);
-  lines();
+  sync();
   ta.focus(); ta.setSelectionRange(0, 0);
   modal = { close, ta, save };
   return modal;

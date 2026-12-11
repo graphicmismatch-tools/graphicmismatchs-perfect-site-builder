@@ -84,11 +84,12 @@ const customNode = name => {
 };
 // WebObject create entries (presets except Create Empty + custom components) under parentId.
 export function createItems(parentId) {
-  const customs = Object.keys(S.S.P?.components ?? {});
+  const customs = Object.keys(S.S.P?.components ?? {}), grouped = Object.values(S.PRESET_GROUPS).flat();
+  const loose = Object.keys(S.PRESETS).filter(k => k !== 'Create Empty' && !grouped.includes(k));
   return [
     { label: 'Section…', action: () => openSectionPicker() }, '-',
-    ...Object.keys(S.PRESETS).filter(k => k !== 'Create Empty' && !Object.values(S.PRESET_GROUPS).flat().includes(k)).map(k => ({ label: k, action: () => S.create(k, parentId) })),
-    '-', ...Object.entries(S.PRESET_GROUPS).map(([g, ks]) => ({ label: g, sub: ks.map(k => ({ label: k, action: () => S.create(k, parentId) })) })),
+    ...(loose.length ? [...loose.map(k => ({ label: k, action: () => S.create(k, parentId) })), '-'] : []),
+    ...Object.entries(S.PRESET_GROUPS).map(([g, ks]) => ({ label: g, sub: ks.map(k => ({ label: k, action: () => S.create(k, parentId) })) })),
     ...(customs.length ? ['-', ...customs.map(n => ({ label: n, action: () => S.addNode(customNode(n), parentId) }))] : []),
   ];
 }
