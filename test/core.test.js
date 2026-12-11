@@ -6,6 +6,7 @@ import { renderPage, renderDocument, makeCtx, bind, nodeStyle, collectionItems }
 import { registerComponent, unregisterComponent, componentDef, isExtension } from '../lib/components.js';
 
 const rt = o => ({ ...defaultRect(), ...o });
+const withDefaultsOf = type => Object.fromEntries(Object.entries(componentDef(type).props).map(([k, v]) => [k, structuredClone(v.default)]));
 
 // centered 100x100, pivot center -> left = 50% - 50px
 let s = rectStyle(rt({}));
@@ -447,5 +448,25 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   assert.match(t, /"rect": \{ "pos": \[0, 24\], "size": \[240, 30\] \}/);
   assert.deepEqual(JSON.parse(t), JSON.parse(JSON.stringify(v)));
   assert.ok(t.endsWith('}\n'));
+}
+// page data: packTree drops defaults, unpackTree restores exactly
+{
+  const { packTree, unpackTree } = await import('../lib/render.js');
+  const t = { id: 'r', name: 'R', active: true, rect: rt({ pos: [5, 0] }), components: [{ type: 'Text', props: { ...withDefaultsOf('Text'), text: 'hi', href: null } }, { type: 'behaviour:Spin', props: { speed: 0 } }, { type: 'component:card', props: { title: '' } }],
+    children: [{ id: 'k', name: 'K', active: false, rect: rt({}), components: [{ type: 'Image', props: withDefaultsOf('Image') }], children: [] }, { id: 'n', name: 'N', components: [] }] };
+  const p = packTree(structuredClone(t));
+  assert.deepEqual(p.rect, { pos: [5, 0] });
+  assert.deepEqual(p.children[0].components[0], { type: 'Image' });
+  assert.equal(p.children[0].rect && Object.keys(p.children[0].rect).length, 0);
+  assert.equal('rect' in p.children[1], false);
+  assert.deepEqual(unpackTree(JSON.parse(JSON.stringify(p))), JSON.parse(JSON.stringify({ ...t, children: [t.children[0], { ...t.children[1], active: true }] })));
+}
+// modulepreload list = the runtime's static import closure + the modules it imports after boot (icons.js: on demand)
+{
+  const { RUNTIME_MODULES } = await import('../lib/render.js');
+  const fsm = await import('node:fs'), seen = new Set();
+  const go = f => { if (seen.has(f)) return; seen.add(f); for (const m of fsm.readFileSync(new URL(`../lib/${f}.js`, import.meta.url), 'utf8').matchAll(/(?:^|\n)\s*import\s[^;]*?from\s+'\.\/([\w]+)\.js'|import\('\.\/([\w]+)\.js'\)/g)) if ((m[1] || m[2]) !== 'icons') go(m[1] || m[2]); };
+  go('runtime');
+  assert.deepEqual([...seen].sort(), [...RUNTIME_MODULES].sort());
 }
 console.log('core ok');

@@ -345,7 +345,10 @@ Definition shape is documented at the top of that file. `componentDef(type, cust
   several nodes on the page gives `<slug>-<slug-of-id>` to each of them, so inserts and moves never change another
   node's class. Stable hooks for outside code: `Element.id`, `Style.className`, `data-gpsb`.
 - Page data for the runtime: `<script type="application/json" id="gpsb-data">{ tree, clips, pages, behaviours, customs, editor }</script>`
-  (tree has defaults filled and global bindings resolved; `clips` = clips used by Animators, or all clips in editor mode).
+  (global bindings resolved; `clips` = clips used by Animators, or all clips in editor mode). The tree is written with
+  `packTree` (no props/rect fields at their defaults, no `active: true`, empty props dropped; custom components and
+  behaviours kept whole) and the runtime restores it with `unpackTree` before anything reads it, so `GPSB.data.tree` has
+  every default filled. `<link rel="modulepreload">` for `RUNTIME_MODULES` (render.js; not in editor mode).
 - `nodeStyle(node, parent, ctx)`, `nodeAttrs(node, ctx)`, `nodeTag`, `propsOf(component, ctx)`, `decl(styleObj)`.
 - `drivenBy(node, parent, ctx, path)` → `[{ type, parent }]` / `[{ textStyle }]` / null: what fixes a number/bool property so
   editing it changes nothing (the Inspector greys such fields out with "(affected by X)").
