@@ -285,3 +285,5 @@ input, textarea { user-select: text; }
 .pg-layouts small { grid-column: 2; color: var(--text-dim); }
 .pg-err { min-height: 1.2em; margin: 8px 0 0 80px; color: var(--err-text); }
 .pg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.pg-links { margin: 6px 0 12px; padding-left: 18px; max-height: 180px; overflow: auto; color: var(--text-dim); }
+.pg-links code { color: var(--text); }

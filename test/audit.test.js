@@ -71,6 +71,37 @@ assert.ok(f.every(x => RULES[x.rule] && x.level === RULES[x.rule].level && x.pag
 assert.deepEqual([...new Set(f.map(x => x.level))], ['error', 'warning', 'info'].filter(l => f.some(x => x.level === l)), 'errors first');
 assert.equal(f.filter(x => x.page === 'about').length, 1, 'about: only its duplicate title');
 
+// collection pages: a path that finds nothing, an empty list, duplicate slugs
+{
+  const col = (path, extra = {}) => n('Canvas', [{ type: 'Canvas', props: { title: '{{item.title}}', description: 'D', collection: 'data/posts.json', collectionPath: path, ...extra } }], [text('T', '{{item.title}}', { tag: 'h1' })]);
+  const json = { 'data/posts.json': { posts: [{ slug: 'a' }, { slug: 'b' }, { slug: 'A' }], none: [] } };
+  const run = pg => auditSite({ pages: { post: pg }, ctx: makeCtx({ pages: ['post'], collections: ['post'], json }), assets: [{ path: 'data/posts.json', type: 'json', size: 10 }] }).filter(x => ['collection-empty', 'duplicate-slug'].includes(x.rule));
+  assert.match(run(col('post')).map(x => x.rule + ': ' + x.message).join(), /^collection-empty: .*"post" finds no list/);
+  assert.match(run(col('none')).map(x => x.message).join(), /is empty/);
+  assert.match(run(col('posts')).map(x => x.rule + ': ' + x.message).join(), /^duplicate-slug: .*"a"/);
+  assert.equal(run(col('posts', { groupBy: 'tags' })).length, 0, 'groups are slugged by name');
+}
+
+// breakpoints and languages: their overrides are checked too, and reported with their name
+{
+  const pale = Object.assign(text('Tagline', 'Readable', { color: '#111111' }), { overrides: { Phone: { 'Text.color': '#cccccc' } } });
+  const btn = Object.assign(n('Go', [{ type: 'Button', props: {} }], [Object.assign(text('Label', 'Go', {}), { overrides: { 'lang:fr': { 'Text.text': '' } } })]));
+  const pg = n('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D', background: '#ffffff' } }], [text('H', 'Title', { tag: 'h1' }), pale, btn]);
+  const f = auditSite({ pages: { pg }, ctx: makeCtx({ pages: ['pg'], breakpoints: [{ name: 'Phone', maxWidth: 600 }] }), assets: [], project: { languages: [{ code: 'en', name: 'English' }, { code: 'fr', name: 'Français' }] } });
+  assert.deepEqual(f.map(x => `${x.rule}@${x.variant}:${x.name}`).sort(), ['button-name@Français:Go', 'contrast@Phone:Tagline']);
+  assert.match(f.find(x => x.rule === 'contrast').message, /^Phone: Contrast/);
+}
+
+// nesting: interactive inside a link or button; objects inside a <p>
+{
+  const pg = n('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D' } }], [text('H', 'Title', { tag: 'h1' }),
+    n('Card link', [{ type: 'Link', props: { href: '#x' } }], [text('Name', 'Card'), n('Buy', [{ type: 'Button', props: {} }], [text('L', 'Buy')])]),
+    n('Para', [{ type: 'Text', props: { text: 'Hi', tag: 'p' } }], [text('Inner', 'x')]),
+    n('Div', [{ type: 'Text', props: { text: 'Hi', tag: 'div' } }], [text('Inner2', 'x')])]);
+  const f = auditSite({ pages: { pg }, ctx: makeCtx({ pages: ['pg'] }), assets: [] }).filter(x => x.rule === 'invalid-nesting');
+  assert.deepEqual(f.map(x => x.name), ['Buy', 'Para']);
+}
+
 // inactive objects and colours behind an image aren't judged
 const hidden = n('Canvas', [{ type: 'Canvas', props: { title: 'H', description: 'D' } }], [text('T', 'Title', { tag: 'h1' }),
   Object.assign(text('Off', 'Pale', { color: '#eeeeee' }), { active: false }),

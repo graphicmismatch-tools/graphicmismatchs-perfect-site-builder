@@ -131,7 +131,7 @@ A binding can end with **filters**, after a `|`, that change the value. Some tak
 | `first`, `last` | One item of a list. | `{{item.photos \| first}}` |
 | `default` | A fallback for a missing or empty value. | `{{item.subtitle \| default: New}}` |
 | `words` | How many words a text has (Markdown and HTML syntax left out). | `{{item.body \| words}} words` |
-| `readingTime` | Minutes to read it, at 200 words a minute (or the given number), at least 1. | `{{item.body \| readingTime}} min read` |
+| `readingTime` | Minutes to read it, at 200 words a minute (or the given number), at least 1. Words are found in any language, including ones written without spaces such as Chinese. | `{{item.body \| readingTime}} min read` |
 
 Filters can be chained: `{{item.tags | first | upper}}`.
 
@@ -232,9 +232,22 @@ sets one. Set the Canvas's **Collection** (or a Repeat's **Source**) to `content
 folders after your JSON files. Everything else works as for JSON: Sort By, Group By, tag pages, feeds, and
 `draft: true` / `publishAt` to keep an item off the site.
 
-Front matter supports `key: value` lines (text, numbers, `true`/`false`; quote text that contains `: ` or `#`), lists
-written `[a, b]` or as `- item` lines under the key, and `#` comments. The editor reloads when a file changes. These
-collections are edited as files, so they don't appear in the Content window.
+Front matter supports:
+- `key: value` lines. Text is kept exactly as written (`title: C# tips #1`, `version: 1.10`, `zip: 01234`). Plain
+  numbers (`3`, `2.5`), `true`/`false` and `null` become those values. Quote text that contains `: ` or starts with a
+  symbol: `title: "Note: read this"`.
+- Lists written `[a, b]`, or as `- item` lines under the key.
+- Nested fields on indented lines, and lists of them (`- name: Ann`).
+- Block text: `summary: |` keeps the line breaks of the indented lines under it, `>` joins them into one paragraph.
+- `#` comment lines.
+
+A file the builder can't read stops the build with the file, the line and the reason, rather than leaving the item off
+the site. So do two files with the same slug.
+
+Edit the items in **Window ▸ Content** like any collection: the body is the Markdown field at the bottom, and the slug
+is the file name. Saving writes only the items you changed (`content/<name>/<slug>.md`); files you didn't touch stay
+exactly as they are, and deleting an item deletes its file. You can also edit the files in your own editor: the
+editor reloads when one changes.
 
 ### Tag and category pages
 

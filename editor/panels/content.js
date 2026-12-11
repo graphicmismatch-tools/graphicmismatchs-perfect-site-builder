@@ -24,9 +24,12 @@ export function mount(el) {
   el.append(h('div', { class: 'cnt-bar' }, sel, q, add, h('span', { class: 'cnt-grow' }), more), h('div', { class: 'cnt-main' }, list, form));
 
   let curKey = stored('Col'), cur = -1, formSig = '', widgets = [];
-  const cols = () => (S.S.P ? findCollections(S.S.P.json).filter(c => !S.S.P.content?.[c.file]) : []); // Markdown collections are edited as files
+  // JSON collections, and Markdown collections (content/<name>: one .md file per item, saved back to its file)
+  const cols = () => (S.S.P ? [...findCollections(S.S.P.json).filter(c => !S.isMarkdown(c.file)),
+    ...Object.keys(S.S.P.content ?? {}).map(file => ({ file, path: '', items: S.S.P.json[file] ?? [], schema: null, markdown: true }))] : []);
   const col = () => cols().find(c => keyOf(c) === curKey) ?? null;
-  const fields = c => fieldsOf(c.items, c.schema);
+  // a Markdown item: its front matter fields, then the body (the file's text); slug = the file name
+  const fields = c => (c.markdown ? [...fieldsOf(c.items, c.schema).filter(f => f.name !== 'body'), { name: 'body', type: 'markdown', label: 'Body (Markdown)', help: 'the text after the front matter' }] : fieldsOf(c.items, c.schema));
   const titleField = c => c.schema?.title ?? ['title', 'name', 'heading', 'label'].find(k => c.items.some(i => typeof i?.[k] === 'string')) ?? null;
   const change = (c, label, fn, opts) => S.editContent(c.file, label, data => fn(itemsIn(data, c.path)), opts);
   // the template page showing this collection's items (Preview)
@@ -42,14 +45,13 @@ export function mount(el) {
   function draw(force = false) {
     const all = cols();
     if (!all.some(c => keyOf(c) === curKey)) curKey = all[0] ? keyOf(all[0]) : '';
-    sel.replaceChildren(...all.map(c => h('option', { value: keyOf(c) }, `${collectionLabel(c)} (${c.items.length})`)));
+    sel.replaceChildren(...all.map(c => h('option', { value: keyOf(c) }, `${collectionLabel(c)}${c.markdown ? ' (Markdown)' : ''} (${c.items.length})`)));
     sel.value = curKey;
     const c = col();
     add.disabled = !c;
     if (!c) {
       list.replaceChildren(h('div', { class: 'cnt-empty' },
         h('p', {}, 'No collections yet. A collection is a list of items (blog posts, products, team members) in a JSON file in your assets.'),
-        Object.keys(S.S.P?.content ?? {}).length ? h('p', {}, `Markdown collections (${Object.keys(S.S.P.content).join(', ')}) are edited as files: one .md file per item.`) : null,
         h('button', { class: 'btn', onclick: newCollection }, 'New Collection…')));
       form.replaceChildren();
       formSig = '';
@@ -82,8 +84,8 @@ export function mount(el) {
       h('div', { class: 'cnt-head' },
         h('b', { class: 'cnt-title' }), h('span', { class: 'cnt-grow' }),
         page ? h('button', { class: 'cnt-btn', title: `Show it in the Scene (page ${page})`, onclick: () => preview(c) }, 'Preview') : null,
-        h('button', { class: 'cnt-btn', title: 'Move up (Alt+↑)', onclick: () => move(c, cur, -1) }, '↑'),
-        h('button', { class: 'cnt-btn', title: 'Move down (Alt+↓)', onclick: () => move(c, cur, 1) }, '↓'),
+        c.markdown ? null : h('button', { class: 'cnt-btn', title: 'Move up (Alt+↑)', onclick: () => move(c, cur, -1) }, '↑'),
+        c.markdown ? null : h('button', { class: 'cnt-btn', title: 'Move down (Alt+↓)', onclick: () => move(c, cur, 1) }, '↓'),
         h('button', { class: 'cnt-btn', onclick: () => duplicate(c, cur) }, 'Duplicate'),
         h('button', { class: 'cnt-btn danger', onclick: () => remove(c, cur) }, 'Delete')),
       h('div', { class: 'cnt-status' }),
@@ -150,6 +152,7 @@ export function mount(el) {
       input.oninput = () => set(input.value, t !== 'date' && t !== 'datetime');
       update = () => { input.value = t === 'datetime' ? String(get() ?? '').slice(0, 16) : get() ?? ''; };
     }
+    if (c.markdown && f.name === 'slug') { input.title = 'The file name: content/…/<slug>.md'; input.addEventListener('change', () => { const v = slugify(input.value); if (v && v !== input.value) set(v, false); }); }
     const upd = force => { if (force || document.activeElement !== input) update(); };
     let ctl = input;
     if (t === 'image' || t === 'asset') { // asset path: pick or drop from the Project panel
@@ -183,7 +186,8 @@ export function mount(el) {
     const fs = fields(c), tk = titleField(c) ?? 'title', it = {};
     const n = c.items.length + 1;
     it[tk] = `New item ${n}`;
-    if (fs.some(f => f.name === 'slug') || pageOf(c)) it.slug = slugify(it[tk]);
+    if (fs.some(f => f.name === 'slug') || pageOf(c) || c.markdown) { const used = new Set(c.items.map(x => String(x?.slug))); let s = slugify(it[tk]), k = 2; while (used.has(s)) s = `${slugify(it[tk])}-${k++}`; it.slug = s; } // Markdown: the file name
+    if (c.markdown) it.body = '';
     for (const f of fs) if ((f.type === 'date') && !(f.name in it)) it[f.name] = today();
     change(c, 'New item', items => { items.push(it); });
     cur = col().items.length - 1;
@@ -202,6 +206,7 @@ export function mount(el) {
   function move(c, i, d) {
     const j = i + d;
     if (j < 0 || j >= c.items.length) return;
+    if (c.markdown) return S.log('Markdown items are files: their order on the site comes from sorting (Canvas or Repeat › Sort By, e.g. -date)', 'warn');
     if (c.schema?.sort) return S.log(`This collection is shown sorted by "${c.schema.sort}" (its schema): the order in the file doesn't show here`, 'warn');
     change(c, 'Move item', items => { const [x] = items.splice(i, 1); items.splice(j, 0, x); });
     cur = j; draw();
@@ -254,9 +259,10 @@ export function mount(el) {
     const c = col(), r = more.getBoundingClientRect(), page = c && pageOf(c);
     menu([
       { label: 'New Collection…', action: newCollection },
-      c && !c.schema && { label: 'Create Schema File', action: () => createSchema(c) },
+      c && !c.schema && !c.markdown && { label: 'Create Schema File', action: () => createSchema(c) },
       page && { label: `Open Template Page (${page})`, action: () => S.setPage(page) },
-      ...(c && !translationOf(c.file, S.languages().map(l => l.code)) ? S.languages().slice(1).map(l => {
+      c?.markdown && { label: `Items are files in ${c.file}/ (saved with the project)`, disabled: true },
+      ...(c && !c.markdown && !translationOf(c.file, S.languages().map(l => l.code)) ? S.languages().slice(1).map(l => {
         const f = translationFile(c.file, l.code), has = S.S.P.json[f] !== undefined;
         return { label: has ? `Edit the ${l.name} version` : `Translate into ${l.name}…`, action: () => (has ? showFile(f, c.path) : translate(c, l)) };
       }) : []),

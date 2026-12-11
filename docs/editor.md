@@ -43,7 +43,9 @@ The page switcher in the toolbar (and File ▸ Page, and the Hierarchy's page me
   content; *Free* is a fixed-size board you place objects on by hand. Use `/` for folders: `blog/hello` is published
   as `blog/hello.html`. Names use letters, digits, `-` and `_`.
 - **Rename…:** links to the page (Button and Link targets, navigation menus, Markdown links, links in text) follow it.
-- **Duplicate…**, **Set as Home** (it becomes `index`; the old home page is renamed and its links follow), **Delete**.
+- **Duplicate…**, **Set as Home** (it becomes `index`; the old home page is renamed and its links follow).
+- **Delete…:** lists the links that point to the page and offers to point them at another page instead (or leave them:
+  the Audit then lists them as broken).
 
 ### Hierarchy
 
@@ -114,7 +116,12 @@ Checks every page for accessibility and SEO problems as you work: missing page t
 heading levels or no h1, images without alt text, links and buttons with no text (or text like "click here"), input
 fields without a label, embedded frames without a title, text whose contrast with its background is too low (WCAG AA,
 with design tokens resolved), links to pages or `#anchors` that don't exist, files missing from `assets/`, and images
-or pages that are heavy to download.
+or pages that are heavy to download, an interactive element inside a link or button (or objects inside a text whose tag
+is `p` or a heading), collection pages whose path finds no items or whose items share a slug, and text that doesn't
+fit its box (on the open page).
+
+Breakpoint and language overrides are checked too: a finding that only one of them has is labelled with its name
+("Phone: Contrast 2.1:1…", "Français: This button has no text…").
 
 Each finding is an **error** (broken for some visitors), a **warning** (worth fixing) or a **note**. Click one to go
 to its page and select the object; the Inspector then shows the field to change. The list updates as you edit. Use the

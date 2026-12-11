@@ -234,6 +234,7 @@ async function main() {
   await auditSection(page);
   await markdownSection(page);
   await liveSection(page);
+  await pagesSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -856,6 +857,21 @@ async function markdownSection(page) {
   const after = await page.until(`(async () => { const v = await (${h1}); return v.startsWith('Second, edited') && v; })()`, 6000);
   check('editor: a Markdown collection previews (newest first), is a JSON source in pickers, and reloads when a file changes',
     before === 'Second|The body of Second.' && e === JSON.stringify([{ 'content/notes': 2 }, ['second', 'first'], 'json', 0]) && after === 'Second, edited|The body of Second, edited.', JSON.stringify({ before, e, after }));
+  // the Content window edits Markdown items: a changed item is rewritten, an untouched one keeps its file, new ones get a file
+  const firstBefore = fs.readFileSync(path.join(MD, 'content/notes/first.md'), 'utf8');
+  const saved = await page.eval(`(async () => {
+    const S = await import('/editor/state.js');
+    S.emit('show-tab', 'content'); await new Promise(r => setTimeout(r, 300));
+    const opt = [...document.querySelectorAll('.cnt-col option')].map(o => o.textContent).join();
+    S.editContent('content/notes', 'edit', items => { items.find(i => i.slug === 'second').title = 'Second: saved'; items.push({ slug: 'third', title: 'Third', date: '2026-05-06', body: 'New **one**.' }); });
+    await S.save();
+    return opt + '|' + S.S.dirty.has('content/notes');
+  })()`);
+  const second = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8'), third = fs.readFileSync(path.join(MD, 'content/notes/third.md'), 'utf8');
+  check('editor: the Content window lists a Markdown collection and saves its items back to their .md files',
+    saved === 'content/notes (Markdown) (2)|false' && /title: "Second: saved"/.test(second) && /The body of Second, edited\./.test(second)
+      && third === '---\ntitle: Third\ndate: 2026-05-06\n---\nNew **one**.\n' && fs.readFileSync(path.join(MD, 'content/notes/first.md'), 'utf8') === firstBefore,
+    JSON.stringify({ saved, second, third }));
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
@@ -888,6 +904,43 @@ async function liveSection(page) {
   check('live data: Repeat.url replaces the built rows (sorted, limited), empty-at-build rows are styled, events work, setItems', got === 'ok' && width === '300px' && flag !== 'none' && set === 'Z',
     JSON.stringify({ got, one: await page.eval(rows('one')), two: await page.eval(rows('two')), width, flag, set }));
   check('live data zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
+// pages: New Page starts with the Header/Footer prefabs; Rename updates links; Delete lists links and points them elsewhere
+async function pagesSection(page) {
+  const PG = path.join(ROOT, '.tmp/e2e-pages'), ED = 4235, cfg = path.join(ROOT, '.tmp', 'e2e-config-pages');
+  fs.rmSync(PG, { recursive: true, force: true });
+  spawnSync(process.execPath, ['cli.js', 'new', PG, '--template', 'business'], { cwd: ROOT });
+  const hf = path.join(PG, 'prefabs/Header.prefab.json'); // listed links (not *), so they have to follow
+  fs.writeFileSync(hf, fs.readFileSync(hf, 'utf8').replace('"items": "*"', '"items": "Home | index\\nAbout | about\\nContact | contact"'));
+  const ed = spawn(process.execPath, ['cli.js', 'serve', PG, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Header')`, 8000);
+  page.errors.length = 0;
+  const r = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), P = await import('/editor/pages.js');
+    S.newPage('services');
+    const kids = S.root().children.map(c => c.prefab ?? c.name).join();
+    S.renamePage('about', 'company/about');
+    const toAbout = S.retargetPageLinks('company/about', '', { dry: true }).length;
+    P.deletePage('contact');
+    await new Promise(r => setTimeout(r, 100));
+    const listed = document.querySelectorAll('.pg-links li').length;
+    document.querySelector('.pg-to').value = 'index';
+    document.querySelector('.pg-ok').click();
+    const left = S.retargetPageLinks('contact', '', { dry: true }).length;
+    await S.save();
+    return JSON.stringify({ kids, toAbout, listed, left, pages: Object.keys(S.S.P.pages).sort() });
+  })()`);
+  const v = JSON.parse(r), header = fs.readFileSync(hf, 'utf8');
+  check('editor: New Page has the Header and Footer prefabs; Rename and Delete update the links (Delete lists them first)',
+    v.kids === 'Header,Section,Footer' && v.toAbout >= 3 && v.listed >= 3 && v.left === 0 && v.pages.join() === 'company/about,index,services'
+      && fs.existsSync(path.join(PG, 'pages/company/about.json')) && !fs.existsSync(path.join(PG, 'pages/contact.json')) && /About \| company\/about\\nContact \| index/.test(header), r + header.match(/"items": "[^"]*"/)?.[0]);
+  const audit = spawnSync(process.execPath, ['cli.js', 'audit', PG], { cwd: ROOT, encoding: 'utf8' });
+  check('pages: the edited site has no broken links', !/broken-link/.test(audit.stdout), audit.stdout);
+  check('editor: pages zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
 // static file server for a built site -> cleanup function
@@ -955,7 +1008,7 @@ async function chrome(W = 1440, H = 900) {
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);

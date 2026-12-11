@@ -3,6 +3,7 @@ import { findNode, walk, setProp as setPath, getProp, newNode, newId, clone, get
 import { componentDef, withDefaults, builtins, registerComponent, unregisterComponent, extensionNames } from '/lib/components.js';
 import { renderDocument, makeCtx, collectionItems, collectionScope } from '/lib/render.js';
 import * as iconSet from '/lib/icons.js';
+import { toMarkdownFile, slugify } from '/lib/content.js';
 import { setIcons } from '/lib/widgets.js';
 import { sectionById, missingTokens, applyTheme, startPage } from '/lib/sections.js';
 import { languagesOf, languageOptions, langKey, isLangKey } from '/lib/i18n.js';
@@ -97,9 +98,12 @@ export function edit(label, fn, { kind = 'structure', ids = [], merge = false, f
 
 // Change a JSON asset (the Content window): fn(data) mutates it in place, or returns a replacement. One undo step
 // (merge: typing in one field), saved with the project, and the preview re-renders with it.
+// the dirty-file key of a JSON source: assets/<file>, or content/<name> for a Markdown collection (a folder of .md files)
+export const isMarkdown = file => S.P.content?.[file] !== undefined;
+const dataKey = file => (isMarkdown(file) ? file : `assets/${file}`);
 export function editContent(file, label, fn, { merge = false } = {}) {
   touchedJSON.add(file); // before the snapshot, so undo has the data as it was
-  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [`assets/${file}`], merge });
+  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [dataKey(file)], merge });
   emit('content');
 }
 
@@ -648,15 +652,22 @@ export function newPage(name, template = 'flow') {
 export const validPageName = name => /^[\w-]+(\/[\w-]+)*$/.test(name);
 // Point links at page `from` to `to` everywhere: href props (and their breakpoint / language overrides), Navigation
 // Menu items, Markdown and rich-text links. `from/<slug>` (a collection item) follows too. Returns how many changed.
-export function retargetPageLinks(from, to) {
-  const re = new RegExp(`^${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|#|/)`);
-  const fix = v => (typeof v === 'string' && re.test(v) ? v.replace(re, to) : v);
+// whole: the entire link becomes `to` (a deleted page's links: `post/x#a` -> `index`). dry: change nothing, return
+// the links found instead: [{ page, id, name, href }] (page = the page or prefab file they are on).
+export function retargetPageLinks(from, to, { whole = false, dry = false } = {}) {
+  const re = new RegExp(`^${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|#|/)`), found = [];
+  const fix = v => (typeof v === 'string' && re.test(v) ? (whole ? to : v.replace(re, to)) : v);
   const inText = (t, open, close) => t.replace(new RegExp(`(${open})([^${close}]*)`, 'g'), (m, o, h) => o + fix(h));
   let changed = 0;
   for (const [t, file] of trees()) {
-    let hit = false;
-    const set = (o, k, v) => { if (v !== o[k]) { o[k] = v; hit = true; changed++; } };
-    for (const [n] of walk(t)) {
+    let hit = false, n;
+    const set = (o, k, v) => {
+      if (v === o[k]) return;
+      if (dry) return void found.push({ page: file.replace(/^(pages|prefabs)\//, '').replace(/(\.prefab)?\.json$/, ''), id: n.id, name: n.name, href: o[k] });
+      o[k] = v; hit = true; changed++;
+    };
+    for ([n] of walk(t)) {
+      if (dry && n._inst && file.startsWith('pages/')) continue; // a prefab's content: listed once, under the prefab
       for (const c of n.components ?? []) {
         const d = def(c.type), p = c.props ?? {};
         for (const [k, sc] of Object.entries(d?.props ?? {})) {
@@ -664,14 +675,15 @@ export function retargetPageLinks(from, to) {
           if (sc.type === 'href') set(p, k, fix(p[k]));
           for (const o of Object.values(n.overrides ?? {})) for (const ok of Object.keys(o)) if (sc.type === 'href' && ok.endsWith(`${c.type}.${k}`)) set(o, ok, fix(o[ok]));
         }
-        if (c.type === 'NavigationMenu' && typeof p.items === 'string') set(p, 'items', p.items.split('\n').map(l => { const i = l.indexOf('|'); return i < 0 ? l : `${l.slice(0, i + 1)} ${fix(l.slice(i + 1).trim())}`; }).join('\n'));
+        if (c.type === 'NavigationMenu' && typeof p.items === 'string' && dry) { for (const l of p.items.split('\n')) if (l.includes('|') && re.test(l.slice(l.indexOf('|') + 1).trim())) set({ items: l.trim() }, 'items', null); }
+        else if (c.type === 'NavigationMenu' && typeof p.items === 'string') set(p, 'items', p.items.split('\n').map(l => { const i = l.indexOf('|'); return i < 0 ? l : `${l.slice(0, i + 1)} ${fix(l.slice(i + 1).trim())}`; }).join('\n'));
         if (c.type === 'Markdown' && typeof p.text === 'string') set(p, 'text', inText(p.text, '\\]\\(\\s*', ')\\s'));
         if (c.type === 'Text' && typeof p.text === 'string') set(p, 'text', inText(p.text, 'href="', '"'));
       }
     }
     if (hit) S.dirty.add(file);
   }
-  return changed;
+  return dry ? found : changed;
 }
 // Rename a page (pages/a.json -> pages/b.json, nested names allowed) and update the links to it. Not undoable: the
 // undo history is cleared, as it holds snapshots under the old name.
@@ -729,6 +741,25 @@ export const api = {
   post: (p, body) => fetch(p, { method: 'POST', body: JSON.stringify(body), headers: { ...H, 'content-type': 'application/json' } }).then(ok),
 };
 
+// Markdown collection items as they were read (content/<name> -> items): items left as they were keep their file byte
+// for byte; changed ones are rewritten (toMarkdownFile), new ones get <slug>.md, deleted ones' files are removed.
+const contentBase = {};
+const rememberContent = keys => { for (const k of keys) contentBase[k] = clone(S.P.json[k] ?? []); };
+async function saveMarkdown(key) {
+  const items = S.P.json[key] ?? [], base = new Map((contentBase[key] ?? []).map(it => [String(it.slug), JSON.stringify(it)]));
+  const files = S.P.contentFiles?.[key] ?? {}, keep = new Set(), used = new Set(), names = {};
+  for (const it of items) {
+    const slug = String(it.slug ?? ''), name = files[slug] ?? `${slugify(slug || it.title || 'item') || 'item'}.md`;
+    if (used.has(name)) throw new Error(`two items would be saved as ${key}/${name}: give each its own slug`);
+    used.add(name); names[slug] = name;
+    if (files[slug] && base.get(slug) === JSON.stringify(it)) { keep.add(name); continue; }
+    await api.put(`${key}/${name}`, toMarkdownFile(it, name.replace(/\.(md|markdown)$/i, '')));
+    keep.add(name);
+  }
+  for (const f of Object.values(files)) if (!keep.has(f)) await api.del(`${key}/${f}`);
+  (S.P.contentFiles ??= {})[key] = names;
+  rememberContent([key]);
+}
 export async function save() {
   const files = [...S.dirty];
   const content = f => {
@@ -740,6 +771,12 @@ export async function save() {
   };
   let ok = 0;
   for (const f of files) {
+    if (isMarkdown(f)) {
+      const before = JSON.stringify(S.P.json[f]);
+      try { await saveMarkdown(f); ok++; if (JSON.stringify(S.P.json[f]) === before) S.dirty.delete(f); }
+      catch (e) { log(`Save ${f} failed: ${e.message}`, 'error'); }
+      continue;
+    }
     const text = content(f);
     try {
       if (text === undefined) await api.del(f); else await api.put(f, text);
@@ -758,7 +795,7 @@ export async function build() {
     for (const w of r.warnings ?? []) log(`Build: ${w}`, 'warn');
     const n = l => (r.audit ?? []).filter(f => f.level === l).length;
     if (n('error') || n('warning')) { log(`Audit: ${n('error')} error(s), ${n('warning')} warning(s). Window › Audit lists them.`, n('error') ? 'error' : 'warn'); emit('audit'); }
-    log(`Built ${r.pages.length} page(s) -> ${r.out}`);
+    log(`Built ${r.files?.length ?? r.pages.length} page(s) from ${r.pages.length} page file(s) -> ${r.out}`);
   }
   catch (e) { log(`Build failed: ${e.message}`, 'error'); }
 }
@@ -801,6 +838,7 @@ export async function load() {
   if (!S.P.pages[S.page]) S.page = Object.keys(S.P.pages)[0];
   S.P.prefabs ??= {};
   for (const t of Object.values(S.P.pages)) expandPrefabs(t, S.P.prefabs);
+  rememberContent(Object.keys(S.P.content ?? {}));
   await loadExtensions();
   await loadBehaviours();
   emit('load'); emit('page'); emit('assets'); emit('structure'); emit('selection'); emit('anim');
@@ -812,8 +850,10 @@ export async function reloadMeta() {
   if (!r.ok) return log('Project reload failed: ' + await r.text(), 'error');
   const P = await r.json();
   if (P.root !== S.P.root) return log('A different project was opened in the Hub; reload this tab to edit it.', 'warn');
-  for (const f of Object.keys(S.P.json ?? {})) if (S.dirty.has(`assets/${f}`)) P.json[f] = S.P.json[f]; // unsaved Content edits win
-  for (const k of ['components', 'behaviours', 'assets', 'json', 'text', 'extensions', 'importMap', 'content']) S.P[k] = P[k];
+  const unsaved = Object.keys(S.P.json ?? {}).filter(f => S.dirty.has(dataKey(f)));
+  for (const f of unsaved) { P.json[f] = S.P.json[f]; if (S.P.contentFiles?.[f]) (P.contentFiles ??= {})[f] = S.P.contentFiles[f]; } // unsaved Content edits win
+  for (const k of ['components', 'behaviours', 'assets', 'json', 'text', 'extensions', 'importMap', 'content', 'contentFiles']) S.P[k] = P[k];
+  rememberContent(Object.keys(S.P.content ?? {}).filter(k => !unsaved.includes(k)));
   for (const e of P.errors ?? []) if (/^(components|assets|content)\//.test(e.file)) log(`${e.file}: ${e.error}`, 'error');
   await loadExtensions();
   await loadBehaviours();

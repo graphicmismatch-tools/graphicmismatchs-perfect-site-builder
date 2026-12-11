@@ -127,11 +127,19 @@ assert.match(renderPage(pg, makeCtx({ pages: [], collections: ['post'] }), colle
 assert.deepEqual(parseFrontMatter('---\ntitle: "Hi: there"\ndate: 2026-05-01\ndraft: false\nn: 3\ntags: [a, "b, c"]\nauthors:\n  - Ann\n  - Bo\nnone:\n# comment\n---\n\n# Body\n'),
   { data: { title: 'Hi: there', date: '2026-05-01', draft: false, n: 3, tags: ['a', 'b, c'], authors: ['Ann', 'Bo'], none: null }, body: '# Body\n' });
 assert.deepEqual(parseFrontMatter('Just text'), { data: {}, body: 'Just text' });
+// text stays text: no comment cutting, no number guessing; blocks and nested fields
+assert.deepEqual(parseFrontMatter('---\ntitle: C# tips #1\nversion: 1.10\nzip: 01234\nn: 3\n---\n').data, { title: 'C# tips #1', version: '1.10', zip: '01234', n: 3 });
+assert.deepEqual(parseFrontMatter('---\nsummary: >\n  one\n  two\ncode: |-\n  a\n    b\nauthor:\n  name: Ann\n  links:\n    - x\nsteps:\n  - name: A\n    n: 1\n  - name: B\n---\n').data,
+  { summary: 'one two\n', code: 'a\n  b', author: { name: 'Ann', links: ['x'] }, steps: [{ name: 'A', n: 1 }, { name: 'B' }] });
+assert.throws(() => parseFrontMatter('---\na: {x: 1}\n---\n'), /line 2/);
+assert.throws(() => parseFrontMatter('---\na: 1\na: 2\n---\n'), /set twice/);
+assert.throws(() => parseFrontMatter('---\ntitle: x\n'), /no closing/);
 assert.deepEqual(parseFrontMatter('---\r\ntitle: Windows\r\n---\r\nbody'), { data: { title: 'Windows' }, body: 'body' });
 const mdErrs = [];
-assert.deepEqual(markdownCollections({ 'posts/b.md': '---\ntitle: B\n---\nbb', 'posts/a.md': '---\ntitle: A\nslug: custom\n---\naa', 'loose.md': 'x', 'posts/bad.md': '---\n: what\n---\n' }, mdErrs),
+assert.deepEqual(markdownCollections({ 'posts/b.md': '---\ntitle: B\n---\nbb', 'posts/a.md': '---\ntitle: A\nslug: custom\n---\naa', 'loose.md': 'x', 'posts/bad.md': '---\n: what\n---\n', 'posts/c.md': '---\nslug: b\n---\n' }, mdErrs),
   { 'content/posts': [{ slug: 'custom', title: 'A', body: 'aa' }, { slug: 'b', title: 'B', body: 'bb' }] });
-assert.deepEqual(mdErrs.map(e => e.file), ['content/loose.md', 'content/posts/bad.md']);
+assert.deepEqual(mdErrs.map(e => e.file), ['content/loose.md', 'content/posts/bad.md', 'content/posts/c.md']);
+assert.match(mdErrs[2].error, /slug "b" is already used/);
 
 const MD = path.join(ROOT, '.tmp/content-md');
 fs.rmSync(MD, { recursive: true, force: true });
@@ -161,11 +169,12 @@ assert.match(second, /href="\.\.\/note\/first\.html"[^]*Older: First note/, 'nei
 const mdIndex = fs.readFileSync(path.join(MD, 'dist/index.html'), 'utf8');
 assert.match(mdIndex, /href="note\/second\.html"[^]*Second note \(Work, Life\)[^]*href="note\/first\.html"[^]*First note \(Life\)/);
 assert.doesNotMatch(mdIndex, /Not ready/);
-note('broken.md', 'title: [unclosed', 'x'); // a list that never closes is read as a string, not an error
+note('broken.md', 'title: [unclosed', 'x');
 fs.writeFileSync(path.join(MD, 'content/notes/bad.md'), '---\n: nope\n---\n');
 const mb2 = spawnSync(process.execPath, ['cli.js', 'build', MD], { cwd: ROOT, encoding: 'utf8' });
-assert.equal(mb2.status, 0, 'a bad file is a warning, not a failed build');
-assert.match(mb2.stderr, /warning: content\/notes\/bad\.md: front matter: can't read/);
+assert.equal(mb2.status, 1, 'an item that cannot be read fails the build (it would be missing from the site)');
+assert.match(mb2.stderr, /content\/notes\/bad\.md: front matter line 2: expected key: value/);
+assert.match(mb2.stderr, /content\/notes\/broken\.md: front matter line 2: a list must end with \]/);
 fs.rmSync(MD, { recursive: true, force: true });
 
 console.log('content ok');

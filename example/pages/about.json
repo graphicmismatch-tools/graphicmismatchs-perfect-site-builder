@@ -500,7 +500,7 @@
                 "text": "Recent posts",
                 "size": 26,
                 "color": "#eef0fa",
-                "tag": "h3",
+                "tag": "h2",
                 "font": "fonts/Lato-Black.ttf"
               }
             }
@@ -610,7 +610,7 @@
               "props": {
                 "text": "← Back to the demo",
                 "size": 16,
-                "color": "#7c5cff",
+                "color": "#8a6dff",
                 "weight": "bold"
               }
             },

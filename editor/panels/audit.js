@@ -17,7 +17,15 @@ const stored = (k, d) => { try { return JSON.parse(localStorage['gpsbAudit' + k]
 // every finding of the project, as the build would report it
 export function runAudit() {
   if (!S.S.P) return [];
-  return auditSite({ pages: S.S.P.pages, ctx: S.ctx(), assets: S.S.P.assets, project: S.S.P.project });
+  const f = auditSite({ pages: S.S.P.pages, ctx: S.ctx(), assets: S.S.P.assets, project: S.S.P.project });
+  // text that doesn't fit its box: measured in the open page's preview (the Scene marks it), so this page only
+  for (const el of S.S.previewWin?.document?.querySelectorAll('[data-gpsb-overflow]') ?? []) {
+    const n = S.node(el.dataset.gpsb);
+    if (n) f.push({ page: S.S.page, id: n.id, name: n.name, level: RULES['text-overflow'].level, rule: 'text-overflow',
+      message: 'The text runs past its box (red dashed outline in the Scene). Make the box bigger, shorten the text, or add a Content Size Fitter (Vertical: Preferred) so the box grows with it.' });
+  }
+  const order = { error: 0, warning: 1, info: 2 };
+  return f.sort((a, b) => order[a.level] - order[b.level]);
 }
 
 export function mount(el) {

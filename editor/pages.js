@@ -51,8 +51,8 @@ function pageDialog({ title, value, ok, layout = false, note = '' }, onOk) {
 const freeName = base => { let n = base, i = 2; while (S.S.P.pages[n]) n = `${base}-${i++}`; return n; };
 
 export const newPageDialog = () => pageDialog({ title: 'New Page', value: freeName('page'), ok: 'Create', layout: true }, (name, layout) => { S.newPage(name, layout); });
-export const renamePageDialog = (name = S.S.page) => pageDialog({ title: `Rename "${name}"`, value: name, ok: 'Rename',
-  note: 'Links to this page on every page are updated. Renaming clears the undo history.' }, to => (to === name ? true : S.renamePage(name, to)));
+export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageLinks(name, '', { dry: true }).length; return pageDialog({ title: `Rename "${name}"`, value: name, ok: 'Rename',
+  note: `${n ? `The ${n} link${n > 1 ? 's' : ''} to this page ${n > 1 ? 'are' : 'is'} updated` : 'No links point to this page'}. Renaming clears the undo history.` }, to => (to === name ? true : S.renamePage(name, to))); };
 export const duplicatePageDialog = (name = S.S.page) => pageDialog({ title: `Duplicate "${name}"`, value: freeName(`${name}-copy`), ok: 'Duplicate' }, to => S.duplicatePage(name, to));
 export function setHomePage(name = S.S.page) {
   if (name === 'index') return;
@@ -61,14 +61,44 @@ export function setHomePage(name = S.S.page) {
   if (old) S.renamePage('index', old);
   S.renamePage(name, 'index');
 }
+// Delete: the links to the page (on every page and prefab) are listed, and can be pointed at another page instead
 export function deletePage(name = S.S.page) {
   const names = Object.keys(S.S.P.pages);
   if (names.length < 2) return S.log('Cannot delete the only page', 'warn');
-  if (!confirm(`Delete page "${name}"? The file is removed on the next save.`)) return;
-  delete S.S.P.pages[name];
-  S.S.dirty.add(`pages/${name}.json`);
-  S.setPage(name !== S.S.page ? S.S.page : names.includes('index') && name !== 'index' ? 'index' : names.find(n => n !== name));
-  S.log(`Deleted page ${name}`);
+  const links = S.retargetPageLinks(name, '', { dry: true }).filter(l => l.page !== name), others = names.filter(n => n !== name).sort((a, b) => (b === 'index') - (a === 'index') || a.localeCompare(b));
+  const ov = document.createElement('div');
+  ov.className = 'prefs-overlay';
+  ov.innerHTML = `
+    <div class="prefs-win pg-win" role="dialog" aria-modal="true" aria-label="Delete page">
+      <header><b>Delete "${esc(name)}"</b><button class="prefs-x" title="Close (Esc)">✕</button></header>
+      <section class="prefs-body">
+        <p class="prefs-note">The file <code>pages/${esc(name)}.json</code> is removed when you save.</p>
+        ${links.length ? `<p><b>${links.length} link${links.length > 1 ? 's' : ''}</b> point${links.length > 1 ? '' : 's'} to this page:</p>
+        <ul class="pg-links">${links.slice(0, 12).map(l => `<li>${esc(l.page)} › ${esc(l.name)} <code>${esc(l.href)}</code></li>`).join('')}${links.length > 12 ? `<li>and ${links.length - 12} more</li>` : ''}</ul>
+        <div class="pg-layouts">
+          <label><input type="radio" name="pg-d" value="move" checked> <span><b>Point them to</b> <select class="prefs-in pg-to">${others.map(n => `<option>${esc(n)}</option>`).join('')}</select></span></label>
+          <label><input type="radio" name="pg-d" value="keep"> <b>Leave them</b><small>They stay broken: Window ▸ Audit lists them.</small></label>
+        </div>` : '<p class="prefs-note">No links point to it.</p>'}
+        <div class="pg-foot"><button class="btn pg-cancel">Cancel</button><button class="btn primary pg-ok">Delete</button></div>
+      </section>
+    </div>`;
+  document.body.append(ov);
+  const $ = s => ov.querySelector(s);
+  const close = () => { removeEventListener('keydown', onKey, true); ov.remove(); };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } e.stopPropagation(); };
+  addEventListener('keydown', onKey, true);
+  $('.pg-cancel').onclick = $('.prefs-x').onclick = close;
+  ov.onpointerdown = e => { if (e.target === ov) close(); };
+  $('.pg-ok').onclick = () => {
+    const to = links.length && ov.querySelector('[name=pg-d]:checked').value === 'move' ? $('.pg-to').value : null;
+    close();
+    delete S.S.P.pages[name];
+    S.S.dirty.add(`pages/${name}.json`);
+    const moved = to ? S.retargetPageLinks(name, to, { whole: true }) : 0;
+    S.setPage(name !== S.S.page ? S.S.page : names.includes('index') && name !== 'index' ? 'index' : others[0]);
+    S.log(`Deleted page ${name}${moved ? `; ${moved} link(s) now go to ${to}` : links.length ? `; ${links.length} link(s) to it are broken (Window › Audit)` : ''}. Save to write the files.`, links.length && !to ? 'warn' : 'info');
+  };
+  $('.pg-ok').focus();
 }
 
 // the page operations for the current page (toolbar page button, File ▸ Page)

@@ -116,14 +116,14 @@ export async function loadProject(root) {
   // Markdown collections: content/<name>/*.md -> json['content/<name>'] (lib/content.js); content: { key: item count }
   const md = {};
   for (const f of await files(p('content'))) if (/\.(md|markdown)$/i.test(f)) md[f] = await fsp.readFile(p('content/' + f), 'utf8');
-  const content = {};
-  for (const [k, items] of Object.entries(markdownCollections(md, errors))) { json[k] = items; content[k] = items.length; } // keys never clash: JSON assets end in .json
+  const content = {}, contentFiles = {};
+  for (const [k, items] of Object.entries(markdownCollections(md, errors, contentFiles))) { json[k] = items; content[k] = items.length; } // keys never clash: JSON assets end in .json
   for (const c of Object.values(components)) if (c.error) errors.push({ file: `components/${c.name}.html`, error: c.error });
   // npm packages (pm.js): import map entries (paths inside packages/), and what the lock lists but isn't installed
   const lock = await pm.readLock(root).catch(e => (errors.push({ file: pm.LOCK, error: e.message }), null));
   const importMap = pm.packageImports(lock);
   for (const e of await pm.problems(root)) errors.push({ file: 'packages/', error: e });
-  return { project, pages, prefabs, components, behaviours, clips, json, text, assets, extensions, importMap, content, errors };
+  return { project, pages, prefabs, components, behaviours, clips, json, text, assets, extensions, importMap, content, contentFiles, errors };
 }
 
 // dev server: a version per asset from size + mtime (changes whenever the file does)
@@ -320,7 +320,7 @@ export async function build(root, out = path.join(root, 'dist')) {
   await loadExtensions(root, P, extensionVersions);
   const hooks = await buildHooks(root);
   // a broken page/clip/extension/project.json would silently drop content from the site: fail. Bad components/assets: warn.
-  const fatal = P.errors.filter(e => !/^(components|assets|content)\//.test(e.file));
+  const fatal = P.errors.filter(e => !/^(components|assets)\//.test(e.file)); // a content/ item that can't be read would be missing from the site
   if (fatal.length) throw new Error('cannot build:\n' + fatal.map(e => `  ${e.file}: ${e.error}`).join('\n'));
   const warnings = [...P.errors.map(e => `${e.file}: ${e.error}`), ...restored.warnings.map(w => `packages: ${w}`)];
   for (const [name, tree] of Object.entries(P.pages)) { // prefab instances -> real nodes
@@ -371,7 +371,7 @@ export async function build(root, out = path.join(root, 'dist')) {
   // public/: copied to the site root as-is, last (CNAME, _redirects, .well-known/, your own robots.txt...)
   if (fs.existsSync(path.join(root, 'public'))) await fsp.cp(path.join(root, 'public'), out, { recursive: true });
   await hooks.afterBuild?.({ out, root, project: P.project, pages: Object.keys(P.pages), files });
-  return { out, pages: Object.keys(P.pages), warnings, audit };
+  return { out, pages: Object.keys(P.pages), files, warnings, audit }; // pages: the page files; files: every HTML page written
 }
 
 // Accessibility and SEO findings (lib/audit.js) for a loaded project whose prefab instances are expanded
@@ -779,7 +779,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const w of r.warnings) console.warn('warning: ' + w);
     for (const f of r.audit.filter(f => f.level === 'error')) console.log('audit ' + auditLine(f)); // stdout: findings never fail a build
     if (r.audit.length) console.log(`audit: ${auditSummary(r.audit)} (gpsb audit ${dir} lists them all)`);
-    console.log(`built ${r.pages.length} page(s) -> ${r.out}`);
+    console.log(`built ${r.files.length} page(s) from ${r.pages.length} page file(s) -> ${r.out}`);
   }, e => { console.error(e.message); process.exit(1); });
   else if (cmd === 'audit') audit(ROOT).then(r => {
     for (const e of r.errors) console.warn(`warning: ${e.file}: ${e.error}`);
@@ -856,7 +856,7 @@ export async function preview(projectRoot, out = path.join(projectRoot, 'dist'),
         try {
           const r = await build(projectRoot, out);
           for (const w of r.warnings) log('warning: ' + w);
-          log(`built ${r.pages.length} page(s)${r.audit.length ? ` (audit: ${auditSummary(r.audit)})` : ''}`);
+          log(`built ${r.files.length} page(s)${r.audit.length ? ` (audit: ${auditSummary(r.audit)})` : ''}`);
           for (const t of tabs) t.write('data: reload\n\n');
         } catch (e) { log(e.message); }
       } while (again);

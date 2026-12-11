@@ -552,7 +552,7 @@
                         {
                           "type": "Button",
                           "props": {
-                            "normal": "#7c5cff",
+                            "normal": "#6c4cf0",
                             "highlighted": "#8f73ff",
                             "pressed": "#6a4be6",
                             "onClick": [
@@ -707,7 +707,7 @@
                   "props": {
                     "text": "Click the logo · hover the purple button · move your mouse",
                     "size": 14,
-                    "color": "#6b7090"
+                    "color": "#7d82a3"
                   }
                 }
               ],
@@ -1861,7 +1861,7 @@
                     {
                       "type": "Button",
                       "props": {
-                        "normal": "#7c5cff",
+                        "normal": "#6c4cf0",
                         "highlighted": "#8f73ff",
                         "pressed": "#6a4be6",
                         "onClick": [{ "target": "chime", "call": "Media.toggle", "arg": "" }]

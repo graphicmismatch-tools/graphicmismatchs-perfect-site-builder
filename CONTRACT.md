@@ -98,10 +98,15 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   `S.S.collectionItem` (Scene toolbar dropdown; `pageItems()`, `setCollectionItem(i)`).
 - Markdown collections: `loadProject` reads `content/**/*.md|.markdown` through `markdownCollections(files, errors)`
   (lib/content.js) into `P.json['content/<folder>']` = `[{ slug: <file name>, ...frontMatter, body }]` (files sorted by
-  name; `parseFrontMatter(text)` → `{ data, body }`, a YAML subset: scalars, `[a, b]` and `- a` lists, comments), and
-  `P.content` = `{ 'content/<folder>': count }`. Loose files in `content/` and unreadable front matter are errors on
-  `content/…` (warnings in the build). The editor offers the keys in JSON pickers, treats them as present, and leaves
-  them out of the Content window; the dev server watches `content/`.
+  name; `parseFrontMatter(text)` → `{ data, body }`, a YAML subset: unquoted text kept verbatim, numbers only when
+  canonical (`3`, `2.5`; not `1.10`, `01234`), `[a, b]` / `- a` lists, nested maps, lists of maps, `|` / `>` blocks
+  with `-` chomping, comment lines; anything else throws with the line), `P.content` = `{ 'content/<folder>': count }`
+  and `P.contentFiles` = `{ 'content/<folder>': { <slug>: <file> } }`. Loose files, unreadable front matter and a slug
+  used twice are errors on `content/…` and fail the build. `toMarkdownFile(item, fileSlug)` writes an item back
+  (round-trips through parseFrontMatter; `slug` omitted when it is the file name). Editor: the Content window lists
+  them (`c.markdown`; body last as a markdown field); `S.isMarkdown(key)`; edits mark `content/<folder>` dirty and
+  `save()` writes changed items to their file (new: `<slug>.md`), deletes removed items' files, leaves untouched files
+  as they are. The dev server watches `content/`.
 - Collections (`lib/content.js`, isomorphic): `findCollections(json)` → `[{ file, path, items, schema }]` (a schema's
   `path`; else a file that is an array of objects, or each top-level key holding one). Schema = sibling
   `<file>.schema.json` `{ path, fields: { name: { type, label, help, options, required } }, title, summary, date, sort,
@@ -121,7 +126,7 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   and the dev server renders the one requested (and `<page>/feed.xml`). `Pagination` component renders from
   `scope.pagination` (`inner(p, ctx, node, scope)`; a sample in the editor).
 - Binding filters: `{{path | f | g: arg}}` (`FILTERS` in render.js: slug, lower, upper, length, join, first, last,
-  default, date, words, readingTime [words a minute, default 200; `wordCount(text)`]); an unknown filter or unresolved value leaves the binding as written. `date` uses `ctx.lang`
+  default, date, words, readingTime [words a minute, default 200; `wordCount(text)`: Intl.Segmenter words, so Chinese/Japanese/Thai count; joined by - or ' = one]); an unknown filter or unresolved value leaves the binding as written. `date` uses `ctx.lang`
   (renderDocument: PageMeta.language; passed to the runtime as `data.lang`) in UTC.
 - Editor Content window (`panels/content.js`, Window ▸ Content): `S.editContent(file, label, fn, { merge })` mutates
   `S.P.json[file]` as one undo step (touched JSON files join undo snapshots), marks `assets/<file>` dirty (saved by
@@ -171,8 +176,10 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
 
 - `auditSite({ pages, ctx, assets, project })` → `[{ page, id, name, level, rule, message }]`, errors first. `pages`:
   trees with prefab instances expanded; `ctx`: a render ctx (`customs`, `behaviours`, `json`, `text`, `tokens`, `pages`,
-  `collections`); `assets`: `[{ path, type, size }]`. Checks base values only (not breakpoint or language overrides);
-  text holding `{{bindings}}` counts as unknown, never as empty.
+  `collections`); `assets`: `[{ path, type, size }]`. Each page is also checked as each breakpoint (cumulative
+  `effectiveTree`) and each further language (`lang:<code>`) shows it, when it has such overrides; findings the base
+  lacks (by node + rule) get `variant` and a "<name>: " message prefix. Titles, links, anchors, collections and weight
+  are checked on the base only. Text holding `{{bindings}}` counts as unknown, never as empty.
 - `RULES` { rule: { level, title } }: `page-title`, `page-description`, `title-length`, `description-length`,
   `duplicate-title`, `no-h1`, `multiple-h1`, `heading-skip` (Text tags and Markdown headings), `img-alt` (Image with
   `element: img`), `link-name`, `link-text`, `link-empty`, `broken-link` (href props, Navigation Menu items, Markdown
@@ -180,7 +187,10 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   heading slugs; unknown when the page has an HTML component), `button-name`, `field-label`, `iframe-title`, `contrast`
   (WCAG AA; Text colour over the nearest Canvas / Image colour / tinted Button above it, alpha composited; skipped over
   images, gradients, Shape/SVG/Video and Style backgrounds, and in inactive subtrees), `missing-asset`, `heavy-image`
-  (> 500 KB, not SVG), `heavy-page` (> 3 MB of assets). Levels: `error` | `warning` | `info`.
+  (> 500 KB, not SVG), `heavy-page` (> 3 MB of assets), `collection-empty` (the collection path finds no list, or an
+  empty one), `duplicate-slug`, `invalid-nesting` (an interactive component inside a Link/Button; children in a Text
+  whose tag is phrasing: p, span, h1–h6…), `text-overflow` (editor only: the open page's preview elements the Scene
+  marks `data-gpsb-overflow`). Levels: `error` | `warning` | `info`.
 - `parseColor(v, tokens)` → `[r, g, b, a]` | null; `contrast(a, b)` → WCAG ratio.
 - `build()` returns `audit` (never fatal; the CLI prints errors and a count, the editor logs a count and re-checks).
   `gpsb preview [dir] [--port N] [--lan] [--out D]` (`preview(root, out, { port, lan, log })` → { port, key, close }):
