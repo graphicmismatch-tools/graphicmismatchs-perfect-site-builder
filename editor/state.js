@@ -681,7 +681,13 @@ export async function save() {
 
 export async function build() {
   await save();
-  try { const r = await api.build(); for (const w of r.warnings ?? []) log(`Build: ${w}`, 'warn'); log(`Built ${r.pages.length} page(s) -> ${r.out}`); }
+  try {
+    const r = await api.build();
+    for (const w of r.warnings ?? []) log(`Build: ${w}`, 'warn');
+    const n = l => (r.audit ?? []).filter(f => f.level === l).length;
+    if (n('error') || n('warning')) { log(`Audit: ${n('error')} error(s), ${n('warning')} warning(s). Window › Audit lists them.`, n('error') ? 'error' : 'warn'); emit('audit'); }
+    log(`Built ${r.pages.length} page(s) -> ${r.out}`);
+  }
   catch (e) { log(`Build failed: ${e.message}`, 'error'); }
 }
 

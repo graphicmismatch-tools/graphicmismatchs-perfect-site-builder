@@ -5,6 +5,7 @@
 //   gpsb new   <dir> [--template landing|business|portfolio|blog] [--theme clean|editorial|bold|warm|mono]
 //                               create a project (empty, or a ready-made site)
 //   gpsb build [dir] [--out D]  write the static site (default <dir>/dist)
+//   gpsb audit [dir]            accessibility and SEO checks of every page (exit code 1 when there are errors)
 //   gpsb types [dir]            write TypeScript typings + tsconfig.json for the project's scripts
 //   gpsb add <pkg>[@range]…     npm packages (pm.js): add, remove <pkg>…, update [pkg…], install, packages, search <text>
 //                               (these take the project folder as --dir D, default: the current folder)
@@ -24,6 +25,7 @@ import { newNode, walk, getComponent } from './lib/node.js';
 import { expandPrefabs } from './lib/prefab.js';
 import { templateFiles, TEMPLATES } from './lib/sections.js';
 import { languagesOf, languageOptions } from './lib/i18n.js';
+import { auditSite } from './lib/audit.js';
 import * as pm from './pm.js';
 
 const TOOL = path.dirname(fileURLToPath(import.meta.url));
@@ -315,6 +317,7 @@ export async function build(root, out = path.join(root, 'dist')) {
     expandPrefabs(tree, P.prefabs);
     for (const [n] of walk(tree)) if (n._missing) warnings.push(`pages/${name}.json: ${n.name} uses ${n._missing === 'cycle' ? 'a prefab that contains itself' : 'a missing prefab'} (${n.prefab})`);
   }
+  const audit = auditOf(P); // reported, never fatal
   await clearOut(out, keep); // the previous build
   await fsp.mkdir(path.join(out, 'gpsb'), { recursive: true });
   for (const f of await fsp.readdir(path.join(TOOL, 'lib'))) if (!NOT_SHIPPED.has(f) && !f.endsWith('.d.ts')) await fsp.copyFile(path.join(TOOL, 'lib', f), path.join(out, 'gpsb', f));
@@ -358,8 +361,18 @@ export async function build(root, out = path.join(root, 'dist')) {
   // public/: copied to the site root as-is, last (CNAME, _redirects, .well-known/, your own robots.txt...)
   if (fs.existsSync(path.join(root, 'public'))) await fsp.cp(path.join(root, 'public'), out, { recursive: true });
   await hooks.afterBuild?.({ out, root, project: P.project, pages: Object.keys(P.pages), files });
-  return { out, pages: Object.keys(P.pages), warnings };
+  return { out, pages: Object.keys(P.pages), warnings, audit };
 }
+
+// Accessibility and SEO findings (lib/audit.js) for a loaded project whose prefab instances are expanded
+const auditOf = P => auditSite({ pages: P.pages, ctx: ctxFor(P, { collections: collectionsOf(P) }), assets: P.assets, project: P.project });
+export async function audit(root) {
+  const P = await loadProject(path.resolve(root));
+  for (const tree of Object.values(P.pages)) expandPrefabs(tree, P.prefabs);
+  return { findings: auditOf(P), errors: P.errors };
+}
+const auditLine = f => `${f.level === 'error' ? 'error' : f.level === 'warning' ? 'warning' : 'note'}: pages/${f.page}.json › ${f.name}: ${f.message} [${f.rule}]`;
+const auditSummary = fs => { const n = l => fs.filter(f => f.level === l).length; return `${n('error')} error(s), ${n('warning')} warning(s), ${n('info')} note(s)`; };
 
 // Every page the site is made of: normal pages, one per item (or group) of each collection page, the further pages of
 // paged ones, and all of it again under /<code>/ for each further language (lib/i18n.js):
@@ -751,7 +764,18 @@ function serve(initial) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (cmd === 'new') create(ROOT, TEMPLATE, THEME).then(() => console.log(`created ${ROOT}\nnext: gpsb serve ${dir}`), e => { console.error(e.message); process.exit(1); });
-  else if (cmd === 'build') build(ROOT, OUT && path.resolve(OUT)).then(r => { for (const w of r.warnings) console.warn('warning: ' + w); console.log(`built ${r.pages.length} page(s) -> ${r.out}`); }, e => { console.error(e.message); process.exit(1); });
+  else if (cmd === 'build') build(ROOT, OUT && path.resolve(OUT)).then(r => {
+    for (const w of r.warnings) console.warn('warning: ' + w);
+    for (const f of r.audit.filter(f => f.level === 'error')) console.log('audit ' + auditLine(f)); // stdout: findings never fail a build
+    if (r.audit.length) console.log(`audit: ${auditSummary(r.audit)} (gpsb audit ${dir} lists them all)`);
+    console.log(`built ${r.pages.length} page(s) -> ${r.out}`);
+  }, e => { console.error(e.message); process.exit(1); });
+  else if (cmd === 'audit') audit(ROOT).then(r => {
+    for (const e of r.errors) console.warn(`warning: ${e.file}: ${e.error}`);
+    for (const f of r.findings) console.log(auditLine(f));
+    console.log(r.findings.length ? `audit: ${auditSummary(r.findings)}` : 'audit: no problems found');
+    if (r.findings.some(f => f.level === 'error')) process.exitCode = 1;
+  }, e => { console.error(e.message); process.exit(1); });
   else if (['add', 'remove', 'update', 'install', 'packages', 'search'].includes(cmd)) packagesCli(cmd).catch(e => { console.error(e.message); process.exit(1); });
   else if (cmd === 'types') loadProject(ROOT).then(async P => { await loadExtensions(ROOT, P, statExtVersions(P)); await writeTypes(ROOT, P); console.log(`wrote ${path.join(ROOT, '.gpsb/types')} and tsconfig.json`); }).catch(e => { console.error(e.message); process.exit(1); });
   else if (cmd === 'serve' || cmd === 'hub') {

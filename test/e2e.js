@@ -231,6 +231,7 @@ async function main() {
   await canvasSection(page);
   await languagesSection(page);
   await shapesSection(page);
+  await auditSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -783,6 +784,47 @@ async function shapesSection(page) {
   check('editor: shapes zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
+async function auditSection(page) {
+  const AU = path.join(ROOT, '.tmp/e2e-audit'), ED = 4229, cfg = path.join(ROOT, '.tmp', 'e2e-config-audit');
+  fs.rmSync(AU, { recursive: true, force: true });
+  fs.mkdirSync(path.join(AU, 'pages'), { recursive: true });
+  fs.writeFileSync(path.join(AU, 'project.json'), JSON.stringify({ name: 'audit' }));
+  const r = { anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, 0], size: [200, 40], rotation: 0, scale: [1, 1] };
+  const n = (id, comps, kids = []) => ({ id, name: id, active: true, rect: r, components: comps, children: kids });
+  fs.writeFileSync(path.join(AU, 'pages/index.json'), JSON.stringify(n('root', [{ type: 'Canvas', props: { title: 'Home', description: 'A page.' } }], [
+    n('heading', [{ type: 'Text', props: { text: 'Welcome', tag: 'h1' } }]),
+    n('pale', [{ type: 'Text', props: { text: 'Hard to read', color: '#cccccc' } }]),
+    n('go', [{ type: 'Link', props: { href: 'nowhere' } }], [n('label', [{ type: 'Text', props: { text: 'Pricing' } }])]),
+  ])));
+  fs.writeFileSync(path.join(AU, 'pages/about.json'), JSON.stringify(n('root2', [{ type: 'Canvas', props: { title: 'About', description: 'About us.' } }], [n('h', [{ type: 'Text', props: { text: 'About', tag: 'h1' } }])])));
+  const cli = spawnSync(process.execPath, ['cli.js', 'audit', AU], { cwd: ROOT, encoding: 'utf8' });
+  check('audit: gpsb audit lists the problems and exits 1 on errors', cli.status === 1 && /pages\/index\.json › pale: Contrast 1\.6\d:1/.test(cli.stdout) && /go: Link\.href points at "nowhere"/.test(cli.stdout) && /2 error\(s\), 0 warning\(s\)/.test(cli.stdout), cli.stdout + cli.stderr);
+
+  const ed = spawn(process.execPath, ['cli.js', 'serve', AU, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('pale')`, 8000);
+  page.errors.length = 0;
+  const e = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms)), rows = () => [...document.querySelectorAll('.aud-row')];
+    S.setPage('about');
+    document.querySelector('#dock [data-tab=audit]').click();
+    for (let i = 0; i < 30 && !rows().length; i++) await w(100);
+    const listed = rows().map(r => r.dataset.id).join();
+    rows().find(r => r.dataset.id === 'pale').click(); await w(100);
+    const jumped = S.S.page + ':' + S.active()?.name;
+    S.setProp('pale', 'Text.color', '#333333');
+    for (let i = 0; i < 30 && rows().length > 1; i++) await w(100);
+    const fixed = rows().map(r => r.dataset.id).join();
+    S.undo();
+    for (let i = 0; i < 30 && rows().length < 2; i++) await w(100);
+    return JSON.stringify([listed, jumped, fixed, rows().length, document.querySelector('.aud-bar .lv span').textContent]);
+  })()`);
+  check('editor: Audit lists findings, a click selects the object on its page, edits re-check, undo brings it back', e === JSON.stringify(['pale,go', 'index:pale', 'go', 2, '2']), e);
+  check('editor: audit zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // static file server for a built site -> cleanup function
 async function serveDir(dir, port) {
   const s = http.createServer((req, res) => {
@@ -848,7 +890,7 @@ async function chrome(W = 1440, H = 900) {
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);

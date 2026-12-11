@@ -153,6 +153,26 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   { path: text } (project.json with the theme's tokens, flowing pages, collections + schemas, placeholder SVGs in
   assets/img). `cli.js create(root, template, theme)`; `gpsb new <dir> --template T --theme T`; the Hub's New project.
 
+## Audit (`lib/audit.js`; isomorphic, not loaded by the page runtime)
+
+- `auditSite({ pages, ctx, assets, project })` → `[{ page, id, name, level, rule, message }]`, errors first. `pages`:
+  trees with prefab instances expanded; `ctx`: a render ctx (`customs`, `behaviours`, `json`, `text`, `tokens`, `pages`,
+  `collections`); `assets`: `[{ path, type, size }]`. Checks base values only (not breakpoint or language overrides);
+  text holding `{{bindings}}` counts as unknown, never as empty.
+- `RULES` { rule: { level, title } }: `page-title`, `page-description`, `title-length`, `description-length`,
+  `duplicate-title`, `no-h1`, `multiple-h1`, `heading-skip` (Text tags and Markdown headings), `img-alt` (Image with
+  `element: img`), `link-name`, `link-text`, `link-empty`, `broken-link` (href props, Navigation Menu items, Markdown
+  links; a target with a file extension is taken as a `public/` file), `missing-anchor` (Element ids and Markdown
+  heading slugs; unknown when the page has an HTML component), `button-name`, `field-label`, `iframe-title`, `contrast`
+  (WCAG AA; Text colour over the nearest Canvas / Image colour / tinted Button above it, alpha composited; skipped over
+  images, gradients, Shape/SVG/Video and Style backgrounds, and in inactive subtrees), `missing-asset`, `heavy-image`
+  (> 500 KB, not SVG), `heavy-page` (> 3 MB of assets). Levels: `error` | `warning` | `info`.
+- `parseColor(v, tokens)` → `[r, g, b, a]` | null; `contrast(a, b)` → WCAG ratio.
+- `build()` returns `audit` (never fatal; the CLI prints errors and a count, the editor logs a count and re-checks).
+  `gpsb audit [dir]` prints every finding and exits 1 when there are errors (CI). Editor: Window ▸ Audit
+  (`panels/audit.js`): re-checks on edits while visible; a click goes to the page and selects the object.
+- Templates are held to it: `test/audit.test.js` audits every template in every theme (placeholder pictures' alt aside).
+
 ## Prefabs (`lib/prefab.js`)
 
 `prefabs/<Name>.prefab.json` is a node subtree. A page (or another prefab) stores an instance as a reference:
@@ -593,9 +613,9 @@ Requests with a Host other than `127.0.0.1:PORT`/`localhost:PORT` get 403; non-G
 ## Editor (`editor/`)
 
 Dockable layout (`editor/layout.js`; default = Unity's): toolbar (top), Hierarchy (left), Scene/Web (center), Inspector (right, full height),
-bottom tabs Project | Console | Animation | Content | Generated Code. Each `editor/panels/<name>.js` exports `mount(el)` and owns
+bottom tabs Project | Console | Animation | Content | Audit | Generated Code. Each `editor/panels/<name>.js` exports `mount(el)` and owns
 `panels/<name>.css` (already linked). Theme tokens are CSS variables in `editor/style.css` (`--panel`, `--accent`, …).
-`main.js` mounts panels in order: toolbar, hierarchy, scene, inspector, project, console, animation, code, content; handles the
+`main.js` mounts panels in order: toolbar, hierarchy, scene, inspector, project, console, animation, code, content, audit; handles the
 bottom tabs (`emit('show-tab', name)` switches) and splitters.
 
 `editor/state.js` (import as `* as S from '../state.js'`; the store object is `S.S`):
@@ -605,7 +625,7 @@ S.S: { P, page, selection[], tool, resolution, playing, behaviourMeta, anim{clip
 on(ev, fn) -> unsubscribe     emit(ev, ...args)     log(msg, level='info'|'warn'|'error', extra)
 events: load structure props(ids) selection tool page anim assets log(entry) play resolution saved preview-ready show-tab frame
         rename (F2 -> hierarchy) asset-select(projectPath) asset-ping(assetPath) (inspector <-> project) breakpoint
-        layout (dock layout changed; panels may have been re-parented)
+        layout (dock layout changed; panels may have been re-parented) audit (re-check now; Build fires it)
 root() node(id) parentOf(id) parentSize(id) selected() active() def(type) propsOf(component) assetUrl(path)
 view(id) breakpoints() editNames() setBreakpoint(name) setBreakpoints(list) isOverridden(id, path) revertOverride(id, path?)
 edit(label, fn, { kind, ids, merge, files })   undo() redo()

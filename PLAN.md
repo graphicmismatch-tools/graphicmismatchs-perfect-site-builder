@@ -118,7 +118,7 @@ gpsb would have to run itself (its own database writes, secure member accounts) 
 
 | | Item | Design |
 |---|---|---|
-| ☐ | **Accessibility and SEO audit** | An Audit window (also run by the build as warnings): images without alt text, skipped heading levels, text and background contrast (tokens resolved), link text like "click here", unlabelled form fields, missing page titles and descriptions, duplicate titles, broken internal links, heavy pages and images. Each finding selects the object it's about. |
+| ☑ | **Accessibility and SEO audit** | An Audit window (also run by the build as warnings): images without alt text, skipped heading levels, text and background contrast (tokens resolved), link text like "click here", unlabelled form fields, missing page titles and descriptions, duplicate titles, broken internal links, heavy pages and images. Each finding selects the object it's about. **Done (docs/editor.md#audit): Window ▸ Audit, `gpsb audit` (exit code 1 on errors), and a summary in every build; also missing anchors, missing asset files, buttons and frames without names. The starter templates were fixed to pass it in every theme (the Warm theme's orange is darker, footers readable, pages get an h1 and a description).** |
 | ☐ | **Cookie consent** | A Consent extension (banner plus settings) and a `data-consent="analytics"` attribute on scripts in Custom Code: they only run once the visitor accepts that category. A privacy-policy page template. |
 
 ### 5.5 Integrations (third-party services; nothing gpsb hosts)

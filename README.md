@@ -11,6 +11,7 @@ node cli.js                        # Project Hub at http://127.0.0.1:4000 — cr
 node cli.js serve example          # same, with the demo project opened (editor at /editor/)
 node cli.js build example          # -> example/dist (static, host anywhere)
 node cli.js new my-site            # start a new project
+node cli.js audit my-site          # accessibility and SEO checks (exit code 1 on errors)
 node cli.js types my-site          # TypeScript typings + tsconfig.json for the project's scripts
 node cli.js add dayjs --dir my-site   # npm packages: add, remove, update, install, packages, search
 ```
@@ -73,6 +74,7 @@ The layout follows Unity's default editor:
 | Project | Drag images, video, audio, JSON or fonts in from your desktop. Drag them out onto the Scene, Hierarchy or Inspector. |
 | Animation | Dopesheet and curves, record mode, sprite swap, events. |
 | Console / Generated Code | Logs from the editor and the page, and the exact HTML/CSS the build will write. |
+| Audit | Accessibility and SEO checks of every page (alt text, headings, contrast, link text, broken links, titles…). Click a finding to select the object. Also `gpsb audit`. |
 
 Shortcuts work as in Unity:
 - Q W E R T switch tools (every shortcut can be rebound in Preferences).

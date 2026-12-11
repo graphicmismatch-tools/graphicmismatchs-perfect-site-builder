@@ -94,6 +94,18 @@ Your project's files: Assets, Prefabs, Components, Behaviours, Extensions and An
 
 The dopesheet and curves editor for animation clips. See [Animation](animation.md).
 
+### Audit
+
+Checks every page for accessibility and SEO problems as you work: missing page titles and descriptions, skipped
+heading levels or no h1, images without alt text, links and buttons with no text (or text like "click here"), input
+fields without a label, embedded frames without a title, text whose contrast with its background is too low (WCAG AA,
+with design tokens resolved), links to pages or `#anchors` that don't exist, files missing from `assets/`, and images
+or pages that are heavy to download.
+
+Each finding is an **error** (broken for some visitors), a **warning** (worth fixing) or a **note**. Click one to go
+to its page and select the object; the Inspector then shows the field to change. The list updates as you edit. Use the
+toolbar to show only this page or one level. The build runs the same checks (see [Publishing](publishing.md#checking-your-site)).
+
 ### Console and Generated Code
 
 The Console shows log messages from the editor and from the page (including your scripts' `console.log` and errors).

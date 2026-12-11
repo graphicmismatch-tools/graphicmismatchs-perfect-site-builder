@@ -29,6 +29,16 @@ folder that builds never delete. As in `.gitignore`, a folder ends with `/` and 
 Add `.git/` to make the output folder a repository of its own that you push to your host, such as a GitHub Pages repo.
 An entry only matches its own kind: `.git` (no slash) would not keep the `.git` folder.
 
+## Checking your site
+
+Every build also runs the **audit** (accessibility and SEO checks; the editor shows the same list in Window ▸ Audit).
+The build prints the errors and a count of everything it found, and never fails because of them. To see every finding,
+or to stop a CI pipeline when there are errors, run:
+
+```sh
+gpsb audit my-site     # lists each problem with its page and object; exit code 1 if any is an error
+```
+
 ## Project settings
 
 **File ▸ Project Settings…** has four sections.
