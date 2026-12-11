@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount } from './lib/render.js';
-import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections } from './lib/content.js';
+import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections, resolveRedirects } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
 import { newNode, walk, getComponent, formatJSON } from './lib/node.js';
@@ -278,7 +278,7 @@ function projectTypes(P) {
     + `declare module './engine.js' {\n  interface ComponentTypes {\n${body}\n  }\n}\nexport {};\n`;
 }
 
-const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, ...extra });
+const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, runtime: P.project.runtime, ...extra });
 
 // The output folder is deleted before every build: refuse anything that is not a previous build or a fresh folder.
 // project.json `keep`: paths in the output folder that builds leave alone, gitignore-style: `name/` is a folder,
@@ -363,8 +363,10 @@ export async function build(root, out = path.join(root, 'dist')) {
   }
   // project.json redirects { "old": "new" } (page names, page/<slug>): the old address of a renamed page or item
   // forwards visitors and search engines to the new one
-  for (const [from, to] of Object.entries(P.project.redirects ?? {})) {
-    if (!/^[\w-]+(\/[\w-]+)*$/.test(from) || typeof to !== 'string') { warnings.push(`project.json redirects: "${from}" is not a page name or page/slug`); continue; }
+  const builtNames = new Set(outputs.map(o => o.name)), redir = resolveRedirects(P.project.redirects, n => builtNames.has(n));
+  for (const p of redir.problems) warnings.push(`project.json redirects: ${p.from} ${p.why}; not written`);
+  for (const [from, to] of Object.entries(redir.map)) {
+    if (!/^[\w-]+(\/[\w-]+)*$/.test(from)) { warnings.push(`project.json redirects: "${from}" is not a page name or page/slug`); continue; }
     const o = pageOutput(from, clean, site);
     if (files.includes(o.file)) { warnings.push(`project.json redirects: ${from} is a page again, so it is not redirected`); continue; }
     const href = makeCtx({ pages: Object.keys(P.pages), collections, cleanUrls: clean, prefix: o.prefix }).href(to) || './';
@@ -391,7 +393,7 @@ export async function audit(root) {
   for (const tree of Object.values(P.pages)) expandPrefabs(tree, P.prefabs);
   return { findings: auditOf(P), errors: P.errors };
 }
-const auditLine = f => `${f.level === 'error' ? 'error' : f.level === 'warning' ? 'warning' : 'note'}: pages/${f.page}.json › ${f.name}: ${f.message} [${f.rule}]`;
+const auditLine = f => `${f.level === 'error' ? 'error' : f.level === 'warning' ? 'warning' : 'note'}: ${f.page.endsWith('.json') ? f.page : `pages/${f.page}.json`} › ${f.name}: ${f.message} [${f.rule}]`;
 const auditSummary = fs => { const n = l => fs.filter(f => f.level === l).length; return `${n('error')} error(s), ${n('warning')} warning(s), ${n('info')} note(s)`; };
 
 // Every page the site is made of: normal pages, one per item (or group) of each collection page, the further pages of

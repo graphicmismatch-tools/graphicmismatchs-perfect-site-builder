@@ -2,6 +2,7 @@
 // Click a finding to go to its page and select the object it's about; the Inspector then shows the field to fix.
 import * as S from '../state.js';
 import { auditSite, RULES } from '/lib/audit.js';
+import { openCode } from '../files.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = inner => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${inner}</svg>`;
@@ -57,7 +58,7 @@ export function mount(el) {
   const later = () => { stale = true; if (visible()) { clearTimeout(timer); timer = setTimeout(run, 500); } };
 
   function draw() {
-    const inScope = findings.filter(f => opts.scope === 'all' || f.page === S.S.page);
+    const inScope = findings.filter(f => opts.scope === 'all' || f.page === S.S.page || f.page === 'project.json'); // project-wide ones always show
     for (const b of bar.querySelectorAll('.lv')) {
       b.classList.toggle('on', !!opts[b.dataset.o]);
       b.querySelector('span').textContent = inScope.filter(f => f.level === b.dataset.o).length;
@@ -83,6 +84,7 @@ export function mount(el) {
     list.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
     row.classList.add('sel');
     const { page, id } = row.dataset;
+    if (page === 'project.json') return openCode('project.json'); // a project setting (redirects): open the file
     if (S.S.prefabEdit) S.closePrefab();
     if (page !== S.S.page) S.setPage(page);
     if (!S.node(id)) return S.log(`Audit: that object is no longer on ${page}`, 'warn');

@@ -36,7 +36,8 @@ assert.match(docFr, />Bonjour</);
 assert.match(docFr, />Accueil \/ About</);
 assert.match(docFr, /hreflang="en" href="https:\/\/bi.example\/">[^]*hreflang="x-default" href="https:\/\/bi.example\/">[^]*hreflang="fr" href="https:\/\/bi.example\/fr\/">/);
 assert.match(rFr.css, /@media \(max-width: 600px\)[^]*font-size: 12px/, 'breakpoint overrides still apply');
-assert.match(docFr, /"langKey":"lang:fr"/, 'the runtime applies the language too');
+assert.doesNotMatch(docFr, /gpsb-data/, 'a static page has no page data');
+assert.match(renderDocument(page, makeCtx({ ...fr, runtime: 'always' })).html, /"langKey":"lang:fr"/, 'the runtime applies the language too');
 const docEn = renderDocument(page, makeCtx(en)).html;
 assert.match(docEn, /<html lang="en">[^]*<title>Welcome<\/title>[^]*>Good morning<[^]*>Home \/ About</);
 

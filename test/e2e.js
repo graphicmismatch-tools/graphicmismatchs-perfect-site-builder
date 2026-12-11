@@ -456,6 +456,8 @@ async function contentSection(page) {
   const CT = path.join(ROOT, '.tmp/e2e-content'), CT_PORT = 4218, ED_PORT = 4219, cfg = path.join(ROOT, '.tmp', 'e2e-config');
   fs.rmSync(CT, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'test/fixtures/blog'), CT, { recursive: true });
+  const pj = path.join(CT, 'project.json'); // these checks call GPSB on otherwise static pages: keep the runtime on every page
+  fs.writeFileSync(pj, JSON.stringify({ ...JSON.parse(fs.readFileSync(pj, 'utf8')), runtime: 'always' }));
   const b = spawnSync(process.execPath, ['cli.js', 'build', CT], { cwd: ROOT, encoding: 'utf8' });
   check('content: blog builds', b.status === 0, (b.stderr || b.stdout).trim());
   cleanups.push(await serveDir(path.join(CT, 'dist'), CT_PORT));
@@ -727,7 +729,7 @@ async function shapesSection(page) {
   const SH = path.join(ROOT, '.tmp/e2e-shapes'), SITE = 4226, ED = 4227, cfg = path.join(ROOT, '.tmp', 'e2e-config-shapes');
   fs.rmSync(SH, { recursive: true, force: true });
   for (const d of ['pages', 'assets/img']) fs.mkdirSync(path.join(SH, d), { recursive: true });
-  fs.writeFileSync(path.join(SH, 'project.json'), JSON.stringify({ name: 'shapes' }));
+  fs.writeFileSync(path.join(SH, 'project.json'), JSON.stringify({ name: 'shapes', runtime: 'always' })); // the checks change shapes at runtime
   fs.writeFileSync(path.join(SH, 'assets/img/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#0f0"/></linearGradient></defs><path id="p" style="fill:#00f" d="M0 0h10v10H0z"/><circle cx="5" cy="5" r="2" fill="url(#g)" stroke="#000"/></svg>');
   fs.writeFileSync(path.join(SH, 'assets/img/other.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect id="other" width="4" height="4" fill="#f0f"/></svg>');
   const r = (x, y, w = 120, h = 120) => ({ anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [x, y], size: [w, h], rotation: 0, scale: [1, 1] });
@@ -748,7 +750,7 @@ async function shapesSection(page) {
   await page.open(`http://127.0.0.1:${SITE}/index.html`);
   await page.until(`window.GPSB?.els`, 5000);
   const got = await page.eval(`(() => {
-    const cs = (sel, k) => getComputedStyle(document.querySelector(sel))[k], el = id => GPSB.el(id);
+    const cs = (sel, k) => getComputedStyle(document.querySelector(sel))[k], el = id => document.querySelector('[data-gpsb="' + id + '"]');
     return JSON.stringify({
       rect: [cs('[data-gpsb=rect]', 'borderTopLeftRadius'), cs('[data-gpsb=rect]', 'borderTopColor'), cs('[data-gpsb=rect]', 'backgroundColor')],
       star: [el('star').querySelectorAll('polygon').length, getComputedStyle(el('star').querySelector('polygon')).fill.startsWith('url('), getComputedStyle(el('star').querySelector('polygon')).strokeWidth, Math.round(el('star').querySelector('svg').getBoundingClientRect().width)],

@@ -24,5 +24,6 @@ assert.equal(md('para\n# head'), '<p>para</p>\n<h1 id="head">head</h1>');
 assert.equal(md('\\*not em\\*'), '<p>*not em*</p>');
 // link destinations: balanced parentheses, <…> with spaces
 assert.equal(md('[M](https://en.wikipedia.org/wiki/Mercury_(planet)) (x)'), '<p><a href="https://en.wikipedia.org/wiki/Mercury_(planet)">M</a> (x)</p>');
-assert.equal(md('[a](<my page.html>) ![i](a_(1).png)'), '<p><a href="my page.html">a</a> <img src="assets/a_(1).png" alt="i"></p>');
+assert.equal(md('[a](<my page.html>) ![i](a_(1).png)'), '<p><a href="my%20page.html">a</a> <img src="assets/a_(1).png" alt="i"></p>');
+assert.equal(md('[a](<https://x.com/a b>)'), '<p><a href="https://x.com/a%20b">a</a></p>');
 console.log('markdown ok');

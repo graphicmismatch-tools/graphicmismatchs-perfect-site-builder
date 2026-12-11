@@ -94,6 +94,11 @@ widgets, consent banners). For one page only, use the Canvas's **Page Meta** com
   adds it to `project.json` `redirects` (`{ "old-about": "about", "post/old": "post/new" }`), and the build writes a
   small page at each old address that sends visitors and search engines on to the new one (`noindex`, a canonical link
   when the Site URL is set). You can edit the list by hand; an old address that is a page again is left alone.
+  A redirect is only offered for an item that is on the site; the build leaves out (and the Audit lists) redirects
+  that go round in a loop or point at a page or item the site doesn't have, and a chain (a → b → c) goes straight
+  to its end.
+- **Scripts only where needed:** a page with nothing interactive is published as plain HTML and CSS, without the
+  runtime. `"runtime": "always"` in `project.json` keeps it on every page (see [Runtime API](runtime-api.md)).
 - **`packages/`:** [npm packages](packages.md). The build copies the ones the site uses to `dist/packages/` (without
   typings), and first downloads any the lock lists that are missing, e.g. in a fresh clone.
 
