@@ -80,6 +80,9 @@ assert.equal(f.filter(x => x.page === 'about').length, 1, 'about: only its dupli
   assert.match(run(col('none')).map(x => x.message).join(), /is empty/);
   assert.match(run(col('posts')).map(x => x.rule + ': ' + x.message).join(), /^duplicate-slug: .*"a"/);
   assert.equal(run(col('posts', { groupBy: 'tags' })).length, 0, 'groups are slugged by name');
+  // no breakpoints in project.json: the default ones are audited; an h1 hidden at Tablet leaves Tablet without one
+  const hid = n('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D' } }], [Object.assign(text('H', 'Hello', { tag: 'h1' }), { overrides: { Tablet: { active: false } } })]);
+  assert.deepEqual(auditSite({ pages: { index: hid }, ctx: makeCtx({ pages: ['index'] }) }).map(f => `${f.rule} ${f.variant}`), ['no-h1 Tablet']);
   // fields some items lack, unclear drafts; a Markdown collection needs no path
   const j2 = { 'data/p.json': [{ title: 'A', excerpt: 'x', draft: 'yes' }, { title: 'B' }, { title: 'C', draft: false }], 'content/notes': [{ slug: 'n' }] };
   const run2 = (pg, rules) => auditSite({ pages: { post: pg }, ctx: makeCtx({ pages: ['post'], collections: ['post'], json: j2 }), assets: [] }).filter(x => rules.includes(x.rule));

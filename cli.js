@@ -361,6 +361,16 @@ export async function build(root, out = path.join(root, 'dist')) {
     await fsp.writeFile(path.join(out, path.dirname(o.file), o.cssFile), r.css);
     files.push(o.file);
   }
+  // project.json redirects { "old": "new" } (page names, page/<slug>): the old address of a renamed page or item
+  // forwards visitors and search engines to the new one
+  for (const [from, to] of Object.entries(P.project.redirects ?? {})) {
+    if (!/^[\w-]+(\/[\w-]+)*$/.test(from) || typeof to !== 'string') { warnings.push(`project.json redirects: "${from}" is not a page name or page/slug`); continue; }
+    const o = pageOutput(from, clean, site);
+    if (files.includes(o.file)) { warnings.push(`project.json redirects: ${from} is a page again, so it is not redirected`); continue; }
+    const href = makeCtx({ pages: Object.keys(P.pages), collections, cleanUrls: clean, prefix: o.prefix }).href(to) || './';
+    await fsp.mkdir(path.join(out, path.dirname(o.file)), { recursive: true });
+    await fsp.writeFile(path.join(out, o.file), redirectPage(href, site ? new URL(href, site + o.file).href : null));
+  }
   // search engines: sitemap of the indexable pages (needs the public site URL), robots.txt pointing at it
   if (site) {
     const urls = outputs.filter(o => o.name !== '404' && !o.tree.components?.find(c => c.type === 'PageMeta')?.props?.noindex)
@@ -445,6 +455,10 @@ function feedOf(P, name, base, site, clean) {
   return { title, href, xml: rssFeed({ title, link: site, description: P.project.description, language, self: site + href }, items) };
 }
 
+// a page that forwards to href (relative to it); canonical: the target's absolute URL, when the site URL is known
+const redirectPage = (href, canonical) => { const e = escXml(href); return `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="robots" content="noindex">` +
+  `${canonical ? `<link rel="canonical" href="${escXml(canonical)}">` : ''}<meta http-equiv="refresh" content="0; url=${e}"><title>Moved</title></head>\n` +
+  `<body><p>This page has moved to <a href="${e}">${e}</a>.</p><script>const h = ${JSON.stringify(href).replace(/</g, '\\u003c')}; location.replace(h.includes('#') ? h : h + location.hash)</script></body></html>\n`; };
 // names of the pages that are collection templates
 const collectionsOf = P => Object.keys(P.pages).filter(n => getComponent(P.pages[n], 'Canvas')?.props?.collection);
 const escXml = s => s.replace(/[<>&'"]/g, c => `&#${c.charCodeAt(0)};`);

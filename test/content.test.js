@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findCollections, fieldsOf, inferType, statusOf, publishedJSON, sortItems, groupItems, slugify, titleOf, rssFeed, feedFields, inferSchema, parseFrontMatter, markdownCollections } from '../lib/content.js';
+import { findCollections, fieldsOf, inferType, statusOf, publishedJSON, sortItems, groupItems, slugify, titleOf, rssFeed, feedFields, inferSchema, parseFrontMatter, markdownCollections, toMarkdownFile, boundFields, guessType } from '../lib/content.js';
 import { bind, makeCtx, repeatItems, collectionItems, collectionScope, pageCount, renderPage, wordCount } from '../lib/render.js';
 import { showIf } from '../lib/components.js';
 import { newNode } from '../lib/node.js';
@@ -148,7 +148,19 @@ assert.match(mdErrs[2].error, /slug "b" is already used/);
 // comments after true/false/null/numbers/quoted text and lists are left out; after plain text they are part of it
 assert.deepEqual(parseFrontMatter('---\ndraft: true # not ready\nn: 3 # c\nq: "a" # c\nt: [a, b] # c\nx: C# tips #1\n---\n').data,
   { draft: true, n: 3, q: 'a', t: ['a', 'b'], x: 'C# tips #1' });
-// a draft field holding anything but false/no/off/0/empty keeps the item a draft
+// list items: a ` # …` after an unquoted item is a comment
+assert.deepEqual(parseFrontMatter('---\ntags:\n  - Travel   # main\n  - "a # b"\n---\n').data, { tags: ['Travel', 'a # b'] });
+{ // saving with the file's text: only changed fields are rewritten, the rest keeps its lines (comments, >, block lists)
+  const orig = '---\n# my post\ntitle: Hello\ndraft: true # not yet\nsummary: >\n  folded\n  text\n\ntags:\n- a\n- b\n---\n\nBody\n';
+  const it = { slug: 'hello', ...parseFrontMatter(orig).data, body: parseFrontMatter(orig).body };
+  assert.equal(toMarkdownFile(it, 'hello', orig), orig, 'unchanged: byte for byte');
+  assert.equal(toMarkdownFile({ ...it, draft: false, title: 'Hi', n: 2 }, 'hello', orig), orig.replace('title: Hello', 'title: Hi').replace('draft: true', 'draft: false').replace('- b\n---', '- b\nn: 2\n---'));
+  const { tags, ...noTags } = it;
+  assert.doesNotMatch(toMarkdownFile({ ...noTags, body: 'New' }, 'hello', orig), /tags|- a|Body/);
+  assert.deepEqual(parseFrontMatter(toMarkdownFile({ ...it, tags: ['x'] }, 'hello', orig)).data.tags, ['x']);
+}
+// a draft field holding anything but false/no/off/0/empty keeps the item a draftassert.deepEqual(['cover', 'excerpt', 'tags', 'website', 'date', 'featured', 'name'].map(guessType), ['image', 'text', 'tags', 'url', 'date', 'bool', 'string']);
+
 assert.deepEqual(['yes', 'true', 1, 'maybe', false, 'false', 'no', '', 0, null].map(d => statusOf({ draft: d })),
   ['draft', 'draft', 'draft', 'draft', 'published', 'published', 'published', 'published', 'published', 'published']);
 
@@ -189,3 +201,9 @@ assert.match(mb2.stderr, /content\/notes\/broken\.md: front matter line 2: a lis
 fs.rmSync(MD, { recursive: true, force: true });
 
 console.log('content ok');
+{ // the fields pages bind for a collection: template pages (not inner Repeats over other data) and Repeats over it
+  const T = (type, props, children = []) => ({ components: [{ type, props }], children });
+  const tpl = T('Canvas', { collection: 'content/posts', title: '{{item.title}}' }, [T('Text', { text: '{{item.excerpt}}' }), T('Repeat', { path: 'item.tags' }, [T('Text', { text: '{{item.zzz}}' })])]);
+  const home = T('Canvas', {}, [T('Repeat', { source: 'content/posts' }, [T('Image', { sprite: '{{item.cover}}' })]), T('Repeat', { source: 'data/x.json' }, [T('Text', { text: '{{item.other}}' })])]);
+  assert.deepEqual(boundFields({ tpl, home }, 'content/posts'), ['title', 'excerpt', 'cover']);
+}

@@ -6,21 +6,24 @@ import * as S from './state.js';
 const shared = () => { const p = S.PAGE_PREFABS.filter(n => S.S.P.prefabs?.[n]); return p.length ? ` Starts with your ${p.join(' and ')} prefab${p.length > 1 ? 's' : ''}.` : ''; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-// A modal asking for a page name (and, for a new page, its layout). onOk(name, layout) returns true to close.
-function pageDialog({ title, value, ok, layout = false, note = '' }, onOk) {
+// A modal asking for a page name (and, for a new page, its layout). onOk(name, layout, { redirect }) returns false to
+// stay open. redirect: offer to keep the old address working. validate(v) -> error text (default: a new page name);
+// help: the line under the field.
+function pageDialog({ title, value, ok, layout = false, note = '', redirect = false, validate, help, label = 'Name' }, onOk) {
   const ov = document.createElement('div');
   ov.className = 'prefs-overlay';
   ov.innerHTML = `
     <div class="prefs-win pg-win" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <header><b>${esc(title)}</b><button class="prefs-x" title="Close (Esc)">✕</button></header>
       <section class="prefs-body">
-        <label class="pg-row"><span>Name</span><input class="prefs-in pg-name" spellcheck="false" value="${esc(value)}"></label>
-        <p class="prefs-note pg-help">Letters, digits, - and _. Use / for folders: <code>blog/post</code> is published as <code>blog/post.html</code>. <code>index</code> is the home page.</p>
+        <label class="pg-row"><span>${esc(label)}</span><input class="prefs-in pg-name" spellcheck="false" value="${esc(value)}"></label>
+        <p class="prefs-note pg-help">${help ?? 'Letters, digits, - and _. Use / for folders: <code>blog/post</code> is published as <code>blog/post.html</code>. <code>index</code> is the home page.'}</p>
         ${layout ? `<div class="pg-row"><span>Layout</span><div class="pg-layouts">
           <label><input type="radio" name="pg-l" value="flow" checked> <b>Flowing</b><small>Sections stack down the page, which grows with its content. Best for most pages, and works on phones.${shared()}</small></label>
           <label><input type="radio" name="pg-l" value="blank"> <b>Free</b><small>Place objects anywhere on a fixed-size board, like a slide or a poster.</small></label>
         </div></div>` : ''}
         ${note ? `<p class="prefs-note">${note}</p>` : ''}
+        ${redirect ? `<label class="pg-redir"><input type="checkbox" class="pg-r" checked> Keep the old address working <small>(the build writes a page there that forwards visitors and search engines to the new one)</small></label>` : ''}
         <p class="pg-err"></p>
         <div class="pg-foot"><button class="btn pg-cancel">Cancel</button><button class="btn primary pg-ok">${esc(ok)}</button></div>
       </section>
@@ -29,14 +32,14 @@ function pageDialog({ title, value, ok, layout = false, note = '' }, onOk) {
   const $ = s => ov.querySelector(s), input = $('.pg-name'), err = $('.pg-err');
   const check = () => {
     const v = input.value.trim();
-    const msg = !v ? 'Enter a name.' : !S.validPageName(v) ? 'Only letters, digits, - and _ (and / between folder names).'
+    const msg = !v ? 'Enter a name.' : validate ? validate(v) : !S.validPageName(v) ? 'Only letters, digits, - and _ (and / between folder names).'
       : v !== value && S.S.P.pages[v] ? `There is already a page called ${v}.` : '';
     err.textContent = msg;
     $('.pg-ok').disabled = !!msg;
     return !msg;
   };
   const close = () => { removeEventListener('keydown', onKey, true); ov.remove(); };
-  const submit = () => { if (check() && onOk(input.value.trim(), ov.querySelector('[name=pg-l]:checked')?.value) !== false) close(); };
+  const submit = () => { if (check() && onOk(input.value.trim(), ov.querySelector('[name=pg-l]:checked')?.value, { redirect: !!ov.querySelector('.pg-r')?.checked }) !== false) close(); };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter') { e.preventDefault(); submit(); } e.stopPropagation(); };
   addEventListener('keydown', onKey, true);
   input.oninput = check;
@@ -52,8 +55,17 @@ const freeName = base => { let n = base, i = 2; while (S.S.P.pages[n]) n = `${ba
 
 // dir: a folder for it ('blog/'), from the Project window's Pages folder
 export const newPageDialog = dir => pageDialog({ title: 'New Page', value: freeName((typeof dir === 'string' ? dir : '') + 'page'), ok: 'Create', layout: true }, (name, layout) => { S.newPage(name, layout); });
-export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageLinks(name, '', { dry: true }).length; return pageDialog({ title: `Rename "${name}"`, value: name, ok: 'Rename',
-  note: `${n ? `The ${n} link${n > 1 ? 's' : ''} to this page ${n > 1 ? 'are' : 'is'} updated` : 'No links point to this page'}. Renaming clears the undo history.` }, to => (to === name ? true : S.renamePage(name, to))); };
+export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageLinks(name, '', { dry: true }).length; return pageDialog({ title: `Rename "${name}"`, value: name, ok: 'Rename', redirect: name !== 'index' && name !== '404',
+  note: `${n ? `The ${n} link${n > 1 ? 's' : ''} to this page ${n > 1 ? 'are' : 'is'} updated` : 'No links point to this page'}. Renaming clears the undo history.` }, (to, _, o) => (to === name ? true : S.renamePage(name, to, o))); };
+// A collection item's new slug (its address page/<slug>): links follow, and the old address can forward to the new one.
+// onOk(slug, { redirect }) applies it. used: slugs already taken.
+export function itemSlugDialog({ page, from, to, used, title }, onOk) {
+  const n = page ? S.retargetPageLinks(`${page}/${from}`, '', { dry: true }).length : 0;
+  return pageDialog({ title: `Change the address of "${title}"`, value: to, ok: 'Change', label: 'Slug', redirect: !!page,
+    help: page ? `The item is published at <code>${esc(page)}/&lt;slug&gt;</code>, now <code>${esc(page)}/${esc(from)}</code>.` : 'Lower-case letters, digits and -.',
+    validate: v => (v !== S.slugify(v) ? `Use lower-case letters, digits and - (${S.slugify(v)})` : v !== from && used.has(v) ? `Another item has the slug ${v}.` : ''),
+    note: page ? `${n ? `The ${n} link${n > 1 ? 's' : ''} to it ${n > 1 ? 'are' : 'is'} updated.` : 'No links point to it.'}` : '' }, (v, _, o) => (v === from ? true : onOk(v, o)));
+}
 export const duplicatePageDialog = (name = S.S.page) => pageDialog({ title: `Duplicate "${name}"`, value: freeName(`${name}-copy`), ok: 'Duplicate' }, to => S.duplicatePage(name, to));
 export function setHomePage(name = S.S.page) {
   if (name === 'index') return;

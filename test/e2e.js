@@ -837,6 +837,7 @@ async function markdownSection(page) {
   fs.writeFileSync(path.join(MD, 'project.json'), JSON.stringify({ name: 'markdown' }));
   const note = (f, title, date) => fs.writeFileSync(path.join(MD, 'content/notes', f), `---\ntitle: ${title}\ndate: ${date}\n---\nThe body of ${title}.\n`);
   note('first.md', 'First', '2026-01-02'); note('second.md', 'Second', '2026-03-04');
+  fs.writeFileSync(path.join(MD, 'content/notes/first.md'), '---\n# keep me\ntitle: First\ndate: 2026-01-02\nsummary: >\n  folded\n  text\n---\nThe body of First.\n');
   const r = { anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, 0], size: [400, 60], rotation: 0, scale: [1, 1] };
   const n = (id, comps, kids = []) => ({ id, name: id, active: true, rect: r, components: comps, children: kids });
   fs.writeFileSync(path.join(MD, 'pages/note.json'), JSON.stringify(n('root', [{ type: 'Canvas', props: { title: '{{item.title}}', collection: 'content/notes', sortBy: '-date' } }],
@@ -872,6 +873,29 @@ async function markdownSection(page) {
     saved === 'content/notes (Markdown) (2)|false' && /title: "Second: saved"/.test(second) && /The body of Second, edited\./.test(second)
       && third === '---\ntitle: Third\ndate: 2026-05-06\n---\nNew **one**.\n' && fs.readFileSync(path.join(MD, 'content/notes/first.md'), 'utf8') === firstBefore,
     JSON.stringify({ saved, second, third }));
+  // a saved item: editing its title keeps its slug (its address); editing the slug asks first (links, redirect);
+  // saving rewrites only the changed fields; a new item starts as a draft with the fields the page binds
+  const flow = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+    const field = name => [...document.querySelectorAll('.cnt-field')].find(f => f.querySelector('.cnt-lab').textContent.trim() === name)?.querySelector('input, textarea');
+    const items = () => S.S.P.json['content/notes'];
+    document.querySelector('.cnt-row[data-i="' + items().findIndex(i => i.slug === 'first') + '"]').click(); await wait(100);
+    const t = field('Title'); t.value = 'First, renamed'; t.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+    const slugAfterTitle = items().find(i => i.title === 'First, renamed')?.slug;
+    const sl = field('Slug'); sl.value = 'first-renamed'; sl.dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
+    const dialog = !!document.querySelector('.pg-win .pg-r'), before = items().find(i => i.title === 'First, renamed').slug;
+    document.querySelector('.pg-win .pg-ok').click(); await wait(100);
+    const after = items().find(i => i.title === 'First, renamed').slug, redirects = JSON.stringify(S.S.P.project.redirects);
+    document.querySelector('.cnt-bar .cnt-btn').click(); await wait(100); // + New
+    const fresh = items().at(-1);
+    await S.save(); await wait(200);
+    return JSON.stringify({ slugAfterTitle, dialog, before, after, redirects, draft: fresh.draft, slug: fresh.slug });
+  })()`);
+  const renamed = fs.readFileSync(path.join(MD, 'content/notes/first-renamed.md'), 'utf8');
+  check('editor: a title edit keeps a saved item\'s slug; a slug edit asks (links, redirect); a new item starts as a draft; saving keeps comments and untouched fields',
+    flow === JSON.stringify({ slugAfterTitle: 'first', dialog: true, before: 'first', after: 'first-renamed', redirects: '{"note/first":"note/first-renamed"}', draft: true, slug: 'new-item-4' })
+      && renamed === '---\n# keep me\ntitle: First, renamed\ndate: 2026-01-02\nsummary: >\n  folded\n  text\n---\nThe body of First.\n' && !fs.existsSync(path.join(MD, 'content/notes/first.md')),
+    JSON.stringify({ flow, renamed }));
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 

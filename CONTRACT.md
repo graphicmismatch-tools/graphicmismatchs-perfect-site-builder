@@ -107,6 +107,15 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   them (`c.markdown`; body last as a markdown field); `S.isMarkdown(key)`; edits mark `content/<folder>` dirty and
   `save()` writes changed items to their file (new: `<slug>.md`), deletes removed items' files, leaves untouched files
   as they are. The dev server watches `content/`.
+- `project.json redirects` `{ from: to }` (page names / page/slug; to: anything `ctx.href` takes): the build writes
+  `pageOutput(from)` as a forwarding page (meta refresh + location.replace keeping the #hash unless `to` has one,
+  noindex, canonical with siteUrl), skipped with a warning when `from` is built as a page. Editor: `S.addRedirect`
+  (collapses chains, drops `to`), renamePage(from, to, { redirect }), Content's slug dialog (pages.js itemSlugDialog).
+- Markdown saves: `toMarkdownFile(item, fileSlug, original)` patches the original's front matter per top-level key
+  (`fmBlocks`): unchanged keys keep their lines, comments and blank lines stay, removed keys go, new ones are appended,
+  an unchanged body keeps its text; a ` # comment` after a changed non-plain value is carried over. Content window:
+  a saved item's slug changes only via the Slug field (dialog); items new this session (`fresh`) follow their title;
+  new items start `draft: true` with `boundFields(pages, file, path)` (empty values, `guessType(name)`).
 - Collections (`lib/content.js`, isomorphic): `findCollections(json)` → `[{ file, path, items, schema }]` (a schema's
   `path`; else a file that is an array of objects, or each top-level key holding one). Schema = sibling
   `<file>.schema.json` `{ path, fields: { name: { type, label, help, options, required } }, title, summary, date, sort,

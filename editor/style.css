@@ -283,6 +283,8 @@ input, textarea { user-select: text; }
 .pg-layouts { display: grid; gap: 8px; }
 .pg-layouts label { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; }
 .pg-layouts small { grid-column: 2; color: var(--text-dim); }
+.pg-redir { display: block; margin: 10px 0 0 80px; }
+.pg-redir small { display: block; margin: 2px 0 0 20px; color: var(--text-dim, #999); }
 .pg-err { min-height: 1.2em; margin: 8px 0 0 80px; color: var(--err-text); }
 .pg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .pg-links { margin: 6px 0 12px; padding-left: 18px; max-height: 180px; overflow: auto; color: var(--text-dim); }

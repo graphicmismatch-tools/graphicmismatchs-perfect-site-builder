@@ -692,7 +692,17 @@ export function retargetPageLinks(from, to, { whole = false, dry = false } = {})
 }
 // Rename a page (pages/a.json -> pages/b.json, nested names allowed) and update the links to it. Not undoable: the
 // undo history is cleared, as it holds snapshots under the old name.
-export function renamePage(from, to) {
+// project.json redirects { old: new } (page names or page/<slug>): the build writes a forwarding page at each old
+// address. Chains collapse (a -> b, then b -> c: a -> c), and an address that is real again stops forwarding.
+export function addRedirect(from, to) {
+  const r = { ...(S.P.project.redirects ?? {}) };
+  for (const k of Object.keys(r)) if (r[k] === from) r[k] = to;
+  delete r[to];
+  if (from !== to) r[from] = to;
+  setProjectSetting('redirects', Object.keys(r).length ? r : undefined);
+}
+export { slugify };
+export function renamePage(from, to, { redirect = false } = {}) {
   if (!S.P.pages[from] || from === to) return false;
   if (!validPageName(to)) return log(`"${to}" is not a valid page name: letters, digits, - and _, with / for folders`, 'error'), false;
   if (S.P.pages[to]) return log(`A page named ${to} exists`, 'error'), false;
@@ -700,6 +710,8 @@ export function renamePage(from, to) {
   S.P.pages[to] = S.P.pages[from]; delete S.P.pages[from];
   S.dirty.add(`pages/${from}.json`); S.dirty.add(`pages/${to}.json`); // the old file is deleted on save
   const n = retargetPageLinks(from, to);
+  if (redirect) addRedirect(from, to);
+  else if (Object.values(S.P.project.redirects ?? {}).includes(from)) setProjectSetting('redirects', Object.fromEntries(Object.entries(S.P.project.redirects).map(([k, v]) => [k, v === from ? to : v])));
   undoStack.length = redoStack.length = 0;
   if (S.page === from) S.page = to;
   emit('page'); emit('structure'); emit('selection');
@@ -748,7 +760,8 @@ export const api = {
 
 // Markdown collection items as they were read (content/<name> -> items): items left as they were keep their file byte
 // for byte; changed ones are rewritten (toMarkdownFile), new ones get <slug>.md, deleted ones' files are removed.
-const contentBase = {};
+const contentBase = {}, slugRenames = {}; // content/<name> -> { newSlug: slug its file has }
+export const noteSlugRename = (key, from, to) => { const r = (slugRenames[key] ??= {}); r[to] = r[from] ?? from; delete r[from]; };
 const rememberContent = keys => { for (const k of keys) contentBase[k] = clone(S.P.json[k] ?? []); };
 async function saveMarkdown(key) {
   const items = S.P.json[key] ?? [], base = new Map((contentBase[key] ?? []).map(it => [String(it.slug), JSON.stringify(it)]));
@@ -758,11 +771,14 @@ async function saveMarkdown(key) {
     if (used.has(name)) throw new Error(`two items would be saved as ${key}/${name}: give each its own slug`);
     used.add(name); names[slug] = name;
     if (files[slug] && base.get(slug) === JSON.stringify(it)) { keep.add(name); continue; }
-    await api.put(`${key}/${name}`, toMarkdownFile(it, name.replace(/\.(md|markdown)$/i, '')));
+    const from = files[slug] ?? files[slugRenames[key]?.[slug]]; // its file (before a slug change): only changed fields are rewritten
+    const original = from ? await api.get(`${key}/${from}`).catch(() => null) : null;
+    await api.put(`${key}/${name}`, toMarkdownFile(it, name.replace(/\.(md|markdown)$/i, ''), original));
     keep.add(name);
   }
   for (const f of Object.values(files)) if (!keep.has(f)) await api.del(`${key}/${f}`);
   (S.P.contentFiles ??= {})[key] = names;
+  delete slugRenames[key];
   rememberContent([key]);
 }
 export async function save() {

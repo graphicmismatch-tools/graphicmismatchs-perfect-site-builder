@@ -90,6 +90,10 @@ widgets, consent banners). For one page only, use the Canvas's **Page Meta** com
 - **`public/`:** everything in this folder is copied to the site root unchanged, after everything else. Use it for
   `CNAME`, `_redirects`, `_headers`, `.well-known/`, `favicon.ico` or your own `robots.txt`. While you edit, the dev
   server serves it at the root too, so `public/vendor/x.js` is at `vendor/x.js` in previews and Play mode as well.
+- **Redirects:** when you rename a page or change an item's slug, the dialog can keep the old address working. That
+  adds it to `project.json` `redirects` (`{ "old-about": "about", "post/old": "post/new" }`), and the build writes a
+  small page at each old address that sends visitors and search engines on to the new one (`noindex`, a canonical link
+  when the Site URL is set). You can edit the list by hand; an old address that is a page again is left alone.
 - **`packages/`:** [npm packages](packages.md). The build copies the ones the site uses to `dist/packages/` (without
   typings), and first downloads any the lock lists that are missing, e.g. in a fresh clone.
 

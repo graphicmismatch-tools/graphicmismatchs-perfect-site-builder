@@ -22,4 +22,7 @@ assert.equal(md('- a\n\n- b'), '<ul>\n<li><p>a</p></li>\n<li><p>b</p></li>\n</ul
 assert.equal(md('| A | B |\n|:--|--:|\n| 1 | 2 |'), '<table>\n<thead><tr><th style="text-align:left">A</th><th style="text-align:right">B</th></tr></thead>\n<tbody>\n<tr><td style="text-align:left">1</td><td style="text-align:right">2</td></tr>\n</tbody>\n</table>');
 assert.equal(md('para\n# head'), '<p>para</p>\n<h1 id="head">head</h1>');
 assert.equal(md('\\*not em\\*'), '<p>*not em*</p>');
+// link destinations: balanced parentheses, <…> with spaces
+assert.equal(md('[M](https://en.wikipedia.org/wiki/Mercury_(planet)) (x)'), '<p><a href="https://en.wikipedia.org/wiki/Mercury_(planet)">M</a> (x)</p>');
+assert.equal(md('[a](<my page.html>) ![i](a_(1).png)'), '<p><a href="my page.html">a</a> <img src="assets/a_(1).png" alt="i"></p>');
 console.log('markdown ok');

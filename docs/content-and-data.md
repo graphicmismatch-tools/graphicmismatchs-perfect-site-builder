@@ -250,7 +250,8 @@ Front matter supports:
 - Nested fields on indented lines, and lists of them (`- name: Ann`).
 - Block text: `summary: |` keeps the line breaks of the indented lines under it, `>` joins them into one paragraph.
 - `#` comment lines, and comments after a value that is quoted, a number, `true`/`false` or `null`
-  (`draft: true # not ready`). After plain text a `#` is part of the text.
+  (`draft: true # not ready`). After plain text a `#` is part of the text, except in list items
+  (`- Travel  # main` is `Travel`).
 
 A file the builder can't read stops the build with the file, the line and the reason, rather than leaving the item off
 the site. So do two files whose slugs give the same address (`Hello World.md` and `hello-world.md`). A `draft` that
@@ -258,7 +259,8 @@ isn't plainly false (`draft: yes`, `draft: maybe`) keeps the item off the site, 
 
 Edit the items in **Window ▸ Content** like any collection: the body is the Markdown field at the bottom, and the slug
 is the file name. Saving writes only the items you changed (`content/<name>/<slug>.md`); files you didn't touch stay
-exactly as they are, and deleting an item deletes its file. You can also edit the files in your own editor: the
+exactly as they are, and deleting an item deletes its file. In a changed file only the fields you changed are
+rewritten: your comments, quoting, `>` / `|` text and lists in the other fields keep their lines. You can also edit the files in your own editor: the
 editor reloads when one changes.
 
 ### Tag and category pages
@@ -286,7 +288,12 @@ right. Changes show in the Scene at once, can be undone, and are saved with the 
 - A **collection** is any JSON asset holding a list of objects (or an object with such lists, each one a collection).
   **⋯ ▸ New Collection…** creates one in `assets/data/`.
 - **+ New**, **Duplicate**, **Delete** and **↑ / ↓** manage items (also Alt+↑/↓, Delete and Ctrl+D in the list). A new
-  item gets a title, a slug and today's date; the slug follows the title until you change it.
+  item gets a title, a slug, today's date and the fields your pages show (`{{item.cover}}`, `{{item.excerpt}}`…), and
+  starts as a **draft**. Until you save, its slug follows its title.
+- The **slug** of a saved item is its address (`post/<slug>`), so editing the title never changes it. Editing the Slug
+  field asks first: links to the item follow, and you can keep the old address working (a redirect, below).
+- Fields your pages bind that no item has yet show in the form too, with a type guessed from the name (`cover`: image,
+  `tags`: tags, `excerpt`: text).
 - **Preview** opens the collection page on that item.
 - **Add Field** adds a field to the selected item. Fields used by any item show for every item.
 

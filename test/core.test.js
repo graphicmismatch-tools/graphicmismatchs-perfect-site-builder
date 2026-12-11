@@ -368,6 +368,12 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   await build(dir, out);
   const has = p => fs.existsSync(o(p));
   assert.deepEqual(['.git', 'CNAME', 'assets/notes.txt', 'index.html', 'stray.txt', 'docs', 'assets/other.txt'].map(has), [true, true, true, true, false, false, false]);
+  // redirects: an old address forwards to the new one (relative from where it sits); a real page is never replaced
+  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ name: 'k', keep: ['.git/'], siteUrl: 'https://ex.com/', redirects: { 'blog/old': 'index#top', index: 'nowhere', 'bad name': 'index' } }));
+  await build(dir, out);
+  const r = fs.readFileSync(o('blog', 'old.html'), 'utf8');
+  assert.match(r, /url=\.\.\/index\.html#top"/); assert.match(r, /rel="canonical" href="https:\/\/ex\.com\/index\.html#top"/); assert.match(r, /noindex/);
+  assert.doesNotMatch(fs.readFileSync(o('index.html'), 'utf8'), /Moved/);
   fs.rmSync(dir, { recursive: true, force: true });
 }
 // drivenBy: values another piece overrides, so editing them changes nothing

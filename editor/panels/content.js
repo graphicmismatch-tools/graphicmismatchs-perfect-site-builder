@@ -5,6 +5,8 @@ import * as S from '../state.js';
 import { formatJSON } from '/lib/node.js';
 import { h, menu, pickAsset, nice, accept } from '../fields.js';
 import { translationFile, translationOf } from '/lib/i18n.js';
+import { itemSlugDialog } from '../pages.js';
+import { boundFields, guessType } from '/lib/content.js';
 import { findCollections, collectionLabel, fieldsOf, titleOf, statusOf, slugify, sortItems, schemaFile, inferSchema, FIELD_TYPES } from '/lib/content.js';
 
 const keyOf = c => `${c.file}|${c.path}`;
@@ -24,12 +26,22 @@ export function mount(el) {
   el.append(h('div', { class: 'cnt-bar' }, sel, q, add, h('span', { class: 'cnt-grow' }), more), h('div', { class: 'cnt-main' }, list, form));
 
   let curKey = stored('Col'), cur = -1, formSig = '', widgets = [];
+  // items made in this session and not saved yet (`<collection>|<slug>`): their slug follows their title. A saved
+  // item's slug is its address, so it changes only when the Slug field is edited (with a dialog: links, redirect).
+  const fresh = new Set();
+  S.on('saved', () => fresh.clear());
   // JSON collections, and Markdown collections (content/<name>: one .md file per item, saved back to its file)
   const cols = () => (S.S.P ? [...findCollections(S.S.P.json).filter(c => !S.isMarkdown(c.file)),
     ...Object.keys(S.S.P.content ?? {}).map(file => ({ file, path: '', items: S.S.P.json[file] ?? [], schema: null, markdown: true }))] : []);
   const col = () => cols().find(c => keyOf(c) === curKey) ?? null;
   // a Markdown item: its front matter fields, then the body (the file's text); slug = the file name
-  const fields = c => (c.markdown ? [...fieldsOf(c.items, c.schema).filter(f => f.name !== 'body'), { name: 'body', type: 'markdown', label: 'Body (Markdown)', help: 'the text after the front matter' }] : fieldsOf(c.items, c.schema));
+  // plus the fields your pages bind ({{item.cover}}) that no item has yet, with a type guessed from the name
+  const fields = c => {
+    const fs = fieldsOf(c.items, c.schema).filter(f => !c.markdown || f.name !== 'body'), have = new Set(fs.map(f => f.name));
+    const dk = c.schema?.draft || 'draft', pk = c.schema?.publishAt || 'publishAt';
+    for (const name of boundFields(S.S.P.pages, c.file, c.path)) if (!have.has(name) && ![dk, pk, 'body', 'slug'].includes(name)) fs.push({ name, type: guessType(name), bound: true, help: 'your pages show this field; no item has it yet' });
+    return c.markdown ? [...fs, { name: 'body', type: 'markdown', label: 'Body (Markdown)', help: 'the text after the front matter' }] : fs;
+  };
   const titleField = c => c.schema?.title ?? ['title', 'name', 'heading', 'label'].find(k => c.items.some(i => typeof i?.[k] === 'string')) ?? null;
   const change = (c, label, fn, opts) => S.editContent(c.file, label, data => fn(itemsIn(data, c.path)), opts);
   // the template page showing this collection's items (Preview)
@@ -115,10 +127,12 @@ export function mount(el) {
     const set = (v, merge = true) => {
       const c2 = col(), tk = titleField(c2), it = c2.items[cur];
       // a slug that followed the title keeps following it
-      const follow = f.name === tk && typeof it?.slug === 'string' && it.slug === slugify(it[tk] ?? '') && typeof v === 'string';
+      const follow = f.name === tk && typeof it?.slug === 'string' && fresh.has(`${curKey}|${it.slug}`) && it.slug === slugify(it[tk] ?? '') && typeof v === 'string';
+      const to = follow ? uniqueSlug(c2, slugify(v), cur) : null;
+      if (follow) { fresh.delete(`${curKey}|${it.slug}`); fresh.add(`${curKey}|${to}`); }
       change(c2, `Edit ${f.name} of item ${cur + 1}`, items => {
         if (v === undefined) delete items[cur][f.name]; else items[cur][f.name] = v; // '' stays: the field keeps its place
-        if (follow) items[cur].slug = slugify(v);
+        if (follow) items[cur].slug = to;
       }, { merge });
     };
     let input, update;
@@ -152,7 +166,23 @@ export function mount(el) {
       input.oninput = () => set(input.value, t !== 'date' && t !== 'datetime');
       update = () => { input.value = t === 'datetime' ? String(get() ?? '').slice(0, 16) : get() ?? ''; };
     }
-    if (c.markdown && f.name === 'slug') { input.title = 'The file name: content/…/<slug>.md'; input.addEventListener('change', () => { const v = slugify(input.value); if (v && v !== input.value) set(v, false); }); }
+    if (f.name === 'slug' && (c.markdown || pageOf(c)) && t !== 'bool') { // the item's address (and file name): changed as a whole
+      if (c.markdown) input.title = 'The file name: content/…/<slug>.md';
+      input.oninput = null;
+      input.onchange = () => {
+        const c2 = col(), it = c2.items[cur], from = String(it?.slug ?? ''), v = slugify(input.value);
+        if (!input.value.trim() || v === from) { input.value = from; return; }
+        if (fresh.has(`${curKey}|${from}`)) { const to = uniqueSlug(c2, v, cur); fresh.delete(`${curKey}|${from}`); fresh.add(`${curKey}|${to}`); input.value = to; return set(to, false); }
+        input.value = from; // until the dialog says so
+        const used = new Set(c2.items.filter((_, i) => i !== cur).map(x => String(x?.slug))), page = pageOf(c2);
+        itemSlugDialog({ page, from, to: v, used, title: titleOf(it, c2.schema) }, (to, { redirect }) => {
+          set(to, false);
+          if (c2.markdown) S.noteSlugRename(c2.file, from, to);
+          if (page) { const n = S.retargetPageLinks(`${page}/${from}`, `${page}/${to}`); if (redirect) S.addRedirect(`${page}/${from}`, `${page}/${to}`); if (n) S.log(`Updated ${n} link(s) to ${page}/${from}`); }
+          update();
+        });
+      };
+    }
     const upd = force => { if (force || document.activeElement !== input) update(); };
     let ctl = input;
     if (t === 'image' || t === 'asset') { // asset path: pick or drop from the Project panel
@@ -182,13 +212,16 @@ export function mount(el) {
   }
 
   // ---------- item actions ----------
+  function uniqueSlug(c, s, self = -1) { const used = new Set(c.items.filter((_, i) => i !== self).map(x => String(x?.slug))); let r = s || 'item', k = 2; while (used.has(r)) r = `${s || 'item'}-${k++}`; return r; }
   function newItem(c) {
     const fs = fields(c), tk = titleField(c) ?? 'title', it = {};
     const n = c.items.length + 1;
     it[tk] = `New item ${n}`;
-    if (fs.some(f => f.name === 'slug') || pageOf(c) || c.markdown) { const used = new Set(c.items.map(x => String(x?.slug))); let s = slugify(it[tk]), k = 2; while (used.has(s)) s = `${slugify(it[tk])}-${k++}`; it.slug = s; } // Markdown: the file name
+    if (fs.some(f => f.name === 'slug') || pageOf(c) || c.markdown) { it.slug = uniqueSlug(c, slugify(it[tk])); fresh.add(`${curKey}|${it.slug}`); } // Markdown: the file name
     if (c.markdown) it.body = '';
     for (const f of fs) if ((f.type === 'date') && !(f.name in it)) it[f.name] = today();
+    for (const f of fs) if (f.bound && !(f.name in it)) it[f.name] = f.type === 'tags' ? [] : ''; // fields the pages show
+    it[c.schema?.draft || 'draft'] = true; // not on the site until you untick Draft
     change(c, 'New item', items => { items.push(it); });
     cur = col().items.length - 1;
     draw();
@@ -198,7 +231,8 @@ export function mount(el) {
   function duplicate(c, i) {
     const copy = structuredClone(c.items[i]), tk = titleField(c);
     if (tk && typeof copy[tk] === 'string') copy[tk] += ' (copy)';
-    if (typeof copy.slug === 'string') { const used = new Set(c.items.map(x => x?.slug)); let s = copy.slug + '-copy', k = 2; while (used.has(s)) s = `${copy.slug}-copy-${k++}`; copy.slug = s; }
+    if (typeof copy.slug === 'string') { copy.slug = uniqueSlug(c, copy.slug + '-copy'); fresh.add(`${curKey}|${copy.slug}`); }
+    copy[c.schema?.draft || 'draft'] = true; // a copy starts as a draft too
     change(c, 'Duplicate item', items => { items.splice(i + 1, 0, copy); });
     cur = i + 1; draw();
   }
