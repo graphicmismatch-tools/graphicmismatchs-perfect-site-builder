@@ -131,9 +131,17 @@ A binding can end with **filters**, after a `|`, that change the value. Some tak
 | `first`, `last` | One item of a list. | `{{item.photos \| first}}` |
 | `default` | A fallback for a missing or empty value. | `{{item.subtitle \| default: New}}` |
 | `words` | How many words a text has (Markdown and HTML syntax left out). | `{{item.body \| words}} words` |
+| `html` | Inserts the value as HTML instead of text. Only for content you trust. | `{{item.summaryHtml \| html}}` |
 | `readingTime` | Minutes to read it, at 200 words a minute (or the given number), at least 1. Words are found in any language, including ones written without spaces such as Chinese. | `{{item.body \| readingTime}} min read` |
 
 Filters can be chained: `{{item.tags | first | upper}}`.
+
+**Values are text.** A value goes into the page as text, even where the page takes HTML (a Text's rich text, an HTML
+component): a post title like `<b>New</b>` shows those characters rather than bold text, and a `<script>` in an item, a
+form entry or an API's answer never runs. Links that start with `javascript:` become `#`. To insert a value as HTML on
+purpose, for HTML you wrote or trust, end the binding with `| html`: `{{item.summaryHtml | html}}`. Your site's own
+strings (`{{t:…}}`) are inserted as written. A Markdown component with *Html* on lets raw HTML through from its whole
+text, bound values included, so turn it on only for content you trust.
 
 ### Show If
 

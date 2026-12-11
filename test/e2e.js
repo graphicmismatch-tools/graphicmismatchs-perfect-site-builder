@@ -903,6 +903,10 @@ async function liveSection(page) {
   const set = await page.eval(`(GPSB.setItems('one', [{ name: 'Z' }]), ${rows('one')})`);
   check('live data: Repeat.url replaces the built rows (sorted, limited), empty-at-build rows are styled, events work, setItems', got === 'ok' && width === '300px' && flag !== 'none' && set === 'Z',
     JSON.stringify({ got, one: await page.eval(rows('one')), two: await page.eval(rows('two')), width, flag, set }));
+  // data from an API is text: a payload in it stays text, nothing runs
+  const xss = await page.eval(`(window.__x = 0, GPSB.setItems('one', [{ name: '<img src=x onerror="window.__x=1"><script>window.__x=1</script>' }]),
+    new Promise(r => setTimeout(() => r([${rows('one')}, document.querySelectorAll('[data-gpsb="one"] img, [data-gpsb="one"] script').length, window.__x].join('|')), 300)))`);
+  check('live data: setItems inserts values as text (no markup, no script)', xss === '<img src=x onerror="window.__x=1"><script>window.__x=1</script>|0|0', xss);
   check('live data zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 

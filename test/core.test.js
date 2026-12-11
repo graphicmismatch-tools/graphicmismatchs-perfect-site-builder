@@ -321,6 +321,31 @@ const d2 = renderDocument(tpl, cctx, { name: 'second', scope: { item: its[2].ite
 assert.equal((d2.match(/class="gpsb-text">[ab]</g) ?? []).length, 2); // Repeat over an array of the item
 assert.equal(collectionItems(canvasNode(), cctx), null);
 
+// bindings are data: escaped where a prop is HTML (rich Text, HTML), unless `| html`; script URLs never become links
+{
+  const XSS = '<img src=x onerror=alert(1)><script>alert(1)</script>';
+  const xp = newNode('Canvas', [{ type: 'Canvas', props: { title: '{{item.title}}' } }]);
+  const kids = [
+    newNode('T', [{ type: 'Text', props: { text: '<b>{{item.title}}</b>' } }]),
+    newNode('Md', [{ type: 'Markdown', props: { text: '# {{item.title}}\n\n[x]({{item.url}})' } }]),
+    newNode('L', [{ type: 'Text', props: { text: 'go' } }, { type: 'Link', props: { href: '{{item.url}}' } }]),
+  ];
+  kids[2].overrides = { phone: { 'Text.text': '{{item.title}}' } };
+  xp.children.push(...kids);
+  const xc = makeCtx({ pages: ['index'], breakpoints: [{ name: 'phone', maxWidth: 600 }] });
+  const out = renderDocument(xp, xc, { name: 'x', scope: { item: { title: XSS, url: 'javascript:alert(1)' } } }).html;
+  const body = out.slice(out.indexOf('<body'), out.indexOf('<script type="application/json"'));
+  assert.ok(!/<img src=x|<script>alert|href="javascript:/i.test(body), 'no markup or script URL from data in the page');
+  assert.match(body, /<b>&#60;img src=x onerror=alert\(1\)&#62;&#60;script&#62;/, 'the author\'s own markup stays, the value is escaped');
+  assert.match(out, /<title>&(lt|#60);img src=x/, 'title escaped');
+  const raw = newNode('Canvas', [{ type: 'Canvas', props: {} }]); raw.children.push(newNode('Raw', [{ type: 'Text', props: { text: '{{item.title | html}}' } }]));
+  assert.match(renderPage(raw, xc, { item: { title: '<i>ok</i>' } }).body, /class="gpsb-text"><i>ok<\/i>/, '| html opts out');
+  const ov = renderPage(xp, xc, { item: { title: XSS, url: '#' } }).data.tree.children[2].overrides.phone['Text.text'];
+  assert.ok(ov.startsWith('&#60;img'), 'overrides are escaped like the prop');
+  assert.equal(bind('{{t:hi}}', makeCtx({ strings: { hi: '<b>Hi</b>' } }), null, true), '<b>Hi</b>', 'site strings are the author\'s');
+  assert.equal(makeCtx().href(' JavaScript:alert(1)'), '#');
+}
+
 // build: project.json `keep` paths survive rebuilds (`x/` a folder, `x` a file, nested ok), everything else is cleared;
 // kept paths may sit in an otherwise empty output folder
 {

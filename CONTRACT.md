@@ -128,6 +128,10 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
 - Binding filters: `{{path | f | g: arg}}` (`FILTERS` in render.js: slug, lower, upper, length, join, first, last,
   default, date, words, readingTime [words a minute, default 200; `wordCount(text)`: Intl.Segmenter words, so Chinese/Japanese/Thai count; joined by - or ' = one]); an unknown filter or unresolved value leaves the binding as written. `date` uses `ctx.lang`
   (renderDocument: PageMeta.language; passed to the runtime as `data.lang`) in UTC.
+- Bindings are escaped where the prop is HTML (`isHTML(spec)`: `rich` text, `code` with lang html; page-data overrides
+  by their `Type.prop` path): `bind(str, ctx, scope, html)` esc()s each value unless it ends with `| html` (FILTERS.html
+  is the identity) or is a `{{t:…}}` string. Other props are escaped where they are written out (attributes, text).
+  `ctx.href` turns javascript:/vbscript:/data: URLs into `#`. Tests: core.test (payloads), e2e live (setItems).
 - Editor Content window (`panels/content.js`, Window ▸ Content): `S.editContent(file, label, fn, { merge })` mutates
   `S.P.json[file]` as one undo step (touched JSON files join undo snapshots), marks `assets/<file>` dirty (saved by
   `save()`), emits `content` (`'undo'` from undo/redo). `reloadMeta` keeps unsaved JSON edits.
