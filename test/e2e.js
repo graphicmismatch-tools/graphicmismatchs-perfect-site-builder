@@ -233,6 +233,7 @@ async function main() {
   await shapesSection(page);
   await auditSection(page);
   await markdownSection(page);
+  await liveSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -856,6 +857,37 @@ async function markdownSection(page) {
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
+// Repeat.url and GPSB.setItems: live rows rendered like built ones, styled, with their events wired
+async function liveSection(page) {
+  const LV = path.join(ROOT, '.tmp/e2e-live'), PORT = 4233;
+  fs.rmSync(LV, { recursive: true, force: true });
+  for (const d of ['pages', 'assets/data', 'public/api']) fs.mkdirSync(path.join(LV, d), { recursive: true });
+  fs.writeFileSync(path.join(LV, 'project.json'), JSON.stringify({ name: 'live' }));
+  fs.writeFileSync(path.join(LV, 'assets/data/items.json'), JSON.stringify([{ name: 'Built' }]));
+  fs.writeFileSync(path.join(LV, 'assets/data/none.json'), '[]');
+  fs.writeFileSync(path.join(LV, 'public/api/items.json'), JSON.stringify({ list: [{ name: 'Live B' }, { name: 'Live A' }, { name: 'Live C' }] }));
+  const rt = (y, w = 300) => ({ anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, y], size: [w, 40], rotation: 0, scale: [1, 1] });
+  const n = (id, comps, kids = [], y = 0) => ({ id, name: id, active: true, rect: rt(y), components: comps, children: kids });
+  const row = p => n(p + 'row', [{ type: 'Button', props: { onClick: [{ target: 'flag', call: 'setActive', arg: 'toggle' }] } }], [n(p + 'label', [{ type: 'Text', props: { text: '{{item.name}}' } }])]);
+  const list = (id, src, y) => n(id, [{ type: 'VerticalLayoutGroup', props: {} }, { type: 'Repeat', props: { source: src, url: 'api/items.json', path: 'list', sortBy: 'name', limit: 2 } }], [row(id)], y);
+  fs.writeFileSync(path.join(LV, 'pages/index.json'), JSON.stringify(n('root', [{ type: 'Canvas', props: { title: 'Live' } }],
+    [list('one', 'data/items.json', 0), list('two', 'data/none.json', 200), { ...n('flag', [{ type: 'Text', props: { text: 'flag' } }], [], 400), active: false }])));
+  const b = spawnSync(process.execPath, ['cli.js', 'build', LV], { cwd: ROOT, encoding: 'utf8' });
+  if (b.status) throw new Error(b.stderr);
+  cleanups.push(await serveDir(path.join(LV, 'dist'), PORT));
+  page.errors.length = 0;
+  await page.open(`http://127.0.0.1:${PORT}/index.html`);
+  const rows = id => `[...document.querySelectorAll('[data-gpsb="${id}"] > [data-gpsb]')].map(e => e.innerText.trim()).join(',')`;
+  const got = await page.until(`${rows('one')} === 'Live A,Live B' && ${rows('two')} === 'Live A,Live B' && 'ok'`, 6000).catch(() => null);
+  const width = await page.eval(`getComputedStyle(document.querySelector('[data-gpsb="two"] > [data-gpsb]')).width`);
+  await page.eval(`document.querySelector('[data-gpsb="two"] > [data-gpsb]').click()`);
+  const flag = await page.eval(`getComputedStyle(GPSB.el('flag')).display`);
+  const set = await page.eval(`(GPSB.setItems('one', [{ name: 'Z' }]), ${rows('one')})`);
+  check('live data: Repeat.url replaces the built rows (sorted, limited), empty-at-build rows are styled, events work, setItems', got === 'ok' && width === '300px' && flag !== 'none' && set === 'Z',
+    JSON.stringify({ got, one: await page.eval(rows('one')), two: await page.eval(rows('two')), width, flag, set }));
+  check('live data zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // static file server for a built site -> cleanup function
 async function serveDir(dir, port) {
   const s = http.createServer((req, res) => {
@@ -921,7 +953,7 @@ async function chrome(W = 1440, H = 900) {
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);

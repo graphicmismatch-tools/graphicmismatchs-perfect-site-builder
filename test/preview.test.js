@@ -1,0 +1,68 @@
+// node test/preview.test.js — gpsb preview: serves the built site like a host, rebuilds and reloads on changes, --lan key
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { create, preview } from '../cli.js';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpsb-preview-'));
+await create(dir, 'business', 'clean');
+const logs = [], log = m => logs.push(m);
+const pv = await preview(dir, path.join(dir, 'dist'), { port: 0, log });
+const url = p => `http://127.0.0.1:${pv.port}${p}`;
+try {
+  assert.equal((await fetch(url('/'))).status, 200);
+  const about = await fetch(url('/about'));
+  assert.equal(about.status, 200, 'about → about.html');
+  assert.match(await about.text(), /__gpsb\/reload/, 'pages get the reload script');
+  assert.equal((await fetch(url('/nope'))).status, 404);
+  assert.equal((await fetch(url('/../project.json'))).status !== 200, true);
+  assert.equal((await fetch(url('/'), { method: 'POST' })).status, 405);
+
+  // a saved change rebuilds and tells open tabs to reload
+  const ac = new AbortController();
+  const sse = await fetch(url('/__gpsb/reload'), { signal: ac.signal });
+  const reader = sse.body.getReader();
+  await reader.read(); // ": hi"
+  const f = path.join(dir, 'pages/about.json'), t = JSON.parse(fs.readFileSync(f, 'utf8'));
+  t.components[0].props.title = 'Preview changed';
+  fs.writeFileSync(f, JSON.stringify(t));
+  const got = await Promise.race([reader.read(), new Promise(r => setTimeout(() => r(null), 8000))]);
+  assert.match(new TextDecoder().decode(got?.value), /reload/);
+  ac.abort();
+  assert.match(await (await fetch(url('/about'))).text(), /<title>Preview changed/);
+} finally { pv.close(); }
+
+// --lan: a key is needed once (then a cookie)
+const lan = await preview(dir, path.join(dir, 'dist'), { port: 0, lan: true, log });
+try {
+  const u = `http://127.0.0.1:${lan.port}/`;
+  assert.equal((await fetch(u)).status, 403);
+  const ok = await fetch(`${u}?key=${lan.key}`);
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(u + 'about', { headers: { cookie } })).status, 200);
+  assert.ok(logs.some(l => l.includes(`?key=${lan.key}`)), 'prints the link with the key');
+} finally { lan.close(); }
+fs.rmSync(dir, { recursive: true, force: true });
+console.log('preview tests passed');
+
+// Node API: render a page outside a build, with fresh data
+{
+  const { openSite } = await import('../api.js');
+  const blog = fs.mkdtempSync(path.join(os.tmpdir(), 'gpsb-api-'));
+  await create(blog, 'blog', 'clean');
+  const site = await openSite(blog);
+  assert.ok(site.pages().some(p => p.url === 'post/first-post.html'));
+  assert.match(site.render('about').html, /<html/);
+  const posts = [{ title: 'From the server', slug: 'live', date: '2026-12-01', tags: [], excerpt: 'x', body: 'Fresh **body**' }];
+  const live = site.render('post/live.html', { json: { 'data/posts.json': { posts } } });
+  assert.match(live.html, /From the server/);
+  assert.match(live.html, /<strong>body<\/strong>/);
+  assert.match(site.render('index', { json: { 'data/posts.json': { posts } } }).html, /From the server/);
+  assert.equal(site.render('post/first-post.html', { json: { 'data/posts.json': { posts } } }), null);
+  assert.equal(site.render('nope'), null);
+  fs.rmSync(blog, { recursive: true, force: true });
+}
+console.log('node api tests passed');
+process.exit(0);

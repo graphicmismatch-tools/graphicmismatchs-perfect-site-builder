@@ -29,6 +29,20 @@ folder that builds never delete. As in `.gitignore`, a folder ends with `/` and 
 Add `.git/` to make the output folder a repository of its own that you push to your host, such as a GitHub Pages repo.
 An entry only matches its own kind: `.git` (no slash) would not keep the `.git` folder.
 
+## Previewing the built site
+
+File ▸ **Open Built Site** builds and opens the result in a new tab (at `/preview/` of the editor's address), served
+the way a static host serves it. To see it while you work, or on a phone:
+
+```sh
+gpsb preview my-site          # http://127.0.0.1:4100/ ; rebuilds when a file is saved, open tabs reload
+gpsb preview my-site --lan    # also on your network, e.g. http://192.168.1.20:4100/?key=… for a phone
+```
+
+`about` is served as `about.html`, a folder as its `index.html`, and a missing page as your `404.html`. With `--lan`
+the server listens on every network interface. A device needs the printed link once: it holds an access key, and the
+browser keeps it as a cookie. Preview is read-only and serves only the build folder. Use `--lan` on networks you trust.
+
 ## Checking your site
 
 Every build also runs the **audit** (accessibility and SEO checks; the editor shows the same list in Window ▸ Audit).
@@ -117,4 +131,5 @@ An error in a hook fails the build, so a broken hook never publishes a half-fini
 
 The generated pages are designed to be built on. Every element has `data-gpsb="<id>"` and a class from its object
 name, the page data is in `<script id="gpsb-data">`, and `window.GPSB` is available once `gpsb:ready` fires. See
-[Runtime API](runtime-api.md) and the developer guides.
+[Runtime API](runtime-api.md) and the developer guides. [Node API](node-api.md) renders pages from your own server
+code, with fresh data.

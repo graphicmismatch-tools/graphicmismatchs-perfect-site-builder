@@ -10,6 +10,7 @@ Zero dependencies. You need Node ≥ 22.
 node cli.js                        # Project Hub at http://127.0.0.1:4000 — create / open / add projects
 node cli.js serve example          # same, with the demo project opened (editor at /editor/)
 node cli.js build example          # -> example/dist (static, host anywhere)
+node cli.js preview example --lan  # the built site, rebuilt on save; --lan: on your phone too
 node cli.js new my-site            # start a new project
 node cli.js audit my-site          # accessibility and SEO checks (exit code 1 on errors)
 node cli.js types my-site          # TypeScript typings + tsconfig.json for the project's scripts
@@ -27,7 +28,8 @@ and developer guides for writing your own [behaviours](docs/behaviours.md), [cus
 and [extension components](docs/extensions.md), with the [prop types](docs/prop-types.md) and the
 [runtime API](docs/runtime-api.md) they share. Scripts can use a Unity-style [engine API](docs/engine-api.md)
 (`Behaviour`, typed props, `getComponent`, `Vector2`, coroutines, [tweens](docs/engine-api.md#tweening)),
-[TypeScript](docs/typescript.md), and [npm packages](docs/packages.md) from a Unity-style Package Manager.
+[TypeScript](docs/typescript.md), and [npm packages](docs/packages.md) from a Unity-style Package Manager. The
+[Node API](docs/node-api.md) builds and renders pages from your own code, to take a site further than static hosting.
 
 ## Project Hub
 

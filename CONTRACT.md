@@ -112,6 +112,7 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   `sortItems(items, 'a,-b')` (empty last); `rssFeed`, `feedFields`.
 - `Canvas.sortBy` / `groupBy` (one page per group, scope item = the group; output `<page>/<group slug>.html`) / `feed`
   (`<page>/feed.xml`, newest 50, needs `siteUrl`; `ctx.feeds` → `<link rel="alternate">` on every page) / `feedTitle`.
+  `ctx.repeatItems[id]` replaces a Repeat's items (runtime `setItems`). `Repeat.url`: live items, see `GPSB.setItems`.
   `Repeat.sortBy` / `groupBy` / `pageSize`: `repeatItems(p, ctx, scope)` (render.js; also the runtime's nested Repeats)
   = source → sort → group → limit → page slice (`scope.pagination.page`). `pageCount(root, ctx, scope)`: the first
   Repeat with a pageSize (not inside another Repeat). cli.js `outputsOf(P, ctx, clean, site)` lists every output (pages,
@@ -179,6 +180,10 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   (> 500 KB, not SVG), `heavy-page` (> 3 MB of assets). Levels: `error` | `warning` | `info`.
 - `parseColor(v, tokens)` → `[r, g, b, a]` | null; `contrast(a, b)` → WCAG ratio.
 - `build()` returns `audit` (never fatal; the CLI prints errors and a count, the editor logs a count and re-checks).
+  `gpsb preview [dir] [--port N] [--lan] [--out D]` (`preview(root, out, { port, lan, log })` → { port, key, close }):
+  builds, serves the build folder like a static host (x → x.html, folder → index.html, 404.html), rebuilds on source
+  changes and reloads tabs (SSE `/__gpsb/reload`); `--lan` binds 0.0.0.0 and needs `?key=` once (cookie). The dev
+  server serves the last build at `/preview/` (File ▸ Open Built Site).
   `gpsb audit [dir]` prints every finding and exits 1 when there are errors (CI). Editor: Window ▸ Audit
   (`panels/audit.js`): re-checks on edits while visible; a click goes to the page and selects the object.
 - Templates are held to it: `test/audit.test.js` audits every template in every theme (placeholder pictures' alt aside).
@@ -360,6 +365,11 @@ GPSB.applyNode(node, parent?, els?)  // PURE: re-apply node data's style/attrs/p
                                     // a prop change no longer produces (disabled, inert, target...) are removed.
                                     // Inline styles are updated per changed property (not rewritten each frame).
 GPSB.setActive(id, bool | 'toggle')  // toggle is per element (Repeat clones toggle independently)
+GPSB.setItems(id, items)      // a top-level Repeat's rows from new items (repeatItems with its sortBy/groupBy/limit, no
+                              // pageSize): renderPage(data.tree, { ...ctx, repeatItems: { [id]: list } }) → rows swapped,
+                              // data.repeats[id] = list, bound nodes re-applied, GPSB.wire(el), `gpsb:items` on the Repeat;
+                              // rows absent at build get the page's CSS added once. Repeat.url: fetched after boot → setItems
+GPSB.wire(root)               // behaviours + state + init + event props for elements under root (boot: document)
 GPSB.preload(url)            // load + decode an image and keep it referenced (sprite swaps never show a blank frame)
 GPSB.nodeFor(el)              // node data for one element: canonical node, or a per-clone copy inside a Repeat ({{item}} resolved)
 GPSB.effective(node)          // node with the active breakpoint overrides     GPSB.breakpoints() -> active names

@@ -163,6 +163,23 @@ More Repeat settings:
   `blog/3.html`…; `page/2.html` for the home page). Add a **Pagination** object (Add Component ▸ Data ▸ Pagination)
   for the Previous / 1 2 3 / Next links. Only the first paged Repeat on a page is paged.
 
+### Live data
+
+A Repeat can show data that changes more often than you rebuild, such as products, events or comments from your own
+API: set **Repeat ▸ URL** (for example `https://api.example.com/events` or `api/events.json`). The built page shows the
+Source's items first, so visitors and search engines see content straight away. Then the page loads the URL and
+replaces the rows. If the URL fails, the built rows stay. Path, Sort By, Group By and Limit apply to the loaded data.
+
+The live rows are rendered exactly like built ones, with their bindings, styles, buttons and behaviours. The answer
+must be JSON. A server on another domain must allow your site (CORS).
+
+From a script, `GPSB.setItems(id, items)` does the same with any array:
+
+```js
+const res = await fetch('/api/cart');
+GPSB.setItems(GPSB.find('Cart/Rows').id, (await res.json()).lines);
+```
+
 ### Loading data at runtime
 
 Scripts can load JSON or text after the page has loaded, for example data that changes more often than you rebuild:

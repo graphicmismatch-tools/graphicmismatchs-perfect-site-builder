@@ -45,4 +45,5 @@ All three get Inspector fields from a props schema, and all of them can be targe
   name; other ways to use a library.
 - [Prop types](prop-types.md): the schema format all three share.
 - [Runtime API](runtime-api.md): `window.GPSB`, which every script on a published page can use.
+- [Node API](node-api.md): build, audit and render pages from your own code; stable hooks; taking a site further.
 - [CONTRACT.md](../CONTRACT.md): the full internal spec (file formats, architecture). Read it before changing gpsb itself.

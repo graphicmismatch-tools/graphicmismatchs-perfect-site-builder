@@ -61,6 +61,8 @@ changes either one, and `data-gpsb` ids never change.
 | `GPSB.applyNode(node, parent?, els?)` | Re-applies node data to its elements (default: all of them). |
 | `GPSB.setActive(id, on)` | Shows or hides a node. `on` is `true`, `false` or `'toggle'`. |
 | `GPSB.preload(url)` | Loads and decodes an image ahead of time, so swapping to it never flashes. |
+| `GPSB.setItems(id, items)` | Replaces a Repeat's rows with these items (after its Sort By, Group By and Limit). Rows render as the build renders them; their events, widgets and behaviours are set up, and `gpsb:items` (`detail: { id, items }`) fires on the Repeat. Not for a Repeat inside another Repeat. Repeat ▸ URL calls it with the data it loads. |
+| `GPSB.wire(el)` | Sets up events, widgets and behaviours for elements you added under `el` yourself. |
 
 ### Events, behaviours, animation
 

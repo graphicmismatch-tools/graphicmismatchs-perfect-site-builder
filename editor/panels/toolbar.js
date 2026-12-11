@@ -182,6 +182,7 @@ const MENUS = {
     '-',
     { label: 'Save', shortcut: sc('save'), action: S.save },
     { label: 'Build Site', shortcut: sc('build'), action: buildSite },
+    { label: 'Open Built Site', action: async () => { const w = window.open('', '_blank'); await buildSite(); if (w) w.location = '/preview/' + (S.S.page === 'index' ? '' : S.S.page); } }, // opened first: a popup after await is blocked
     { label: 'Project Settings…', action: () => openProjectSettings() },
     '-',
     { label: 'Open Project Hub', action: () => { location.href = '/'; } },

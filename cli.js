@@ -5,6 +5,9 @@
 //   gpsb new   <dir> [--template landing|business|portfolio|blog] [--theme clean|editorial|bold|warm|mono]
 //                               create a project (empty, or a ready-made site)
 //   gpsb build [dir] [--out D]  write the static site (default <dir>/dist)
+//   gpsb preview [dir] [--port N] [--lan]
+//                               build, serve the built site as a host would, rebuild and reload on changes;
+//                               --lan: also to phones on this network (the printed link holds an access key)
 //   gpsb audit [dir]            accessibility and SEO checks of every page (exit code 1 when there are errors)
 //   gpsb types [dir]            write TypeScript typings + tsconfig.json for the project's scripts
 //   gpsb add <pkg>[@range]…     npm packages (pm.js): add, remove <pkg>…, update [pkg…], install, packages, search <text>
@@ -30,8 +33,10 @@ import * as pm from './pm.js';
 
 const TOOL = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
+const cmd0 = () => args.find(a => !a.startsWith('-'));
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
-const PORT = +flag('--port', 4000), OUT = flag('--out'), DIR = flag('--dir'), TEMPLATE = flag('--template'), THEME = flag('--theme');
+const LAN = args.includes('--lan') && !!args.splice(args.indexOf('--lan'), 1);
+const PORT = +flag('--port', cmd0() === 'preview' ? 4100 : 4000), OUT = flag('--out'), DIR = flag('--dir'), TEMPLATE = flag('--template'), THEME = flag('--theme');
 const [cmd = 'hub', dir = '.'] = args;
 const ROOT = path.resolve(dir);
 
@@ -574,13 +579,13 @@ async function openProject(dir) {
 // itself for project.json/build.js): the output folder and .git can be big and change under a recursive watcher (a
 // rebuild, a commit), which made it fail. A watcher that errors is restarted.
 const SOURCES = ['pages', 'assets', 'components', 'behaviours', 'extensions', 'animations', 'prefabs', 'public', 'packages', 'content'];
-function watchProject(dir) {
+function watchProject(dir, onChange = f => { for (const c of clients) c.write(`data: ${JSON.stringify({ file: f })}\n\n`); }) {
   const ws = new Map(); // folder ('' = root) -> FSWatcher
   let t, closed = false;
   const changed = f => {
     if (f.split(path.sep).some(p => p.startsWith('.'))) return;
     clearTimeout(t);
-    t = setTimeout(() => { for (const c of clients) c.write(`data: ${JSON.stringify({ file: f.split(path.sep).join('/') })}\n\n`); }, 100);
+    t = setTimeout(() => onChange(f.split(path.sep).join('/')), 100);
   };
   const watch = d => {
     if (closed || ws.has(d) || (d && !fs.existsSync(path.join(dir, d)))) return;
@@ -689,6 +694,8 @@ function serve(initial) {
         if (req.method === 'PUT') { await writeCfg('prefs.json', await bodyJSON(req)); return sendJSON(res, { ok: true }); }
         return sendJSON(res, await readCfg('prefs.json', {}));
       }
+      if (p === '/preview') { res.writeHead(302, { location: '/preview/' }); return res.end(); }
+      if (p.startsWith('/preview/')) { if (!root) throw notOpen(); return await sendBuilt(req, res, OUT ? path.resolve(OUT) : path.join(root, 'dist'), p.slice(8)); } // the last build
       if (p.startsWith('/project/gpsb/')) return sendFile(res, path.join(TOOL, 'lib', path.basename(p)));
       const comp = p.match(/^\/project\/components\/(.+?)(\.script)?\.js$/);
       if (comp) {
@@ -782,11 +789,108 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }, e => { console.error(e.message); process.exit(1); });
   else if (['add', 'remove', 'update', 'install', 'packages', 'search'].includes(cmd)) packagesCli(cmd).catch(e => { console.error(e.message); process.exit(1); });
   else if (cmd === 'types') loadProject(ROOT).then(async P => { await loadExtensions(ROOT, P, statExtVersions(P)); await writeTypes(ROOT, P); console.log(`wrote ${path.join(ROOT, '.gpsb/types')} and tsconfig.json`); }).catch(e => { console.error(e.message); process.exit(1); });
-  else if (cmd === 'serve' || cmd === 'hub') {
+  else if (cmd === 'preview') {
+    if (!isProject(ROOT)) { console.error(`no project.json in ${ROOT} (run: gpsb new ${dir})`); process.exit(1); }
+    preview(ROOT, OUT && path.resolve(OUT)).catch(e => { console.error(e.message); process.exit(1); });
+  } else if (cmd === 'serve' || cmd === 'hub') {
     if (cmd === 'serve' && !isProject(ROOT)) { console.error(`no project.json in ${ROOT} (run: gpsb new ${dir})`); process.exit(1); }
     serve(cmd === 'serve' ? ROOT : null);
-  } else { console.log('usage: gpsb [hub] | gpsb serve [dir] [--port N] | gpsb new <dir> [--template T] [--theme T] | gpsb build [dir] [--out D] | gpsb types [dir]\n'
+  } else { console.log('usage: gpsb [hub] | gpsb serve [dir] [--port N] | gpsb new <dir> [--template T] [--theme T] | gpsb build [dir] [--out D] | gpsb preview [dir] [--lan] | gpsb audit [dir] | gpsb types [dir]\n'
     + '       gpsb add <pkg>[@range]… | remove <pkg>… | update [pkg…] | install | packages | search <text>   [--dir <project>]'); process.exit(1); }
+}
+
+// Node API (api.js): the site as data, to render pages outside a build, e.g. from a server with fresh data.
+// openSite(root, { drafts }) → { project, errors, pages() → [{ name, url, file }], render(page, { json, cssHref }) }.
+// render: page = a URL ('about.html', 'blog/hello.html'), output file or name ('about', 'blog/hello'); `json` replaces
+// JSON sources ({ 'data/posts.json': [...] }), so collection pages and Repeats show it. → { html, css } or null.
+export async function openSite(projectRoot, { drafts = false } = {}) {
+  const r = path.resolve(projectRoot), P = await loadProject(r);
+  if (!drafts) P.json = publishedJSON(P.json);
+  const extensionVersions = statExtVersions(P);
+  await loadExtensions(r, P, extensionVersions);
+  for (const t of Object.values(P.pages)) expandPrefabs(t, P.prefabs);
+  const clean = !!P.project.cleanUrls, site = siteUrl(P.project), assetVersions = statVersions(P);
+  const outputs = json => {
+    const Q = json ? { ...P, json: { ...P.json, ...(drafts ? json : publishedJSON(json)) } } : P;
+    const cx = extra => ctxFor(Q, { assetVersions, extensionVersions, collections: collectionsOf(Q), cleanUrls: clean, ...extra });
+    return { cx, outs: outputsOf(Q, cx, clean, site) };
+  };
+  return {
+    project: P.project, errors: P.errors,
+    pages: () => outputs().outs.map(o => ({ name: o.name, url: o.url, file: o.file })),
+    render(page, { json, cssHref } = {}) {
+      const { cx, outs } = outputs(json), want = String(page).replace(/^\/+/, '');
+      const o = outs.find(x => x.file === want || x.url === want || x.name === want);
+      return o ? renderDocument(o.tree, cx({ prefix: o.prefix, ...o.extra }), { name: o.name.split('/').pop(), cssHref: cssHref ?? o.cssHref, scope: o.scope }) : null;
+    },
+  };
+}
+
+// a built site's file for a URL path, as static hosts resolve it: about → about.html, a folder → its index.html,
+// 404.html (status 404) when nothing matches. `inject` goes before </body> of HTML pages.
+async function sendBuilt(req, res, out, pathname, inject = '') {
+  const f = path.resolve(out, decodeURIComponent(pathname).replace(/^\/+/, ''));
+  if (f !== out && !f.startsWith(out + path.sep)) return send(res, 403, 'forbidden');
+  const isFile = async x => (await fsp.stat(x).catch(() => null))?.isFile();
+  let file = null, code = 200;
+  for (const c of [f, path.join(f, 'index.html'), f + '.html']) if (await isFile(c)) { file = c; break; }
+  if (!file && await isFile(path.join(out, '404.html'))) { file = path.join(out, '404.html'); code = 404; }
+  if (!file) return send(res, 404, 'not found (build the site first?)');
+  if (ext(file) !== 'html') return sendFile(res, file);
+  const html = (await fsp.readFile(file, 'utf8')).replace(/<\/body>(?![\s\S]*<\/body>)/, `${inject}</body>`);
+  res.writeHead(code, { 'content-type': MIME.html, 'cache-control': 'no-store' });
+  res.end(req.method === 'HEAD' ? undefined : html);
+}
+
+// gpsb preview: the built site, served the way a static host serves it (about → about.html, folder → index.html,
+// 404.html for missing pages), rebuilt when a source file changes; open tabs reload. Read-only: no editor API.
+// --lan listens on every interface; a visitor needs the key from the printed link once (then a cookie).
+export async function preview(projectRoot, out = path.join(projectRoot, 'dist'), { port = PORT, lan = LAN, log = console.log } = {}) {
+  const key = crypto.randomBytes(9).toString('base64url'), tabs = new Set();
+  let building = null, again = false;
+  const rebuild = async () => {
+    if (building) { again = true; return building; }
+    building = (async () => {
+      do {
+        again = false;
+        try {
+          const r = await build(projectRoot, out);
+          for (const w of r.warnings) log('warning: ' + w);
+          log(`built ${r.pages.length} page(s)${r.audit.length ? ` (audit: ${auditSummary(r.audit)})` : ''}`);
+          for (const t of tabs) t.write('data: reload\n\n');
+        } catch (e) { log(e.message); }
+      } while (again);
+      building = null;
+    })();
+    return building;
+  };
+  await rebuild();
+  const w = watchProject(projectRoot, f => { if ([...SOURCES, 'project.json', 'build.js'].includes(f.split('/')[0])) rebuild(); });
+  const reload = '<script>new EventSource("/__gpsb/reload").onmessage = () => location.reload();</script>';
+  const server = http.createServer(async (req, res) => {
+    try {
+      const u = new URL(req.url, 'http://x');
+      if (lan) {
+        const cookie = /(?:^|;\s*)gpsb_preview=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
+        if (u.searchParams.get('key') === key) res.setHeader('set-cookie', `gpsb_preview=${key}; Path=/; HttpOnly; SameSite=Strict`);
+        else if (cookie !== key) return send(res, 403, 'Open the link gpsb preview printed (it holds the access key).');
+      } else if (!/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '')) return send(res, 403, 'bad host');
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'read-only');
+      if (u.pathname === '/__gpsb/reload') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+        res.write(': hi\n\n'); tabs.add(res); req.on('close', () => tabs.delete(res));
+        return;
+      }
+      await building;
+      return await sendBuilt(req, res, out, u.pathname, reload);
+    } catch (e) { send(res, 500, e.message); }
+  });
+  await new Promise((ok, err) => { server.once('error', err); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); });
+  const at = server.address().port;
+  const urls = [`http://127.0.0.1:${at}/${lan ? `?key=${key}` : ''}`];
+  if (lan) for (const a of Object.values(os.networkInterfaces()).flat()) if (a && a.family === 'IPv4' && !a.internal) urls.push(`http://${a.address}:${at}/?key=${key}`);
+  log(`preview of ${out}\n${urls.map(x => '  ' + x).join('\n')}\nrebuilds when you save; Ctrl+C stops`);
+  return { port: at, key, close: () => { w.close(); for (const t of tabs) t.end(); server.close(); } };
 }
 
 async function packagesCli(cmd) {
