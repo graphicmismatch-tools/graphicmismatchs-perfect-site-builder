@@ -30,6 +30,8 @@ project.json                 { "name": "...", "breakpoints": [{ "name": "Tablet"
 pages/<name>.json            one node tree per page (= a Unity scene) -> dist/<name>.html + <name>.css; <name> may hold
                              folders (pages/a/b.json -> a/b.html, prefix '../')
 assets/**                    images, video, audio, json, fonts, text (copied to dist/assets/)
+content/<name>/*.md          Markdown collections: one item per file (front matter + body), loaded as JSON data
+                             `content/<name>` (not copied; see Content pages)
 components/<Name>.html       custom components (template/style/props/script) -> dist/components/<Name>.js
 behaviours/<Name>.js|.ts     MonoBehaviour-style scripts -> dist/behaviours/<Name>.js (.ts compiled, + .js.map)
 extensions/<Name>.js|.ts     extension components (same format as built-ins) -> dist/extensions/ (subfolders: helpers)
@@ -94,6 +96,12 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   names) makes `href('post/<slug>')` resolve; the runtime gets it in the page data. A `Repeat` without `source` reads
   `path` from the current scope (`item.tags`). The dev server renders `/project/<page>/<slug>.html`; the editor previews
   `S.S.collectionItem` (Scene toolbar dropdown; `pageItems()`, `setCollectionItem(i)`).
+- Markdown collections: `loadProject` reads `content/**/*.md|.markdown` through `markdownCollections(files, errors)`
+  (lib/content.js) into `P.json['content/<folder>']` = `[{ slug: <file name>, ...frontMatter, body }]` (files sorted by
+  name; `parseFrontMatter(text)` → `{ data, body }`, a YAML subset: scalars, `[a, b]` and `- a` lists, comments), and
+  `P.content` = `{ 'content/<folder>': count }`. Loose files in `content/` and unreadable front matter are errors on
+  `content/…` (warnings in the build). The editor offers the keys in JSON pickers, treats them as present, and leaves
+  them out of the Content window; the dev server watches `content/`.
 - Collections (`lib/content.js`, isomorphic): `findCollections(json)` → `[{ file, path, items, schema }]` (a schema's
   `path`; else a file that is an array of objects, or each top-level key holding one). Schema = sibling
   `<file>.schema.json` `{ path, fields: { name: { type, label, help, options, required } }, title, summary, date, sort,

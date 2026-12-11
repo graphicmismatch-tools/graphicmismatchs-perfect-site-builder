@@ -741,8 +741,8 @@ export async function reloadMeta() {
   const P = await r.json();
   if (P.root !== S.P.root) return log('A different project was opened in the Hub; reload this tab to edit it.', 'warn');
   for (const f of Object.keys(S.P.json ?? {})) if (S.dirty.has(`assets/${f}`)) P.json[f] = S.P.json[f]; // unsaved Content edits win
-  for (const k of ['components', 'behaviours', 'assets', 'json', 'text', 'extensions', 'importMap']) S.P[k] = P[k];
-  for (const e of P.errors ?? []) if (/^(components|assets)\//.test(e.file)) log(`${e.file}: ${e.error}`, 'error');
+  for (const k of ['components', 'behaviours', 'assets', 'json', 'text', 'extensions', 'importMap', 'content']) S.P[k] = P[k];
+  for (const e of P.errors ?? []) if (/^(components|assets|content)\//.test(e.file)) log(`${e.file}: ${e.error}`, 'error');
   await loadExtensions();
   await loadBehaviours();
   emit('assets'); emit('structure'); emit('content');
@@ -760,6 +760,6 @@ export async function packagesChanged() {
 // external file edits (VS Code etc.) -> hot reload components/behaviours/assets
 new EventSource('/api/events').onmessage = e => {
   const { file } = JSON.parse(e.data);
-  if (/^(components|behaviours|assets|extensions)\//.test(file)) { clearTimeout(load.t); load.t = setTimeout(reloadMeta, 150); }
+  if (/^(components|behaviours|assets|extensions|content)\//.test(file)) { clearTimeout(load.t); load.t = setTimeout(reloadMeta, 150); }
   if (file === 'packages/packages-lock.json') { clearTimeout(load.p); load.p = setTimeout(packagesChanged, 300); }
 };

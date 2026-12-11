@@ -125,6 +125,7 @@ export const visibleAssets = () => (S.S.P?.assets ?? []).filter(a => !hidden(a.p
 export function assetKind(v) {
   if (dragAsset?.value === v) return dragAsset.kind;
   if (S.S.P?.clips?.[v]) return 'anim';
+  if (S.S.P?.content?.[v] != null) return 'json'; // a Markdown collection (content/<name>/)
   return S.S.P?.assets.find(a => a.path === v)?.type;
 }
 const fits = (kind, want) => kind && (want === 'any' ? kind !== 'anim' : kind === want);
@@ -135,7 +136,8 @@ export function thumb(kind, value) {
 }
 export function pickAsset(kind, current, onPick, anchor) {
   const vals = kind === 'anim' ? Object.keys(S.S.P?.clips ?? {}).map(v => ({ v, k: 'anim' }))
-    : visibleAssets().filter(a => fits(a.type, kind)).map(a => ({ v: a.path, k: a.type }));
+    : [...visibleAssets().filter(a => fits(a.type, kind)).map(a => ({ v: a.path, k: a.type })),
+      ...(kind === 'json' ? Object.keys(S.S.P?.content ?? {}).map(v => ({ v, k: 'json' })) : [])]; // Markdown collections (content/<name>/*.md)
   const items = [{ value: '', label: 'None' }, ...vals.map(({ v, k }) => ({ value: v, label: v.split('/').pop(), sub: v.includes('/') ? v.slice(0, v.lastIndexOf('/')) : '', thumb: () => thumb(k, v) }))];
   return picker(`Select ${KIND_LABEL[kind] ?? 'Asset'}`, items, current, onPick, anchor);
 }

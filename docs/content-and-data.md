@@ -193,6 +193,32 @@ first item has no `prev` and the last no `next`: put a **Show If** on those link
 somewhere. With Sort By `-date` (newest first), `next` is the older post. The Blog template's posts show this, with a
 reading time (`{{item.body | readingTime}} min read`).
 
+### Markdown files as items
+
+A collection can also be a folder of Markdown files, which is easier to write in your own editor and gives readable
+diffs in Git. Put one file per item in `content/<name>/`:
+
+```markdown
+---
+title: A walk along the river
+date: 2026-03-30
+tags: [Travel, Life]
+cover: img/river.jpg
+---
+
+Photos and thoughts from a **Sunday morning**.
+```
+
+The block between the `---` lines (the *front matter*) gives the item's fields; the rest of the file is `{{item.body}}`
+(show it with a Markdown object). `{{item.slug}}` is the file name (`a-walk-along-the-river`) unless the front matter
+sets one. Set the Canvas's **Collection** (or a Repeat's **Source**) to `content/<name>`; the picker lists these
+folders after your JSON files. Everything else works as for JSON: Sort By, Group By, tag pages, feeds, and
+`draft: true` / `publishAt` to keep an item off the site.
+
+Front matter supports `key: value` lines (text, numbers, `true`/`false`; quote text that contains `: ` or `#`), lists
+written `[a, b]` or as `- item` lines under the key, and `#` comments. The editor reloads when a file changes. These
+collections are edited as files, so they don't appear in the Content window.
+
 ### Tag and category pages
 
 Set the Canvas's **Group By** to a field (for example `tags`) and the page becomes one page per value instead: a

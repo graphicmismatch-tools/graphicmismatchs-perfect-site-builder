@@ -23,7 +23,7 @@ export function mount(el) {
   el.append(h('div', { class: 'cnt-bar' }, sel, q, add, h('span', { class: 'cnt-grow' }), more), h('div', { class: 'cnt-main' }, list, form));
 
   let curKey = stored('Col'), cur = -1, formSig = '', widgets = [];
-  const cols = () => (S.S.P ? findCollections(S.S.P.json) : []);
+  const cols = () => (S.S.P ? findCollections(S.S.P.json).filter(c => !S.S.P.content?.[c.file]) : []); // Markdown collections are edited as files
   const col = () => cols().find(c => keyOf(c) === curKey) ?? null;
   const fields = c => fieldsOf(c.items, c.schema);
   const titleField = c => c.schema?.title ?? ['title', 'name', 'heading', 'label'].find(k => c.items.some(i => typeof i?.[k] === 'string')) ?? null;
@@ -48,6 +48,7 @@ export function mount(el) {
     if (!c) {
       list.replaceChildren(h('div', { class: 'cnt-empty' },
         h('p', {}, 'No collections yet. A collection is a list of items (blog posts, products, team members) in a JSON file in your assets.'),
+        Object.keys(S.S.P?.content ?? {}).length ? h('p', {}, `Markdown collections (${Object.keys(S.S.P.content).join(', ')}) are edited as files: one .md file per item.`) : null,
         h('button', { class: 'btn', onclick: newCollection }, 'New Collection…')));
       form.replaceChildren();
       formSig = '';

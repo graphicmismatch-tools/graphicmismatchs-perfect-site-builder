@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findCollections, fieldsOf, inferType, statusOf, publishedJSON, sortItems, groupItems, slugify, titleOf, rssFeed, feedFields, inferSchema } from '../lib/content.js';
+import { findCollections, fieldsOf, inferType, statusOf, publishedJSON, sortItems, groupItems, slugify, titleOf, rssFeed, feedFields, inferSchema, parseFrontMatter, markdownCollections } from '../lib/content.js';
 import { bind, makeCtx, repeatItems, collectionItems, collectionScope, pageCount, renderPage, wordCount } from '../lib/render.js';
 import { showIf } from '../lib/components.js';
 import { newNode } from '../lib/node.js';
@@ -122,5 +122,50 @@ const cssOf = sc => renderPage(pg, makeCtx({ pages: [], collections: ['post'] })
 assert.match(cssOf(collectionScope(three, 2, 'post')), /display: none/, 'hidden on the last item, even with a layout group');
 assert.doesNotMatch(cssOf(collectionScope(three, 1, 'post')), /display: none/);
 assert.match(renderPage(pg, makeCtx({ pages: [], collections: ['post'] }), collectionScope(three, 1, 'post')).body, /href="post\/c\.html"/, 'nextLink resolves to the item page');
+
+// ---------- Markdown files as collection items ----------
+assert.deepEqual(parseFrontMatter('---\ntitle: "Hi: there"\ndate: 2026-05-01\ndraft: false\nn: 3\ntags: [a, "b, c"]\nauthors:\n  - Ann\n  - Bo\nnone:\n# comment\n---\n\n# Body\n'),
+  { data: { title: 'Hi: there', date: '2026-05-01', draft: false, n: 3, tags: ['a', 'b, c'], authors: ['Ann', 'Bo'], none: null }, body: '# Body\n' });
+assert.deepEqual(parseFrontMatter('Just text'), { data: {}, body: 'Just text' });
+assert.deepEqual(parseFrontMatter('---\r\ntitle: Windows\r\n---\r\nbody'), { data: { title: 'Windows' }, body: 'body' });
+const mdErrs = [];
+assert.deepEqual(markdownCollections({ 'posts/b.md': '---\ntitle: B\n---\nbb', 'posts/a.md': '---\ntitle: A\nslug: custom\n---\naa', 'loose.md': 'x', 'posts/bad.md': '---\n: what\n---\n' }, mdErrs),
+  { 'content/posts': [{ slug: 'custom', title: 'A', body: 'aa' }, { slug: 'b', title: 'B', body: 'bb' }] });
+assert.deepEqual(mdErrs.map(e => e.file), ['content/loose.md', 'content/posts/bad.md']);
+
+const MD = path.join(ROOT, '.tmp/content-md');
+fs.rmSync(MD, { recursive: true, force: true });
+for (const d of ['pages', 'content/notes']) fs.mkdirSync(path.join(MD, d), { recursive: true });
+fs.writeFileSync(path.join(MD, 'project.json'), JSON.stringify({ name: 'md' }));
+const note = (f, fm, body) => fs.writeFileSync(path.join(MD, 'content/notes', f), `---\n${fm}\n---\n${body}`);
+note('first.md', 'title: First note\ndate: 2026-01-02\ntags: [Life]', 'Hello **world**, from a file.');
+note('second.md', 'title: Second note\ndate: 2026-03-04\ntags:\n  - Work\n  - Life', '## Part one\n\nMore words here.');
+note('wip.md', 'title: Not ready\ndate: 2026-04-01\ndraft: true', 'Secret.');
+const mdNode = (name, comps, kids = []) => Object.assign(newNode(name, comps), { children: kids });
+fs.writeFileSync(path.join(MD, 'pages/note.json'), JSON.stringify(mdNode('Canvas', [{ type: 'Canvas', props: { title: '{{item.title}}', collection: 'content/notes', sortBy: '-date' } }], [
+  mdNode('Title', [{ type: 'Text', props: { text: '{{item.title}}', tag: 'h1' } }]),
+  mdNode('Body', [{ type: 'Markdown', props: { text: '{{item.body}}' } }]),
+  mdNode('Older', [{ type: 'Link', props: { href: '{{nextLink}}' } }, { type: 'ShowIf', props: { value: '{{nextLink}}' } }], [mdNode('L', [{ type: 'Text', props: { text: 'Older: {{next.title}}' } }])]),
+])));
+fs.writeFileSync(path.join(MD, 'pages/index.json'), JSON.stringify(mdNode('Canvas', [{ type: 'Canvas', props: { title: 'Notes' } }], [
+  mdNode('List', [{ type: 'Repeat', props: { source: 'content/notes', sortBy: '-date' } }], [mdNode('Item', [{ type: 'Link', props: { href: 'note/{{item.slug}}' } }, { type: 'Text', props: { text: '{{item.title}} ({{item.tags | join}})' } }])]),
+])));
+const mb = spawnSync(process.execPath, ['cli.js', 'build', MD], { cwd: ROOT, encoding: 'utf8' });
+assert.equal(mb.status, 0, mb.stderr);
+assert.equal(mb.stderr, '', 'no warnings');
+assert.deepEqual(fs.readdirSync(path.join(MD, 'dist/note')).filter(f => f.endsWith('.html')).sort(), ['first.html', 'second.html'], 'one page per file; the draft left out');
+const second = fs.readFileSync(path.join(MD, 'dist/note/second.html'), 'utf8');
+assert.match(second, /<title>Second note<\/title>/);
+assert.match(second, /<h2 id="part-one">Part one<\/h2>/, 'the body is Markdown');
+assert.match(second, /href="\.\.\/note\/first\.html"[^]*Older: First note/, 'neighbours in date order');
+const mdIndex = fs.readFileSync(path.join(MD, 'dist/index.html'), 'utf8');
+assert.match(mdIndex, /href="note\/second\.html"[^]*Second note \(Work, Life\)[^]*href="note\/first\.html"[^]*First note \(Life\)/);
+assert.doesNotMatch(mdIndex, /Not ready/);
+note('broken.md', 'title: [unclosed', 'x'); // a list that never closes is read as a string, not an error
+fs.writeFileSync(path.join(MD, 'content/notes/bad.md'), '---\n: nope\n---\n');
+const mb2 = spawnSync(process.execPath, ['cli.js', 'build', MD], { cwd: ROOT, encoding: 'utf8' });
+assert.equal(mb2.status, 0, 'a bad file is a warning, not a failed build');
+assert.match(mb2.stderr, /warning: content\/notes\/bad\.md: front matter: can't read/);
+fs.rmSync(MD, { recursive: true, force: true });
 
 console.log('content ok');

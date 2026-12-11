@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount } from './lib/render.js';
-import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems } from './lib/content.js';
+import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
 import { newNode, walk, getComponent } from './lib/node.js';
@@ -108,12 +108,17 @@ export async function loadProject(root) {
     if (ext(f) === 'json') json[f] = await tryJSON(root, 'assets/' + f, null, null, errors);
     else if (['md', 'txt', 'svg'].includes(ext(f)) && st.size <= 512 * 1024) text[f] = await fsp.readFile(p('assets/' + f), 'utf8'); // Markdown and SVG component sources
   }
+  // Markdown collections: content/<name>/*.md -> json['content/<name>'] (lib/content.js); content: { key: item count }
+  const md = {};
+  for (const f of await files(p('content'))) if (/\.(md|markdown)$/i.test(f)) md[f] = await fsp.readFile(p('content/' + f), 'utf8');
+  const content = {};
+  for (const [k, items] of Object.entries(markdownCollections(md, errors))) { json[k] = items; content[k] = items.length; } // keys never clash: JSON assets end in .json
   for (const c of Object.values(components)) if (c.error) errors.push({ file: `components/${c.name}.html`, error: c.error });
   // npm packages (pm.js): import map entries (paths inside packages/), and what the lock lists but isn't installed
   const lock = await pm.readLock(root).catch(e => (errors.push({ file: pm.LOCK, error: e.message }), null));
   const importMap = pm.packageImports(lock);
   for (const e of await pm.problems(root)) errors.push({ file: 'packages/', error: e });
-  return { project, pages, prefabs, components, behaviours, clips, json, text, assets, extensions, importMap, errors };
+  return { project, pages, prefabs, components, behaviours, clips, json, text, assets, extensions, importMap, content, errors };
 }
 
 // dev server: a version per asset from size + mtime (changes whenever the file does)
@@ -290,7 +295,7 @@ async function clearOut(dir, keep, rel = '') {
 async function checkOut(root, out, keep) {
   const inside = (a, b) => a === b || a.startsWith(b + path.sep);
   if (inside(root, out)) throw new Error(`refusing to build into ${out}: it contains the project`);
-  for (const d of ['pages', 'assets', 'components', 'behaviours', 'animations', 'packages'])
+  for (const d of ['pages', 'assets', 'components', 'behaviours', 'animations', 'packages', 'content'])
     if (inside(out, path.join(root, d))) throw new Error(`refusing to build into ${out}: it is inside the project's ${d}/ folder`);
   const ents = (await fsp.readdir(out, { withFileTypes: true }).catch(() => [])).filter(e => !isKept(keep, e.name, e.isDirectory()) && !(e.isDirectory() && holdsKept(keep, e.name)));
   if (ents.length && !['gpsb', 'psb'].some(d => fs.existsSync(path.join(out, d, 'runtime.js')))) // psb/: built before the rename
@@ -310,7 +315,7 @@ export async function build(root, out = path.join(root, 'dist')) {
   await loadExtensions(root, P, extensionVersions);
   const hooks = await buildHooks(root);
   // a broken page/clip/extension/project.json would silently drop content from the site: fail. Bad components/assets: warn.
-  const fatal = P.errors.filter(e => !/^(components|assets)\//.test(e.file));
+  const fatal = P.errors.filter(e => !/^(components|assets|content)\//.test(e.file));
   if (fatal.length) throw new Error('cannot build:\n' + fatal.map(e => `  ${e.file}: ${e.error}`).join('\n'));
   const warnings = [...P.errors.map(e => `${e.file}: ${e.error}`), ...restored.warnings.map(w => `packages: ${w}`)];
   for (const [name, tree] of Object.entries(P.pages)) { // prefab instances -> real nodes
@@ -569,7 +574,7 @@ async function openProject(dir) {
 // Hot reload: tell editors about changed project files. Only the source folders are watched recursively (plus the root
 // itself for project.json/build.js): the output folder and .git can be big and change under a recursive watcher (a
 // rebuild, a commit), which made it fail. A watcher that errors is restarted.
-const SOURCES = ['pages', 'assets', 'components', 'behaviours', 'extensions', 'animations', 'prefabs', 'public', 'packages'];
+const SOURCES = ['pages', 'assets', 'components', 'behaviours', 'extensions', 'animations', 'prefabs', 'public', 'packages', 'content'];
 function watchProject(dir) {
   const ws = new Map(); // folder ('' = root) -> FSWatcher
   let t, closed = false;

@@ -232,6 +232,7 @@ async function main() {
   await languagesSection(page);
   await shapesSection(page);
   await auditSection(page);
+  await markdownSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -825,6 +826,36 @@ async function auditSection(page) {
   check('editor: audit zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
+async function markdownSection(page) {
+  const MD = path.join(ROOT, '.tmp/e2e-markdown'), ED = 4231, cfg = path.join(ROOT, '.tmp', 'e2e-config-markdown');
+  fs.rmSync(MD, { recursive: true, force: true });
+  for (const d of ['pages', 'content/notes']) fs.mkdirSync(path.join(MD, d), { recursive: true });
+  fs.writeFileSync(path.join(MD, 'project.json'), JSON.stringify({ name: 'markdown' }));
+  const note = (f, title, date) => fs.writeFileSync(path.join(MD, 'content/notes', f), `---\ntitle: ${title}\ndate: ${date}\n---\nThe body of ${title}.\n`);
+  note('first.md', 'First', '2026-01-02'); note('second.md', 'Second', '2026-03-04');
+  const r = { anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, 0], size: [400, 60], rotation: 0, scale: [1, 1] };
+  const n = (id, comps, kids = []) => ({ id, name: id, active: true, rect: r, components: comps, children: kids });
+  fs.writeFileSync(path.join(MD, 'pages/note.json'), JSON.stringify(n('root', [{ type: 'Canvas', props: { title: '{{item.title}}', collection: 'content/notes', sortBy: '-date' } }],
+    [n('title', [{ type: 'Text', props: { text: '{{item.title}}', tag: 'h1' } }]), n('body', [{ type: 'Markdown', props: { text: '{{item.body}}' } }])])));
+  const ed = spawn(process.execPath, ['cli.js', 'serve', MD, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('title')`, 8000);
+  page.errors.length = 0;
+  const h1 = `(async () => { const S = await import('/editor/state.js'); for (let i = 0; i < 50 && !S.S.previewWin?.document.querySelector('h1'); i++) await new Promise(r => setTimeout(r, 100)); return S.S.previewWin.document.querySelector('h1').textContent + '|' + S.S.previewWin.document.querySelector('.gpsb-md')?.textContent.trim(); })()`;
+  const before = await page.eval(h1);
+  const e = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), F = await import('/editor/fields.js'), { runAudit } = await import('/editor/panels/audit.js');
+    return JSON.stringify([S.S.P.content, S.pageItems().map(i => i.slug), F.assetKind('content/notes'), runAudit().filter(f => f.rule === 'missing-asset').length]);
+  })()`);
+  note('second.md', 'Second, edited', '2026-03-04');
+  const after = await page.until(`(async () => { const v = await (${h1}); return v.startsWith('Second, edited') && v; })()`, 6000);
+  check('editor: a Markdown collection previews (newest first), is a JSON source in pickers, and reloads when a file changes',
+    before === 'Second|The body of Second.' && e === JSON.stringify([{ 'content/notes': 2 }, ['second', 'first'], 'json', 0]) && after === 'Second, edited|The body of Second, edited.', JSON.stringify({ before, e, after }));
+  check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // static file server for a built site -> cleanup function
 async function serveDir(dir, port) {
   const s = http.createServer((req, res) => {
@@ -890,7 +921,7 @@ async function chrome(W = 1440, H = 900) {
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);
