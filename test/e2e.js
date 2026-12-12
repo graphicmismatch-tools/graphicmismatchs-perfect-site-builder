@@ -116,7 +116,7 @@ async function main() {
   // ---- editor ----
   const cfg = path.join(ROOT, '.tmp', 'e2e-config'); // keep the user's real project list / prefs untouched
   fs.rmSync(cfg, { recursive: true, force: true });
-  const ed = spawn(process.execPath, ['cli.js', 'serve', 'example', '--port', String(EDITOR_PORT)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  const ed = spawn(process.execPath, ['cli.js', 'serve', 'example', '--port', String(EDITOR_PORT)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg, GPSB_EDITOR: `"${process.execPath}" -e require('fs').writeFileSync(process.env.E2E_EXT,process.argv.at(-1))`, E2E_EXT: path.join(cfg, 'external.txt') } });
   cleanups.push(() => ed.kill());
   await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor server exited ${c}`))); });
   await page.open(`http://127.0.0.1:${EDITOR_PORT}/`);
@@ -132,6 +132,35 @@ async function main() {
   check('editor: selecting a nested object unfolds the Hierarchy to it', shown === true);
   await sleep(1000);
   check('editor: zero console errors / exceptions', page.errors.length === 0, page.errors.join(' | '));
+  // code editor: the mouse places the caret (an on* handler returning false used to cancel every mousedown), highlighting
+  await page.eval(`import('/editor/files.js').then(f => f.openCode('behaviours/Spin.js', true)).then(() => 1)`);
+  const ta = await page.eval(`(() => { const r = document.querySelector('.cm-ta').getBoundingClientRect(); return { x: r.x, y: r.y }; })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: ta.x + 60, y: ta.y + 40, button: 'left', clickCount: 1 });
+  check('editor: code editor: a click places the caret', await page.eval(`document.querySelector('.cm-ta').selectionStart`) > 0);
+  check('editor: code editor: JS is highlighted', await page.eval(`['c-kw', 'c-str', 'c-com'].every(c => document.querySelector('.cm-hl .' + c))`));
+  await page.eval(`[...document.querySelectorAll('.cm-head .btn')].find(b => b.textContent === 'Open Externally').click(), 1`);
+  const extOut = path.join(cfg, 'external.txt');
+  for (let i = 0; i < 30 && !fs.existsSync(extOut); i++) await sleep(100);
+  check('editor: Open Externally runs $GPSB_EDITOR with the file', fs.existsSync(extOut) && fs.readFileSync(extOut, 'utf8') === path.join(ROOT, 'example/behaviours/Spin.js'));
+  // suggestions: engine.d.ts read into types, then typing "this." in a plain JS behaviour
+  const dts = await page.eval(`import('/editor/complete.js').then(async m => { const d = m.parseDts(await fetch('/lib/engine.d.ts').then(r => r.text()));
+    return [d.types.Behaviour.members.rectTransform?.type, d.types.RectTransform.members.anchoredPosition?.type, d.types.Tween.ext, d.globals.Time?.type, !!d.types.Vector2.statics.up && !d.types.Vector2.members.up, d.globals.tween?.type].join(); })`);
+  check('editor: suggestions: engine.d.ts types (members, return types, extends, statics)', dts === 'RectTransform,Vector2,Timeline,TimeState,true,Tween', dts);
+  await page.eval(`(() => { const t = document.querySelector('.cm-ta'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); return 1; })()`);
+  for (const ch of '\nthis.') await page.send('Input.dispatchKeyEvent', { type: 'char', text: ch });
+  const injected = await page.until(`(() => { const p = document.querySelector('.cm-pop'); return p && !p.hidden && [...p.querySelectorAll('.cm-it span')].map(s => s.textContent).join(); })()`, 3000);
+  for (const ch of 'pr') await page.send('Input.dispatchKeyEvent', { type: 'char', text: ch });
+  const sug = await page.until(`(() => { const p = document.querySelector('.cm-pop'); return p && !p.hidden && [...p.querySelectorAll('.cm-it span')].map(s => s.textContent).join(); })()`, 3000);
+  check('editor: suggestions: this. in a JS behaviour offers what the runtime injects', /^props(,|$)/.test(sug) && /\bsetActive\b/.test(injected) && !/rectTransform/.test(injected), `${injected} / ${sug}`);
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await page.send('Input.dispatchKeyEvent', { type: 'char', text: '.' });
+  const after = await page.until(`(() => { const p = document.querySelector('.cm-pop'); return !p.hidden && document.querySelector('.cm-ta').value.split('\\n').at(-1) + '|' + [...p.querySelectorAll('.cm-it span')].map(s => s.textContent).join(); })()`, 3000);
+  check('editor: suggestions: Enter accepts; this.props. lists the props', after === 'this.props.|speed', after);
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  check('editor: suggestions: Esc closes the popup, not the editor', await page.eval(`document.querySelector('.cm-pop').hidden && !!document.querySelector('.cm-wrap')`));
+  await page.eval(`(() => { const b = [...document.querySelectorAll('.cm-head .btn')].find(b => b.textContent === 'Close'); b.click(); b.click(); return 1; })()`); // twice: discard the test typing
+  check('editor: code editor closes without saving', await page.eval(`!document.querySelector('.cm-wrap')`) && fs.readFileSync(path.join(ROOT, 'example/behaviours/Spin.js'), 'utf8').includes('export default class Spin'));
 
   // ---- TypeScript + engine API + tweens: test/fixtures/scripting, built ----
   const TS = path.join(ROOT, '.tmp/e2e-scripting'), TS_PORT = 4210, TS_EDITOR_PORT = 4211;
@@ -1182,6 +1211,7 @@ async function chrome(W = 1440, H = 900) {
     for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) { const v = await page.eval(expr).catch(() => null); if (v) return v; }
     return null;
   };
+  page.send = send;
   return page;
 }
 

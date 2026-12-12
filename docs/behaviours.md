@@ -24,7 +24,8 @@ Use a behaviour for motion, reacting to input, and driving other objects. If you
 - **By hand:** create `behaviours/<Name>.js` in the project folder. The editor picks it up.
 
 The file name is the behaviour's name. Double-click it in the Project panel to edit it in the built-in editor, or use
-your own editor: gpsb reloads it when the file changes.
+your own editor (Open Externally, or Preferences ▸ Code Editor; see [The editor](editor.md)): gpsb reloads it when the
+file changes.
 
 ## Anatomy
 

@@ -352,7 +352,7 @@ assert.deepEqual([tts.color, tts['font-size'], tts['font-weight'], tts['font-fam
 const tokCss = renderPage(pg, tc).css;
 assert.match(tokCss, /^:root \{\n  --gpsb-color-brand: #ff3366;\n  --gpsb-font-heading: "gpsb-fonts-h-ttf", system-ui, sans-serif;\n  --gpsb-font-body: Georgia, serif;\n\}/);
 assert.match(tokCss, /@font-face \{\n  font-family: "gpsb-fonts-h-ttf"/); // font token assets get @font-face
-assert.match(tokCss, /\.bt:hover \{ background-color: var\(--gpsb-color-brand\) !important; \}/);
+assert.match(tokCss, /\.bt:hover \{ background: var\(--gpsb-color-brand\) !important; \}/);
 assert.match(renderPage(pg, tc).body, /"textStyles"|data-gpsb/); // body renders
 assert.deepEqual(renderPage(pg, tc).data.tokens, { textStyles: tokens.textStyles });
 

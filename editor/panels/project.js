@@ -8,7 +8,8 @@ import { h, menu, fmtSize, hidden, setDragAsset, ask } from '../fields.js';
 import { icon } from '../icons.js';
 import { collectionItems } from '/lib/render.js';
 import { newPageDialog, renamePageDialog, duplicatePageDialog, setHomePage, deletePage } from '../pages.js';
-import { openCode, createClip, uniqueName, renamePath, deletePath, behaviourTemplate, behaviourTemplateTS, componentTemplate, extensionTemplate, extensionTemplateTS, validName } from '../files.js';
+import { openCode, openExternal, createClip, uniqueName, renamePath, deletePath, behaviourTemplate, behaviourTemplateTS, componentTemplate, extensionTemplate, extensionTemplateTS, validName } from '../files.js';
+import * as prefs from '../prefs.js';
 
 const ROOTS = { assets: 'Assets', pages: 'Pages', prefabs: 'Prefabs', components: 'Components', behaviours: 'Behaviours', extensions: 'Extensions', animations: 'Animations' };
 const OPENABLE = ['component', 'behaviour', 'extension', 'json', 'text', 'file'];
@@ -364,6 +365,8 @@ function itemMenu(it, x, y) {
   ], x, y);
   menu([
     { label: it.kind === 'folder' ? 'Open' : OPENABLE.includes(it.kind) ? 'Open in Editor' : it.kind === 'anim' ? 'Open in Animation Window' : it.kind === 'prefab' ? 'Open Prefab' : 'Open in New Tab', action: () => openItem(it) },
+    ...(OPENABLE.includes(it.kind) ? [prefs.get('codeEditor') === 'external'
+      ? { label: 'Open in Built-in Editor', action: () => openCode(it.path, true) } : { label: 'Open Externally', action: () => openExternal(it.path) }] : []),
     ...(it.kind === 'prefab' ? [{ label: 'Add to Page', action: () => S.instantiate(it.name) }] : []),
     { label: 'Rename', action: () => startRename(it) },
     { label: 'Delete', action: () => remove(it) },

@@ -19,6 +19,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import * as nodeModule from 'node:module';
 import { spawn as spawnProcess } from 'node:child_process';
 import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount, RUNTIME_OPTIONAL } from './lib/render.js';
@@ -620,10 +621,12 @@ const SOURCES = ['pages', 'assets', 'components', 'behaviours', 'extensions', 'a
 function watchProject(dir, onChange = f => { for (const c of clients) c.write(`data: ${JSON.stringify({ file: f })}\n\n`); }) {
   const ws = new Map(); // folder ('' = root) -> FSWatcher
   let t, closed = false;
+  const pending = new Set(); // every file changed in the debounce window (a save-all, a formatter), not just the last
   const changed = f => {
     if (f.split(path.sep).some(p => p.startsWith('.'))) return;
+    pending.add(f.split(path.sep).join('/'));
     clearTimeout(t);
-    t = setTimeout(() => onChange(f.split(path.sep).join('/')), 100);
+    t = setTimeout(() => { const files = [...pending]; pending.clear(); for (const file of files) onChange(file); }, 100);
   };
   const watch = d => {
     if (closed || ws.has(d) || (d && !fs.existsSync(path.join(dir, d)))) return;
@@ -697,6 +700,21 @@ async function packagesApi(req, res, p, q) {
   if (!op) return send(res, 404, 'not found');
   const r = await op().catch(e => { throw Object.assign(e, { code: 400 }); });
   return sendJSON(res, { ...r, list: await pm.list(root) });
+}
+
+// Open a project file in the user's code editor. The command comes from the environment only, never from the page or
+// prefs: project scripts run in the editor page, so anything it can write must not choose a program to run.
+// No OS default opener: on Windows that runs .js files (Windows Script Host). Terminal editors ($EDITOR) need a TTY.
+function openExternal(file) {
+  const [cmd, ...args] = (process.env.GPSB_EDITOR?.trim() || 'code').match(/"[^"]*"|\S+/g).map(a => a.replace(/^"(.*)"$/, '$1'));
+  const win = process.platform === 'win32'; // `code` is code.cmd there, which needs a shell; quote for it
+  return new Promise((ok, err) => {
+    const c = spawn(win ? `"${cmd}"` : cmd, [...args, file].map(a => (win ? `"${a}"` : a)), { cwd: root, detached: true, stdio: 'ignore', shell: win });
+    c.on('spawn', () => { c.unref(); ok(); });
+    c.on('error', e => err(Object.assign(new Error(e.code === 'ENOENT'
+      ? `"${cmd}" not found. Install VS Code's \`code\` command, or start gpsb with GPSB_EDITOR set to your editor (e.g. GPSB_EDITOR=subl)`
+      : `${cmd}: ${e.message}`), { code: 400 })));
+  });
 }
 
 const clients = new Set();
@@ -800,6 +818,7 @@ function serve(initial) {
         const ok = await new Promise(done => { try { const c = spawnProcess(cmd, [dir], { detached: true, stdio: 'ignore' }); c.on('error', () => done(false)); c.on('spawn', () => { c.unref(); done(true); }); } catch { done(false); } });
         return sendJSON(res, { ok, path: dir });
       }
+      if (p === '/api/open-external' && req.method === 'POST') { await openExternal(safe(q.get('path'))); return sendJSON(res, { ok: true }); }
       if (p === '/api/build' && req.method === 'POST') { if (!root) throw notOpen(); return sendJSON(res, await build(root, OUT && path.resolve(OUT))); }
       if (p === '/api/events') { // file-change notifications (external edits -> editor reload)
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });

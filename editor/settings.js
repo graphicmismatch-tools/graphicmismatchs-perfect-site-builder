@@ -3,6 +3,7 @@
 import * as S from './state.js';
 import { renameToken, tokenUses } from './files.js';
 import { THEMES, applyTheme } from '/lib/sections.js';
+import { isGradient, solid } from '/lib/gradient.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let win = null;
@@ -98,7 +99,7 @@ function tokens(body) {
   const rowHtml = (kind, name, v) => {
     const nm = `<input class="prefs-in tk-name" value="${esc(name)}" spellcheck="false" title="Name (letters, digits, - and _)">`;
     const del = `<button class="tk-x" title="Delete">✕</button>`;
-    if (kind === 'colors') return `<tr data-kind="colors" data-name="${esc(name)}"><td>${nm}</td><td><input type="color" class="tk-color" value="${esc(String(v).slice(0, 7))}"> <input class="prefs-in tk-val" value="${esc(v)}" spellcheck="false"></td><td>${del}</td></tr>`;
+    if (kind === 'colors') return `<tr data-kind="colors" data-name="${esc(name)}"><td>${nm}</td><td><input type="color" class="tk-color" value="${esc(String(solid(v)).slice(0, 7))}"> <input class="prefs-in tk-val" value="${esc(v)}" spellcheck="false"></td><td>${del}</td></tr>`;
     if (kind === 'fonts') return `<tr data-kind="fonts" data-name="${esc(name)}"><td>${nm}</td><td><input class="prefs-in tk-val tk-wide" value="${esc(v)}" list="tk-font-assets" spellcheck="false"></td><td>${del}</td></tr>`;
     const f = k => esc(v[k] ?? '');
     return `<tr data-kind="textStyles" data-name="${esc(name)}"><td>${nm}</td><td class="tk-ts">
@@ -151,7 +152,12 @@ function tokens(body) {
     if (kind === 'colors') {
       const c = tr.querySelector('.tk-color'), v = tr.querySelector('.tk-val');
       c.oninput = () => { v.value = c.value; set(g => (g[name] = c.value)); };
-      v.onchange = () => { if (/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v.value.trim())) set(g => (g[name] = v.value.trim().toLowerCase())); else redraw(); };
+      v.onchange = () => {
+        const x = v.value.trim();
+        if (/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(x)) set(g => (g[name] = x.toLowerCase()));
+        else if (isGradient(x)) set(g => (g[name] = x)); // a gradient token (a solid colour where a gradient can't show)
+        else redraw();
+      };
     } else if (kind === 'fonts') tr.querySelector('.tk-val').onchange = e => set(g => (g[name] = e.target.value.trim()));
     else for (const i of tr.querySelectorAll('[data-f]')) i.onchange = () => set(g => {
       const v = i.value.trim(), f = i.dataset.f;

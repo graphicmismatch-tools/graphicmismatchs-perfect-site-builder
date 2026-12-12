@@ -30,7 +30,7 @@ The Inspector labels each field from its prop name (`maxWidth` shows as "Max Wid
 | `text` | string, HTML allowed | multi-line text; with `rich: true`, a formatting toolbar (bold, italic, underline, strikethrough, link, colour, clear) and a Source view | `rich` |
 | `code` | string | monospace editor | `lang`: `html`, `css` or `js` |
 | `bool` | `true` / `false` | checkbox | |
-| `color` | `#rrggbb` or `#rrggbbaa`, or a colour token `$name` | colour swatch with alpha | |
+| `color` | `#rrggbb` or `#rrggbbaa`, a colour token `$name`, or a CSS gradient (`linear-gradient(90deg, #f36, $brand)`) | colour swatch with alpha, and a gradient editor | `gradient: true`: your code gets gradients as-is (use them as a `background`); without it, it gets the gradient's first colour |
 | `enum` | one of `options` | dropdown | `options: [...]` (required) |
 | `vec2`, `vec4` | array of 2 or 4 numbers | X Y (Z W) fields | `labels` |
 | `asset:image`, `asset:video`, `asset:audio`, `asset:json`, `asset:font`, `asset:text`, `asset:any` | path inside `assets/` | asset field: drop target and picker | |

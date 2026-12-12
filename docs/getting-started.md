@@ -5,7 +5,7 @@
 gpsb has no dependencies. You only need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
-git clone https://github.com/graphicmismatch/graphicmismatch-s-perfect-site-builder.git gpsb
+git clone https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder.git gpsb
 cd gpsb
 npm link            # optional: makes the `gpsb` command available everywhere
 ```

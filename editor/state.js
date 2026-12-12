@@ -30,7 +30,7 @@ export const S = {
 };
 
 // ---------- events ----------
-// load | structure | props(ids) | selection | tool | page | anim | assets | log(entry) | play | resolution | saved | preview-ready | breakpoint
+// load | structure | props(ids) | selection | tool | page | anim | assets | log(entry) | play | resolution | saved | preview-ready | breakpoint | file(path changed on disk)
 const subs = {};
 export const on = (ev, fn) => ((subs[ev] ??= []).push(fn), () => (subs[ev] = subs[ev].filter(f => f !== fn)));
 export const emit = (ev, ...a) => subs[ev]?.forEach(f => { try { f(...a); } catch (e) { console.error(e); if (ev !== 'log') log(`${ev} handler: ${e.message}`, 'error'); } });
@@ -1070,6 +1070,7 @@ export async function packagesChanged() {
 // external file edits (VS Code etc.) -> hot reload components/behaviours/assets
 new EventSource('/api/events').onmessage = e => {
   const { file } = JSON.parse(e.data);
+  emit('file', file);
   if (/^(components|behaviours|assets|extensions|content)\//.test(file)) { clearTimeout(load.t); load.t = setTimeout(reloadMeta, 150); }
   if (file === 'packages/packages-lock.json') { clearTimeout(load.p); load.p = setTimeout(packagesChanged, 300); }
 };

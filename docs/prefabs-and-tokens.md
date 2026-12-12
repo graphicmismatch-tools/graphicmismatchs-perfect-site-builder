@@ -55,7 +55,7 @@ Open **File ▸ Project Settings ▸ Design Tokens**. There are three kinds:
 
 | Kind | Holds | Use it with |
 |---|---|---|
-| **Colours** | a colour, e.g. `brand` = `#ff3366` | ◆ next to any colour field |
+| **Colours** | a colour, e.g. `brand` = `#ff3366`, or a gradient (`linear-gradient(90deg, $brand, #ffcc00)`) | ◆ next to any colour field |
 | **Fonts** | a CSS font family or a font file from `assets/` | ◆ next to any font field |
 | **Text styles** | font, size, weight, italic, line height, letter spacing | Text ▸ Text Style |
 
