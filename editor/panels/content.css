@@ -44,3 +44,10 @@ textarea.cnt-in.mono { font: var(--mono); font-size: 11px; }
 .cnt-asset { display: flex; align-items: center; gap: 6px; }
 .cnt-thumb { width: 40px; height: 30px; object-fit: cover; border-radius: 2px; background: var(--well); flex: none; }
 .cnt-addf { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+/* maximized: over the whole editor, the body field tall */
+.panel.cnt.cnt-max { position: fixed; inset: 28px 0 22px; z-index: 50; box-shadow: 0 8px 40px #0008; }
+.panel.cnt.cnt-max .cnt-main { grid-template-columns: minmax(200px, 22%) 1fr; }
+.panel.cnt.cnt-max .cnt-form { padding: 0 24px 24px; }
+.panel.cnt.cnt-max .cnt-form > * { max-width: 900px; }
+.panel.cnt.cnt-max .cnt-field.long textarea { min-height: 55vh; font-size: 14px; line-height: 1.5; }
+.panel.cnt .cnt-field.long textarea { resize: vertical; }

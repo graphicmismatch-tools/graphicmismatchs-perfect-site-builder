@@ -249,3 +249,26 @@ textarea.mono { font: var(--mono); font-size: 11px; white-space: pre; tab-size: 
 .rt-ed:focus { border-color: var(--accent); }
 .rt-ed a { color: var(--accent); }
 .rt-src { min-height: 54px; resize: vertical; }
+.in-drvsum { margin: 2px 8px 6px; padding: 4px 6px; font-size: 11px; line-height: 1.3; color: var(--text-dim); background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 3px; }
+.in-drvsum a { color: var(--accent-hi, #4aa3ff); cursor: pointer; text-decoration: underline; }
+.as-spawn { display: flex; align-items: center; gap: 6px; margin: 8px 0; cursor: pointer; }
+.in-pf-ovr.on { color: var(--prefab); font-weight: 600; }
+.pf-ovr-pop { padding: 0; }
+.pf-ovr { width: 360px; max-width: 90vw; }
+.pf-ovr-h { padding: 6px 8px; font-weight: 600; border-bottom: 1px solid var(--border-soft); }
+.pf-ovr-list { max-height: 300px; overflow: auto; }
+.pf-ovr-it { display: flex; align-items: center; gap: 4px; padding: 3px 8px; position: relative; }
+.pf-ovr-it::before { content: ''; position: absolute; left: 2px; top: 3px; bottom: 3px; width: 2px; background: var(--prefab); }
+.pf-ovr-it:hover { background: var(--hover); }
+.pf-ovr-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.pf-ovr-n code { color: var(--text-dim); }
+.pf-ovr-f { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border-soft); }
+.in-part { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--border); color: var(--text-dim); }
+.in-part span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-part .btn { padding: 0 6px; height: 18px; }
+.sec-hint { margin-left: 6px; color: var(--text-dim); font-size: 0.9em; font-style: italic; }
+.driven { position: relative; }
+/* a driven field shows only the value that applies (and its source), over the unused stored value */
+.has-eff input, .has-eff select { color: transparent !important; }
+.in-eff { position: absolute; right: 6px; top: 3px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; font-size: 10px; color: var(--text-dim); padding: 0 2px; }
+.rt-cell .in-eff { top: auto; bottom: 4px; left: 6px; right: auto; font-size: 11px; color: var(--text-dim); }

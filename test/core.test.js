@@ -297,6 +297,17 @@ assert.match(always, /"prefix":"\.\.\/"/);
     assert.match(d.html, /data-gpsb-form="\{&#34;provider&#34;:&#34;formspree&#34;,&#34;action&#34;:&#34;&#34;,&#34;method&#34;:&#34;post&#34;,&#34;formId&#34;:&#34;abc&#34;/);
     assert.match(d.html, /name="email" data-error="Your email, please"/);
     assert.deepEqual(d.modules, ['forms']);
+    // a pasted form address gives its id (the build's action and forms.js's request use the same formIdOf)
+    const { formIdOf, serviceUrl } = await import('../lib/forms.js');
+    for (const v of ['xyzabcd', 'https://formspree.io/f/xyzabcd', 'formspree.io/f/xyzabcd/', 'https://www.formspree.io/f/xyzabcd?ref=x']) assert.equal(serviceUrl({ provider: 'formspree', formId: v }), 'https://formspree.io/f/xyzabcd', v);
+    assert.equal(formIdOf({ provider: 'getform', formId: 'https://getform.io/f/abc' }), 'abc');
+    const { unconnected } = await import('../lib/forms.js');
+    assert.deepEqual(['', ' ', 'https://formspree.io/f/', 'formspree.io/f', 'https://formspree.io/f/xyz', 'abc'].map(v => unconnected({ provider: 'formspree', formId: v })), [true, true, true, true, false, false]);
+    assert.equal(serviceUrl({ provider: 'formspree', formId: 'https://formspree.io/f/' }), null);
+    assert.equal(formIdOf({ provider: 'basin', formId: 'https://formspree.io/f/abc' }), 'https://formspree.io/f/abc', "another service's address is left as it is");
+    f.components[0].props.formId = 'https://formspree.io/f/xyzabcd';
+    assert.match(renderDocument(r, makeCtx({})).html, /<form [^>]*action="https:\/\/formspree\.io\/f\/xyzabcd"/);
+    f.components[0].props.formId = 'abc';
     // a menu: menu.js (closing on a link, Escape, outside click); unconnected forms: an audit error (see audit tests)
     const m = canvasNode(); m.children.push(newNode('Menu', [{ type: 'NavigationMenu', props: {} }]));
     const md = renderDocument(m, makeCtx({}));
@@ -589,5 +600,50 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   pg.children = [{ ...newNode('Nav'), id: 'nav', components: [{ type: 'NavigationMenu', props: { items: '*\nBlog | https://x.y/' } }] }];
   const body = renderPage(pg, makeCtx({ pages: ['team-members', 'index', '404', 'post', 'docs/getting-started'], collections: ['post'] })).body;
   assert.deepEqual([...body.matchAll(/<a href="([^"]*)">([^<]*)</g)].map(m => `${m[2]}=${m[1]}`), ['Home=index.html', 'Getting started=docs/getting-started.html', 'Team members=team-members.html', 'Blog=https://x.y/']);
+}
+// spawning: a page carries the prefabs its Instantiate events, prefab props (or, for behaviours the build can't read,
+// values naming a prefab) and project.json spawnable name, plus those they contain or spawn; a fragment renders
+// as a child with per-object classes
+{
+  const { spawnable, renderPage: rp } = await import('../lib/render.js');
+  const pf = (name, kids = [], comps = []) => ({ ...newNode(name, comps), id: 'r' + name, children: kids });
+  const prefabs = {
+    Card: pf('Card', [{ ...newNode('Title', [{ type: 'Text', props: { text: '{{item.title}}' } }]), id: 't1' }, { id: 'inner', name: 'Badge', prefab: 'Badge', rect: defaultRect() }]),
+    Badge: pf('Badge', [], [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Toast' }] } }]),
+    Toast: pf('Toast'), Coded: pf('Coded'), Unused: pf('Unused'), Script: pf('Script'),
+  };
+  const pg = canvasNode();
+  pg.children.push(newNode('Add', [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Card' }] } }]), newNode('B', [{ type: 'behaviour:Spawner', props: { what: 'Script', other: 'not a prefab' } }]));
+  const ctx = makeCtx({ prefabs, spawnable: ['Coded', 'Nope'] });
+  assert.deepEqual(spawnable(pg, ctx), ['Badge', 'Card', 'Coded', 'Script', 'Toast']);
+  const doc = renderDocument(pg, ctx).html, data = JSON.parse(doc.match(/id="gpsb-data"[^>]*>(.*?)<\/script>/s)[1].replace(/\\u003c/g, '<'));
+  assert.deepEqual(Object.keys(data.prefabs).sort(), ['Badge', 'Card', 'Coded', 'Script', 'Toast']);
+  assert.equal(data.prefabs.Card.children[0].components[0].props.text, '{{item.title}}', 'item bindings wait for the data');
+  assert.equal(data.prefabs.Card.children[0].components[0].props.size, 24, 'defaults filled');
+  assert.doesNotMatch(renderDocument(canvasNode(), makeCtx({ prefabs, runtime: 'always' })).html, /"prefabs"/, 'a page that spawns nothing carries none');
+  const { needsRuntime } = await import('../lib/render.js');
+  assert.equal(needsRuntime(canvasNode(), makeCtx({ prefabs })), false);
+  assert.equal(needsRuntime(canvasNode(), makeCtx({ prefabs, spawnable: ['Toast'] })), true, 'a spawnable list brings the runtime (code spawns them)');
+  const parent = { ...newNode('List', [{ type: 'VerticalLayoutGroup', props: {} }]), id: 'list' };
+  const node = { ...prefabs.Toast, id: 'toast-1' };
+  const f = rp(node, makeCtx({}), null, { parent });
+  assert.match(f.body, /^<div class="toast toast-toast-1" data-gpsb="toast-1"/);
+  assert.match(f.css, /\.toast-toast-1 \{/);
+  assert.doesNotMatch(f.css, /:root|gpsb-canvas/);
+  const narrow = { ...prefabs.Toast, id: 'toast-2', components: [{ type: 'Image', props: { color: '#ff0000' } }], overrides: { Phone: { 'Image.color': '#0000ff' } } };
+  assert.match(rp(narrow, makeCtx({ breakpoints: [{ name: 'Phone', maxWidth: 600 }] }), null, { parent }).css, /@media \(max-width: 600px\) \{\s*\.toast-toast-2 \{[^}]*#0000ff/, 'its breakpoint overrides as @media CSS');
+}
+// Link: an On Click list runs before the link is followed; with events and no Href it is a <button>
+{
+  const { needsRuntime } = await import('../lib/render.js');
+  const pg = (props) => { const r = canvasNode(); r.children.push({ ...newNode('Go', [{ type: 'Link', props }]), id: 'go' }); return r; };
+  const ev = [{ target: 'm', call: 'open', arg: '' }];
+  assert.match(renderDocument(pg({ href: 'about' }), makeCtx({})).html, /<a [^>]*href="about"/);
+  assert.equal(needsRuntime(pg({ href: 'about' }), makeCtx({})), false, 'a plain link stays script-free');
+  assert.match(renderDocument(pg({ href: 'about', onClick: ev }), makeCtx({})).html, /<a [^>]*href="about"/);
+  assert.equal(needsRuntime(pg({ href: 'about', onClick: ev }), makeCtx({})), true);
+  const b = renderDocument(pg({ onClick: ev }), makeCtx({})).html;
+  assert.match(b, /<button [^>]*type="button"[^>]*data-gpsb="go"|<button [^>]*data-gpsb="go"[^>]*type="button"/);
+  assert.doesNotMatch(b, /<a [^>]*data-gpsb="go"/);
 }
 console.log('core ok');

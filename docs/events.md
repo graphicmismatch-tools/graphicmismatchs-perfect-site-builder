@@ -25,6 +25,8 @@ Events only run on the published page and in Play mode, not while you edit.
 | Node.SetActive | `true`, `false` or `toggle` | Shows, hides or toggles the target. |
 | Node.ScrollTo | | Scrolls the page until the target is in view. |
 | Node.Navigate | page name, URL or `#anchor` | Goes to another page or site. |
+| Node.Destroy | | Removes the target from the page, after the event has finished (see [spawning](runtime-api.md#spawning-prefabs)). |
+| Prefab.Instantiate | a prefab | Puts a copy of the prefab into the target, as its last child. |
 | Animator.play | clip name (empty = the default clip) | Plays an animation on the target's Animator. |
 | Animator.stop, Animator.pause | | Stops or pauses it. |
 | Media.play, Media.pause, Media.toggle | | Controls the target's Video or Audio. |

@@ -411,10 +411,10 @@ export function pickNode(current, onPick, anchor) {
 }
 
 // ---------- events (UnityEvent) ----------
-const CALL_LABEL = { setActive: 'Node.SetActive', scrollTo: 'Node.ScrollTo', navigate: 'Node.Navigate' };
+const CALL_LABEL = { setActive: 'Node.SetActive', scrollTo: 'Node.ScrollTo', navigate: 'Node.Navigate', destroy: 'Node.Destroy', instantiate: 'Prefab.Instantiate' };
 export function callGroups(tid) {
   const comps = S.node(tid)?.components ?? [], has = t => comps.some(c => c.type === t);
-  const g = [['Node', ['setActive', 'scrollTo', 'navigate']]];
+  const g = [['Node', ['setActive', 'scrollTo', 'navigate', 'destroy']], ['Prefab', ['instantiate']]];
   if (has('Animator')) g.push(['Animator', ['Animator.play', 'Animator.stop', 'Animator.pause']]);
   if (has('Video') || has('Audio')) g.push(['Media', ['Media.play', 'Media.pause', 'Media.toggle']]);
   for (const c of comps) { const m = Object.keys(S.def(c.type)?.methods ?? {}); if (m.length) g.push([c.type, m.map(x => `${c.type}.${x}`)]); } // Form.submit, Modal.open…
@@ -438,6 +438,11 @@ function argW(call, tid, b) {
     const sel = h('select', {}, h('option', { value: '' }, '(default clip)'), clips.map(c => h('option', { value: c }, c)));
     sel.onchange = () => b.set(sel.value);
     return { el: sel, update() { if (!focused(sel)) sel.value = b.get() ?? ''; } };
+  }
+  if (call === 'instantiate') { // the prefab whose copy goes into the target
+    const sel = h('select', {}), fill = () => sel.replaceChildren(h('option', { value: '' }, '(pick a prefab)'), ...Object.keys(S.S.P?.prefabs ?? {}).sort().map(p => h('option', { value: p }, p)));
+    sel.onchange = () => b.set(sel.value);
+    return { el: sel, update() { if (!focused(sel)) { fill(); sel.value = b.get() ?? ''; } } };
   }
   if (call === 'navigate' || call.startsWith('behaviour:')) {
     const t = textW(b);
@@ -584,6 +589,11 @@ function widget(sc, b, label) {
   if (t === 'vec4') return vecW(sc, b, 4);
   if (t === 'href') return hrefW(b);
   if (t === 'node') return nodeW(b);
+  if (t === 'prefab') { // a prefab picker: the pages that use it carry that prefab (GPSB.instantiate)
+    const sel = h('select', {}), fill = () => sel.replaceChildren(h('option', { value: '' }, 'None (Prefab)'), ...Object.keys(S.S.P?.prefabs ?? {}).sort().map(p => h('option', { value: p }, p)));
+    sel.onchange = () => b.set(sel.value);
+    return { el: sel, update() { if (!focused(sel)) { fill(); sel.value = b.get() ?? ''; } tint(sel, b); } };
+  }
   if (t === 'event') return eventW(sc, b, label);
   if (t === 'list') return listW(sc, b, label);
   if (t.startsWith('asset:')) return assetW(t.slice(6), b);
@@ -616,4 +626,24 @@ export function codeKeys(e, ta) {
     const s = v.lastIndexOf('\n', a - 1) + 1;
     insert(ta, '\n' + /^[ \t]*/.exec(v.slice(s))[0] + (/[{[(]$/.test(v.slice(s, a).trimEnd()) ? '  ' : ''));
   }
+}
+
+// The editor's own confirm(): a small modal. Resolves true for OK, false for Cancel / Esc / a click outside.
+// msg: text (or a node). Enter confirms.
+export function ask(title, msg, { ok = 'OK', danger = false } = {}) {
+  return new Promise(res => {
+    const okBtn = h('button', { class: 'btn primary ask-ok' + (danger ? ' danger' : '') }, ok), cancel = h('button', { class: 'btn ask-cancel' }, 'Cancel');
+    const x = h('button', { class: 'prefs-x', title: 'Close (Esc)' }, '✕');
+    const ov = h('div', { class: 'prefs-overlay ask' },
+      h('div', { class: 'prefs-win pg-win', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', {}, h('b', {}, title), x),
+        h('section', { class: 'prefs-body' }, typeof msg === 'string' ? h('p', { class: 'ask-msg' }, msg) : msg, h('div', { class: 'pg-foot' }, cancel, okBtn))));
+    const done = v => { removeEventListener('keydown', onKey, true); ov.remove(); res(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } e.stopPropagation(); };
+    addEventListener('keydown', onKey, true);
+    okBtn.onclick = () => done(true); cancel.onclick = x.onclick = () => done(false);
+    ov.onpointerdown = e => { if (e.target === ov) done(false); };
+    document.body.append(ov);
+    okBtn.focus();
+  });
 }

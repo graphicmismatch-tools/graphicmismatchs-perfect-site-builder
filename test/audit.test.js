@@ -35,7 +35,7 @@ const page = n('Canvas', [{ type: 'Canvas', props: { title: '', background: '#ff
   n('Bound', [{ type: 'Link', props: { href: 'post/{{item.slug}}' } }], [text('Label', '{{item.title}}')]), // unknown: not reported
   n('Empty button', [{ type: 'Button', props: {} }]),
   n('Field', [{ type: 'InputField', props: {} }]),
-  n('Unset', [{ type: 'Form', props: { provider: 'formspree' } }]), n('Set', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc' } }]),
+  n('Unset', [{ type: 'Form', props: { provider: 'formspree' } }]), n('Pasted', [{ type: 'Form', props: { provider: 'formspree', formId: 'https://formspree.io/f/xyzabcd' } }]), n('Url id', [{ type: 'Form', props: { provider: 'basin', formId: 'https://example.com/f/x' } }]), n('Base only', [{ type: 'Form', props: { provider: 'formspree', formId: 'https://formspree.io/f/' } }]), n('Wrong service', [{ type: 'Form', props: { provider: 'formspree', formId: 'https://usebasin.com/f/abc' } }]), n('Set', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc' } }]),
   n('Signup', [{ type: 'Form', props: {} }], [n('Unnamed', [{ type: 'InputField', props: { placeholder: 'Email' } }]), n('Named', [{ type: 'InputField', props: { placeholder: 'Name', name: 'name' } }]), n('Radio', [{ type: 'Toggle', props: { group: 'g' } }])]),
   n('Frame', [{ type: 'IFrame', props: { src: 'https://example.com' } }]),
   n('Prices', [{ type: 'Element', props: { id: 'pricing' } }]),
@@ -67,7 +67,10 @@ assert.equal(on('broken-link').map(x => x.name).join(), 'Broken', 'a file name a
 assert.equal(on('missing-anchor').map(x => x.name).join(), 'Anchor', 'about#team exists; #prices does not');
 assert.equal(on('button-name').map(x => x.name).join(), 'Empty button');
 assert.equal(on('field-label').map(x => x.name).join(), 'Field');
-assert.equal(on('form-unconnected').map(x => x.name).join(), 'Unset');
+assert.equal(on('form-unconnected').map(x => x.name).join(), 'Unset,Base only'); // the service's base with no id sends nothing
+assert.ok(on('form-unconnected').every(x => x.level === 'info') && /Not set up yet/.test(on('form-unconnected')[0].message), "a form that isn't set up yet is a note");
+assert.equal(on('form-id').map(x => x.name).join(), 'Url id,Wrong service');
+assert.equal(on('form-id', 'Wrong service')[0].message, 'This looks like a basin form address: set Provider to basin.'); // a pasted address of the service's own form is fine
 assert.equal(on('field-unnamed').map(x => x.name).join(), 'Unnamed'); // only inside a Form; a radio's group names it
 assert.equal(on('iframe-title').map(x => x.name).join(), 'Frame');
 assert.equal(on('duplicate-title').map(x => x.page).sort().join(), 'about,about2');
@@ -139,8 +142,30 @@ for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
   const project = JSON.parse(files['project.json']);
   const cols = Object.keys(P.pages).filter(p => P.pages[p].components.find(c => c.type === 'Canvas')?.props?.collection);
   const found = auditSite({ pages: P.pages, ctx: makeCtx({ pages: Object.keys(P.pages), collections: cols, json: P.json, tokens: project.tokens }), assets: P.assets, project })
-    .filter(x => x.rule !== 'img-alt' && x.rule !== 'form-unconnected'); // forms start unconnected: the owner picks the service
+    .filter(x => x.rule !== 'form-unconnected' && x.rule !== 'feed-site-url'); // notes until the owner picks a form service and a Site URL
   assert.deepEqual(found.map(x => `${x.page} › ${x.name}: ${x.message}`), [], `template ${t} / theme ${th}`);
 }
 
+// an RSS feed without the project's Site URL: a note (the build leaves the feed out)
+{
+  const feedPage = Object.assign(newNode('Posts', [{ type: 'Canvas', props: { collection: 'posts.json', feed: true } }]), { children: [] });
+  const run = project => auditSite({ pages: { post: feedPage }, ctx: makeCtx({ pages: ['post'], collections: ['post'] }), project }).filter(x => x.rule === 'feed-site-url');
+  assert.equal(run({}).length, 1);
+  assert.equal(run({})[0].level, 'info');
+  assert.equal(run({ siteUrl: 'https://example.com/' }).length, 0);
+}
 console.log('audit tests passed');
+
+// ---------- spawning: Instantiate events, prefab fields and project.json spawnable must name existing prefabs ----------
+{
+  const pg = n('Canvas', [{ type: 'Canvas', props: { title: 'S', description: 'D' } }], [
+    n('Good', [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Card' }] } }], [text('L', 'Add')]),
+    n('Bad', [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Crad' }, { target: '', call: 'instantiate', arg: '' }] } }], [text('L', 'Add')]),
+  ]);
+  const f = auditSite({ pages: { index: pg }, ctx: makeCtx({ pages: ['index'], prefabs: { Card: n('Card', []) } }), assets: [], project: { spawnable: ['Card', 'Gone'] } }).filter(x => x.rule === 'prefab-missing');
+  assert.deepEqual(f.map(x => `${x.name}: ${x.message}`), [
+    'Bad: Button › onClick: Prefab.Instantiate names "Crad", which the project doesn\'t have.',
+    'Bad: Button › onClick: Prefab.Instantiate has no prefab picked.',
+    'spawnable: "Gone" in project.json › spawnable is not a prefab of the project.']);
+  console.log('audit spawning ok');
+}

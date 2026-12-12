@@ -65,6 +65,7 @@ export default class Bob {
 | `update(dt)` | Every animation frame. `dt` is the time since the last frame in seconds (at most 0.1), scaled by `Time.timeScale` from the [engine API](engine-api.md#value-types-and-helpers). |
 | `lateUpdate(dt)` | Every frame, after every behaviour's `update` and after coroutines and tweens. |
 | `onClick(e)` | When the element is clicked. |
+| `onDestroy()` | When the object is removed ([`GPSB.destroy`](runtime-api.md#spawning-prefabs), Node.Destroy) or the page goes away (leaving it, Stop in Play mode). |
 | any other method | Whenever an event calls it (see below). |
 
 All hooks are optional. If `update` or `lateUpdate` throws, that instance's per-frame hooks are turned off and the

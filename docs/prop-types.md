@@ -37,6 +37,7 @@ The Inspector labels each field from its prop name (`maxWidth` shows as "Max Wid
 | `asset:anim` | animation clip name | clip picker | |
 | `href` | page name, URL or `#anchor` | text with a page list | |
 | `node` | node id (`''` = none) | object field: drop a Hierarchy object | |
+| `prefab` | prefab name (`''` = none) | prefab picker; pages using it carry that prefab for [spawning](runtime-api.md#spawning-prefabs) | |
 | `event` | `[{ target, call, arg }]` | event list (like a UnityEvent) | `on`: the DOM event that fires it (default `click`) |
 | `list` | array | reorderable list | `of`: the item type, e.g. `{ type: 'list', of: 'asset:image', default: [] }` |
 

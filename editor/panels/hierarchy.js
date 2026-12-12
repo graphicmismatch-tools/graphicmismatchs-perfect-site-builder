@@ -71,7 +71,9 @@ function render() {
     const [kind, ic] = icon(n), kids = n.children?.length > 0, open = !collapsed.has(n.id);
     const ov = bp ? Object.keys(n.overrides?.[bp] ?? {}) : [];
     const pf = n._missing ? ' pf-missing' : n.prefab ? ' pf pf-root' : n._inst ? ' pf' : '';
-    out.push(`<div class="row${sel.has(n.id) ? ' sel' : ''}${n.id === act ? ' act' : ''}${dim.get(n.id) ? ' dim' : ''}${ov.length ? ' ovr' : ''}${pf}" data-id="${n.id}" draggable="true" style="--d:${d}"` +
+    // Unity's blue bar: this object changes its prefab (an instance root, or a folded row: anything in it)
+    const pfo = (n.prefab || n._inst) && S.hasOverrides(n.id, !!n.prefab || (kids && !open)) ? ' pfo' : ''; // a folded row: anything under it
+    out.push(`<div class="row${sel.has(n.id) ? ' sel' : ''}${n.id === act ? ' act' : ''}${dim.get(n.id) ? ' dim' : ''}${ov.length ? ' ovr' : ''}${pf}${pfo}" data-id="${n.id}" draggable="true" style="--d:${d}"` +
       `${n._missing ? ` title="${esc(n._missing === 'cycle' ? `Prefab ${n.prefab} contains itself` : `Missing prefab ${n.prefab}`)}"` : ''}` +
       `${ov.length ? ` title="${esc(`${bp} overrides:\n${ov.join('\n')}`)}"` : ''}>` +
       `<span class="arrow${kids && !q ? (open ? ' open' : ' shut') : ''}"></span><span class="ico ico-${kind}">${ic}</span><span class="name">${esc(n.name)}</span></div>`);
@@ -358,12 +360,29 @@ export function mount(root) {
   // Ctrl+C / Ctrl+V anywhere outside text fields (Hierarchy, Scene): system clipboard events
   const inField = t => t?.isContentEditable || t?.matches?.('textarea, input:not([type=checkbox], [type=radio], [type=button], [type=range], [type=color]), select');
   document.addEventListener('copy', e => { if (S.S.P && !inField(e.target) && S.S.selection.length) copy(e); });
+  document.addEventListener('cut', e => { if (S.S.P && !inField(e.target) && S.S.selection.some(id => id !== rootId())) { copy(e); S.deleteNodes(S.S.selection.filter(id => id !== rootId())); } });
   document.addEventListener('paste', e => {
     if (!S.S.P || inField(e.target)) return;
     if (fromClipboard(e) || clip.length) { e.preventDefault(); paste(pasteChild); }
     pasteChild = false;
   });
+  // Edit › Cut / Copy / Paste (the menu has no clipboard event: read the system clipboard when it allows it)
+  S.on('clip', async what => {
+    if (!S.S.P) return;
+    if (what === 'copy' || what === 'cut') { copy(); if (what === 'cut') S.deleteNodes(S.S.selection.filter(id => id !== rootId())); return; }
+    const text = await navigator.clipboard?.readText?.().catch(() => null);
+    if (text) fromClipboard({ clipboardData: { getData: () => text } });
+    paste(what === 'pasteChild');
+  });
   S.on('selection', reveal);
   for (const ev of ['structure', 'props', 'page', 'saved', 'assets', 'breakpoint']) S.on(ev, render);
-  S.on('page', () => { collapsed.clear(); anchor = null; search.value = ''; });
+  // a long page opens with the Canvas and its sections listed, each section folded (a template has 100+ objects)
+  const fresh = () => {
+    collapsed.clear(); anchor = null; search.value = '';
+    const r = S.root();
+    if (r && [...S.walk(r)].length > 40) for (const c of r.children) for (const [n] of S.walk(c)) if (n.children?.length) collapsed.add(n.id); // small pages stay open
+    for (const id of S.S.selection) for (const a of ancestors(id)) collapsed.delete(a);
+    render();
+  };
+  S.on('page', fresh); S.on('load', fresh);
 }

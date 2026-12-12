@@ -176,13 +176,13 @@ function geo() {
       if (split) add('deco', () => false, () => poly([A(mn[0], mn[1]), A(mx[0], mn[1]), A(mx[0], mx[1]), A(mn[0], mx[1])], 'arect'));
       add('anchor', p => dist(p, C) < 6 && (split || dist(p, pv) > 8), hc => (split ? circ(C, 3.5, 'anc' + hc) : ''), { c: 'all' });
     }
-    add('pivot', p => dist(p, pv) < 7, hc => circ(pv, 5, 'piv' + hc));
+    if (!lay) add('pivot', p => dist(p, pv) < 7, hc => circ(pv, 5, 'piv' + hc)); // in a layout a press there reorders
     const HC = [[-1, -1], [1, -1], [1, 1], [-1, 1]], cur = (hx, hy) => {
       const u = axis(i.M, hx, hy);
       return ['ew', 'nwse', 'ns', 'nesw'][((Math.round(Math.atan2(u.y, u.x) / (Math.PI / 4)) % 4) + 4) % 4] + '-resize';
     };
     q.forEach((p, j) => add('resize', t => dist(t, p) < 7, hc => circ(p, 4, 'hnd' + hc), { hx: HC[j][0], hy: HC[j][1], cur: cur(...HC[j]) }));
-    q.forEach((p, j) => {
+    if (!lay) q.forEach((p, j) => { // edges (in a layout, a press on the object reorders it: corners still resize)
       const [hx, hy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][j], b = q[(j + 1) % 4];
       add('resize', t => segDist(t, p, b) < 5, () => '', { hx, hy, cur: cur(hx, hy) });
     });
@@ -224,6 +224,8 @@ function draw() {
       s += g.h.map(h => h.svg(h.key === hk ? ' hot' : '')).reverse().join('');
     }
     if (drag?.guides?.length) s += drag.guides.join('');
+    const fl = flash?.until && flash.until - performance.now(), fq = fl > 0 && info(flash.id)?.q;
+    if (fq) s += poly(fq, 'flash').replace('/>', ` style="opacity:${(fl / FLASH_MS).toFixed(2)}"/>`);
     if (drag?.k === 'marquee' && drag.cur) {
       const { v, cur } = drag;
       s += `<rect class="marq" x="${f1(Math.min(v.x, cur.x))}" y="${f1(Math.min(v.y, cur.y))}" width="${f1(Math.abs(cur.x - v.x))}" height="${f1(Math.abs(cur.y - v.y))}"/>`;
@@ -240,6 +242,19 @@ function loop() {
   draw();
 }
 
+// ---------- a new object: bring it into view and flash it ----------
+const FLASH_MS = 1200;
+let flash = null; // { id, until }: until is set once the preview shows it
+function reveal() {
+  if (!flash || flash.until || !win?.GPSB?.el(flash.id)) return;
+  flash.until = performance.now() + FLASH_MS;
+  if (mode === 'web') return void win.GPSB.el(flash.id).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const q = info(flash.id)?.q;
+  if (!q) return;
+  const [x0, y0, x1, y1] = aabb(q), W = view.clientWidth, H = view.clientHeight;
+  if (y0 < 0 || y1 > H || x1 < 0 || x0 > W) { pan = { x: x1 - x0 < W && (x0 < 0 || x1 > W) ? pan.x + W / 2 - (x0 + x1) / 2 : pan.x, y: pan.y + H / 2 - (y0 + y1) / 2 }; applyView(); }
+}
+
 // ---------- view ----------
 function applyView() {
   const [W, H] = S.S.resolution;
@@ -252,6 +267,7 @@ function applyView() {
     return;
   }
   Object.assign(sizer.style, { width: '0', height: '0' });
+  if (fitted) saveView();
   world.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
   zoomSel.options[0].text = Math.round(zoom * 100) + '%';
   if (!cfg.grid) { view.style.backgroundImage = 'none'; return; }
@@ -276,7 +292,24 @@ function frameRect(x0, y0, x1, y1, maxZ = 8) {
   pan = { x: W / 2 - (x0 + x1) / 2 * zoom, y: H / 2 - (y0 + y1) / 2 * zoom };
   applyView();
 }
-const frameCanvas = () => frameRect(0, 0, ...S.S.resolution);
+const frameCanvas = () => frameRect(0, 0, ...S.S.resolution, 1); // never past 100%: a phone page isn't blown up
+// the page's width fills the view, its top at the top: how a page is read. Up to 100%: a phone or tablet page narrower
+// than the view stays at its real size, centred
+function fitWidth() {
+  const W = view.clientWidth, pad = 30;
+  if (!W) return;
+  zoom = clamp((W - 2 * pad) / S.S.resolution[0], 0.02, 1);
+  pan = { x: (W - S.S.resolution[0] * zoom) / 2, y: pad };
+  applyView();
+}
+// zoom and pan are remembered per project (and resolution, and breakpoint being edited), so reopening shows the page as you left it
+const viewKey = () => S.S.P?.root && `gpsbView:${S.S.P.root}:${S.S.resolution.join('x')}${S.S.breakpoint ? ':' + S.S.breakpoint : ''}`; // per breakpoint too
+let viewSaveT = 0;
+const saveView = () => { clearTimeout(viewSaveT); viewSaveT = setTimeout(() => { const k = viewKey(); try { if (k) localStorage[k] = JSON.stringify({ zoom, pan }); } catch {} }, 300); };
+function restoreView() {
+  try { const v = JSON.parse(localStorage[viewKey()] ?? 'null'); if (v?.zoom > 0) { zoom = v.zoom; pan = v.pan; applyView(); return; } } catch {}
+  fitWidth();
+}
 function frameSel() {
   if (mode !== 'scene') return;
   const si = stage().inverse(), ps = S.S.selection.map(info).filter(Boolean).flatMap(i => i.q.map(p => si.transformPoint(p)));
@@ -339,7 +372,7 @@ function swap(f) {
   f.classList.add('on'); old.classList.remove('on');
   old.onload = null; old.removeAttribute('srcdoc'); old.src = 'about:blank';
   win = S.S.previewWin = f.contentWindow;
-  if (!fitted) { fitted = true; frameCanvas(); }
+  if (!fitted) { fitted = true; restoreView(); }
   S.emit('preview-ready');
 }
 // Edit mode: outline text that doesn't fit its box (a fixed-size Text whose words run out of it), so it's noticed
@@ -350,7 +383,11 @@ function markOverflow() {
   try {
     const d = w.document;
     if (!d.getElementById('gpsb-overflow')) d.head.append(Object.assign(d.createElement('style'), { id: 'gpsb-overflow',
-      textContent: '[data-gpsb-overflow] { outline: 2px dashed #e5534b !important; outline-offset: -2px; }' }));
+      textContent: '[data-gpsb-overflow] { outline: 2px dashed #e5534b !important; outline-offset: -2px; }\n'
+        // rows of draft / scheduled items: shown here, left out of the published site
+        + '[data-gpsb-draft] { outline: 2px dashed #d8a02c !important; outline-offset: 2px; }\n'
+        + '[data-gpsb-draft]::before { content: "DRAFT"; position: absolute; z-index: 9999; margin: 4px; padding: 1px 6px; border-radius: 3px; background: #d8a02c; color: #1a1a1a; font: 700 11px/16px system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; }\n'
+        + '[data-gpsb-draft=scheduled]::before { content: "SCHEDULED"; }' }));
     for (const t of d.querySelectorAll('.gpsb-text')) {
       const el = t.parentElement, a = t.getBoundingClientRect(), b = el.getBoundingClientRect();
       const over = !!t.textContent.trim() && b.height > 0 && (a.bottom > b.bottom + 2 || a.right > b.right + 2 || a.top < b.top - 2);
@@ -372,13 +409,27 @@ function picks(v) {
   return ids;
 }
 const vpt = e => { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+// a click on a button's label or icon picks the whole button (the outermost Button / Link around it), like a group in a
+// drawing app; once the button (or something in it) is selected, a click goes to the part under the pointer
+const isWhole = id => S.node(id)?.components?.some(c => c.type === 'Button' || c.type === 'Link');
+export function wholeOf(id) {
+  let g = null;
+  for (let n = S.node(id); n && n !== S.root(); n = S.parentOf(n.id)) if (isWhole(n.id)) g = n.id;
+  return g;
+}
+function clickPicks(v) {
+  const ids = picks(v), g = ids[0] && wholeOf(ids[0]);
+  if (!g || g === ids[0]) return ids;
+  const inside = S.S.selection.some(s => s === g || isAnc(g, s));
+  return inside ? ids : [g, ...ids.filter(x => x !== g)];
+}
 
 function hoverAt(v) {
   const hand = spaceDown || S.S.tool === 'hand', h = hand ? null : hit(v);
   hotKey = h?.key ?? null;
-  hover = hand || h ? null : picks(v)[0] ?? null;
+  hover = hand || h ? null : clickPicks(v)[0] ?? null;
   let c = hand ? 'grab' : h ? (h.k.endsWith('resize') ? h.cur : h.k === 'rotate' ? ROT : h.k === 'move' ? 'move' : 'pointer') : '';
-  if (!c && S.S.tool === 'rect') { const g = geo(); if (g && !g.lay && inside(v, g.i.q)) c = 'move'; }
+  if (!c && S.S.tool === 'rect') { const g = geo(); if (g && inside(v, g.i.q)) c = g.lay ? 'grab' : 'move'; }
   view.style.cursor = c;
 }
 
@@ -400,7 +451,7 @@ function down(e) {
       if (h.k === 'rotate' || h.k === 'scale' || h.k === 'mresize') drag.targets = tops().map(snap0).filter(Boolean);
       if (h.k === 'move') drag.targets = movable().map(snap0).filter(Boolean);
     } else {
-      const ids = picks(v), add = e.shiftKey || e.ctrlKey || e.metaKey, onSel = ids.some(id => S.S.selection.includes(id));
+      const ids = clickPicks(v), add = e.shiftKey || e.ctrlKey || e.metaKey, onSel = ids.some(id => S.S.selection.includes(id));
       if (ids.length && !add && !onSel) S.select(ids[0]);
       drag = { k: 'pending', v, ids, add, fresh: !onSel, move: tool === 'rect' && ids.length && (onSel || !add) };
     }
@@ -416,11 +467,13 @@ function move(e) {
   if (!d) return;
   if (d.k === 'pending') {
     if (dist(v, d.v) <= 3) return;
-    const ts = d.move ? movable().map(snap0).filter(Boolean) : null;
-    Object.assign(d, !d.move ? { k: 'marquee' } : ts.length ? { k: 'move', ax: [1, 1], targets: ts, label: 'move#' + ++seq } : { k: 'none' });
+    const ts = d.move ? movable().map(snap0).filter(Boolean) : null, lay = d.move && !ts.length && reorderable();
+    Object.assign(d, !d.move ? { k: 'marquee' } : ts.length ? { k: 'move', ax: [1, 1], targets: ts, label: 'move#' + ++seq } : lay ? { k: 'reorder', id: lay } : { k: 'none' });
+    if (lay && !reorderHinted) { reorderHinted = true; S.log('Objects in a layout group are placed by it: dragging one reorders it (the line shows where it goes), and dropping it on another layout group moves it there.'); }
   }
   if (d.k === 'pan') { pan = { x: d.pan.x + v.x - d.v.x, y: d.pan.y + v.y - d.v.y }; applyView(); }
   else if (d.k === 'marquee') d.cur = v;
+  else if (d.k === 'reorder') { d.drop = dropAt(d.id, v); d.guides = d.drop?.svg ?? []; view.style.cursor = d.drop ? 'grabbing' : 'no-drop'; }
   else TOOLS[d.k]?.(d, v, e);
 }
 
@@ -433,11 +486,18 @@ function up(e) {
   if (d.k === 'pending') {
     if (!d.ids.length) { if (!d.add) S.select([]); }
     else if (d.add) S.select(d.ids[0], true);
+    else if (!d.fresh && S.S.selection.at(-1) === wholeOf(d.ids[0]) && d.ids[0] !== S.S.selection.at(-1)) S.select(d.ids[0]); // into the button: its part
     else if (!d.fresh) { // click again on the same spot cycles through stacked nodes
       const cur = d.ids.indexOf(S.S.selection.at(-1)), same = lastClick && dist(lastClick, d.v) < 4;
       S.select(same && cur >= 0 ? d.ids[(cur + 1) % d.ids.length] : d.ids[0]);
     }
     lastClick = d.v;
+  } else if (d.k === 'reorder') {
+    const { drop } = d, p = S.parentOf(d.id);
+    if (drop && !(drop.parent === p?.id && (drop.index === p.children.findIndex(c => c.id === d.id) || drop.index === p.children.findIndex(c => c.id === d.id) + 1))) {
+      S.reparent(d.id, drop.parent, drop.index);
+      S.select(d.id);
+    }
   } else if (d.k === 'marquee' && d.cur) {
     const x0 = Math.min(d.v.x, d.cur.x), x1 = Math.max(d.v.x, d.cur.x), y0 = Math.min(d.v.y, d.cur.y), y1 = Math.max(d.v.y, d.cur.y);
     const rootId = S.root().id, ids = [];
@@ -479,7 +539,7 @@ function snapDelta(d, dx, dy, e) {
   return [dx, dy];
 }
 
-// ---------- align / distribute (WebObject > Align): screen-space boxes, moved in each node's parent space ----------
+// ---------- align / distribute (Object > Align): screen-space boxes, moved in each node's parent space ----------
 export function align(kind) {
   const ts = movable().map(snap0).filter(Boolean);
   if (!ts.length) return;
@@ -501,6 +561,54 @@ export function align(kind) {
     const o = t.M.transformPoint({ x: 0, y: 0 }), a = t.Mpi.transformPoint(o), b = t.Mpi.transformPoint({ x: o.x + moves[k][0], y: o.y + moves[k][1] });
     if (moves[k][0] || moves[k][1]) put(t.id, 'pos', [t.r.pos[0] + b.x - a.x, t.r.pos[1] + b.y - a.y], label);
   });
+}
+
+// ---------- reordering objects a layout group places ----------
+let reorderHinted = false;
+// the selected object, when the layout group it is in places it (only one at a time)
+function reorderable() {
+  const ids = tops();
+  return ids.length === 1 && inLayout(ids[0]) && !S.S.playing ? ids[0] : null;
+}
+// how a laid-out parent orders its children on screen: 'x' / 'y' (flex row / column, maybe reversed) or 'grid'
+function flowOf(pid) {
+  const e = win?.GPSB?.el(pid), cs = e && win.getComputedStyle(e);
+  if (!cs) return null;
+  if (cs.display.includes('grid')) return { axis: 'grid' };
+  if (!cs.display.includes('flex')) return null;
+  return { axis: cs.flexDirection.startsWith('row') ? 'x' : 'y', rev: cs.flexDirection.endsWith('reverse') };
+}
+// where dropping `id` at view point v puts it: the nearest layout group under the pointer (not inside the object
+// itself), and the place among its children; svg: the insertion line and the group's outline
+function dropAt(id, v) {
+  const within = x => x === id || isAnc(id, x);
+  let pid = null;
+  for (const top of picks(v).filter(x => !within(x))) {
+    for (let n = S.node(top); n; n = S.parentOf(n.id)) if (!within(n.id) && S.view(n.id).components.some(c => S.def(c.type)?.childStyle) && flowOf(n.id)) { pid = n.id; break; }
+    if (pid) break;
+  }
+  if (!pid) { const p = S.parentOf(id); if (p && flowOf(p.id) && info(p.id) && inside(v, info(p.id).q)) pid = p.id; }
+  if (!pid) return null;
+  const f = flowOf(pid), kids = S.node(pid).children.map(c => ({ id: c.id, b: info(c.id) && aabb(info(c.id).q) })).filter(k => k.b && (k.id === id || !within(k.id)));
+  const before = ({ b }) => {
+    const [x0, y0, x1, y1] = b, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (f.axis === 'x') return f.rev ? v.x < mx : v.x > mx;
+    if (f.axis === 'y') return f.rev ? v.y < my : v.y > my;
+    return v.y > y1 || (v.y >= y0 && v.x > mx); // grid: reading order
+  };
+  const shown = kids.filter(k => k.id !== id), n = shown.filter(before).length; // the place among the others
+  const all = S.node(pid).children, index = n < shown.length ? all.findIndex(c => c.id === shown[n].id) : all.length;
+  const pb = aabb(info(pid).q), a = shown[n - 1]?.b, b = shown[n]?.b, svg = [poly(info(pid).q, 'drop')];
+  if (f.axis === 'grid' || f.axis === 'x') {
+    const x = a && b ? (f.rev ? (a[0] + b[2]) / 2 : (a[2] + b[0]) / 2) : a ? (f.rev ? a[0] - 3 : a[2] + 3) : b ? (f.rev ? b[2] + 3 : b[0] - 3) : (pb[0] + pb[2]) / 2;
+    const r = a ?? b ?? [0, pb[1] + 4, 0, pb[3] - 4];
+    svg.push(line({ x, y: r[1] }, { x, y: r[3] }, 'ins'));
+  } else {
+    const y = a && b ? (f.rev ? (a[1] + b[3]) / 2 : (a[3] + b[1]) / 2) : a ? (f.rev ? a[1] - 3 : a[3] + 3) : b ? (f.rev ? b[3] + 3 : b[1] - 3) : pb[1] + 6;
+    const r = a ?? b ?? [pb[0] + 4, 0, pb[2] - 4, 0];
+    svg.push(line({ x: r[0], y }, { x: r[2], y }, 'ins'));
+  }
+  return { parent: pid, index, svg };
 }
 
 const TOOLS = {
@@ -630,7 +738,8 @@ async function drop(e) {
 export function mount(root) {
   el = root;
   el.classList.add('sc');
-  if (cfg.res) S.S.resolution = [...cfg.res];
+  // the first time: a laptop-sized page (or a smaller one on a small screen) instead of 1920x1080
+  S.S.resolution = cfg.res ? [...cfg.res] : screen.width && screen.width < 1440 ? [1280, 720] : [1440, 900];
   el.innerHTML = `
     <div class="sc-bar">
       <nav class="sc-modes" title="Scene: edit with gizmos · Web: the page as visitors see it"><button data-mode-tab="scene">Scene</button><button data-mode-tab="web">Web</button></nav>
@@ -638,7 +747,7 @@ export function mount(root) {
       <span class="sc-custom" hidden><input type="number" class="sc-w" min="1" title="Width"> × <input type="number" class="sc-h" min="1" title="Height"></span>
       <select class="sc-item" title="Collection page: the item shown here (the build writes one page per item)" hidden></select>
       <span class="sc-scene">
-        <select class="sc-zoom" title="Zoom (wheel)"><option value="">100%</option><option value="fit">Fit</option>${ZOOMS.map(z => `<option value="${z}">${z * 100}%</option>`).join('')}</select>
+        <select class="sc-zoom" title="Zoom (wheel)"><option value="">100%</option><option value="fitw">Fit Width</option><option value="fit">Fit</option>${ZOOMS.map(z => `<option value="${z}">${z * 100}%</option>`).join('')}</select>
         <button class="btn" data-k="grid" title="Show grid">Grid</button>
         <button class="btn" data-k="gizmos" title="Show anchor gizmos (rect tool)">Anchors</button>
         <button class="btn" data-k="snap" title="Snap to increment (or hold Ctrl while dragging)">Snap</button>
@@ -674,7 +783,7 @@ export function mount(root) {
   zoomSel.onchange = () => {
     const z = zoomSel.value;
     zoomSel.value = '';
-    if (z === 'fit') frameCanvas(); else if (z) zoomAt({ x: view.clientWidth / 2, y: view.clientHeight / 2 }, +z);
+    if (z === 'fit') frameCanvas(); else if (z === 'fitw') fitWidth(); else if (z) zoomAt({ x: view.clientWidth / 2, y: view.clientHeight / 2 }, +z);
   };
   const toggles = el.querySelectorAll('[data-k]');
   const togUI = () => toggles.forEach(b => b.classList.toggle('on', !!cfg[b.dataset.k]));
@@ -761,7 +870,10 @@ export function mount(root) {
     const b = e.target.closest('button');
     if (b) 'bpEdit' in b.dataset ? editBps(b) : S.setBreakpoint(b.dataset.bp || null);
   };
-  S.on('breakpoint', () => { fitRes(); bpUI(); });
+  S.on('breakpoint', () => {
+    fitRes(); bpUI();
+    try { const v = JSON.parse(localStorage[viewKey()] ?? 'null'); if (v?.zoom > 0) { zoom = v.zoom; pan = v.pan; applyView(); } } catch {} // that breakpoint's zoom
+  });
   S.on('load', bpUI);
   el.querySelector('.sc-modes').onclick = e => e.target.dataset.modeTab && setMode(e.target.dataset.modeTab);
   togUI(); scaleUI(); resUI(); bpUI();
@@ -833,6 +945,19 @@ export function mount(root) {
     if (!S.S.playing) rebuildLater(); // playing: keep the running page, patch only
   });
   S.on('frame', frameSel);
+  S.on('reveal', id => { flash = { id }; reveal(); });
+  // the page's top-level object across the middle of the view (where Add puts a new object when nothing is selected)
+  S.S.hooks.inView = () => {
+    const doc = win?.document, r = S.root();
+    if (!doc || !r) return null;
+    const y = mode === 'web' ? win.scrollY + win.innerHeight / 2 : stage().inverse().transformPoint({ x: view.clientWidth / 2, y: view.clientHeight / 2 }).y;
+    for (const c of r.children) {
+      const e = win.GPSB?.el(c.id), b = e?.getBoundingClientRect();
+      if (b && b.height && y >= b.top + win.scrollY && y <= b.bottom + win.scrollY) return c.id;
+    }
+    return null;
+  };
+  S.on('preview-ready', reveal);
   S.on('preview-ready', () => editingText() && endTextEdit()); // the preview was rebuilt under the edited text
   S.on('preview-ready', () => { markOverflow(); win?.document.fonts?.ready.then(markOverflow); }); // web fonts change text size
   S.on('align', align);

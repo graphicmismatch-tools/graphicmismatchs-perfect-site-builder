@@ -75,14 +75,14 @@ now.
 
 A page laid out entirely by hand has a fixed height (Canvas ▸ Height, 0 = one screen). For articles and long pages,
 use a **flowing** page (the default in File ▸ Page ▸ New Page…). Its Canvas has a vertical layout group, so its **Sections** stack from the top and
-the page grows with its content. Add more with WebObject ▸ Section, Content Column, Text Block and Markdown.
+the page grows with its content. Add more with Object ▸ Section, Content Column, Text Block and Markdown.
 
 You can mix both styles: a flowing page can contain a hand-placed hero section, and any object can hold a layout
 group.
 
 ## Scroll views, masks and clipping
 
-- **WebObject ▸ Scroll View** builds Unity's structure: `Scroll View > Viewport > Content` with a scrollbar beside
+- **Object ▸ Scroll View** builds Unity's structure: `Scroll View > Viewport > Content` with a scrollbar beside
   the viewport. The Viewport's **Scroll Rect** does the scrolling with the browser's native scrolling, so touch,
   wheel and keyboard all work. Options include snapping to children, smooth scrolling and hiding the native
   scrollbars.
@@ -113,7 +113,7 @@ field. They're written as CSS `@media` rules, and also apply while scripts and a
 
 ## Tips
 
-- **Smart guides** and **Snap** (Scene toolbar) help line things up. **WebObject ▸ Align** aligns or distributes the
+- **Smart guides** and **Snap** (Scene toolbar) help line things up. **Object ▸ Align** aligns or distributes the
   selection; with one object selected it aligns within its parent.
 - Check your page at several sizes with the resolution dropdown. Anchors that look right at one width can overlap at
   another.

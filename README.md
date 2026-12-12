@@ -45,7 +45,7 @@ In the editor, use File ▸ Open Project Hub / Open Recent to switch projects.
 
 - **⤢ next to Width / Height** sizes an object to fit its children; on the Canvas's Height it makes the page as long as its content.
 - **Arrow keys** nudge the selection (Shift: 10 px).
-- **WebObject ▸ Align** aligns or distributes the selection; with one object selected it aligns within the parent.
+- **Object ▸ Align** aligns or distributes the selection; with one object selected it aligns within the parent.
 - **Smart guides** snap moved objects to their neighbours' edges and centres (Scene toolbar ▸ Guides; hold Alt to skip).
 - **Copy / paste** go through the system clipboard, into other pages, tabs or projects. Prefabs come along.
 - **Edit ▸ Find & Replace** (Ctrl+Shift+F) searches text and names on every page.
@@ -173,7 +173,7 @@ Record mode works as in Unity. Press the red button, then move things in the Sce
 ## Content pages
 
 - **File ▸ Page ▸ New Page…** starts a flowing page by default: one whose sections stack and grow with their content. It has a centred content
-  column and text that wraps, for articles, docs and marketing copy. Add more with WebObject ▸ Section / Content
+  column and text that wraps, for articles, docs and marketing copy. Add more with Object ▸ Section / Content
   Column / Text Block / Markdown.
 - **Markdown** renders a `.md` file or inline text: headings, lists, tables, code, links to pages and images from assets.
 - **Collection pages:** point a page's Canvas ▸ Collection at a JSON array (e.g. blog posts). The build writes one page
@@ -182,7 +182,7 @@ Record mode works as in Unity. Press the red button, then move things in the Sce
 ## Prefabs
 
 Right-click an object ▸ **Create Prefab…** to make it reusable. Then drag the prefab from the Project window's
-Prefabs folder into any page (or use WebObject ▸ Add Prefab).
+Prefabs folder into any page (or use Object ▸ Add Prefab).
 - **Overrides:** a change inside an instance becomes an override of that instance, shown bold in the Inspector.
   Right-click a field ▸ Revert to Prefab.
 - **Open:** edits the prefab on its own (Hierarchy ◀ goes back). Every instance updates and keeps its overrides.

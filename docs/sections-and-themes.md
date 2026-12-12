@@ -6,7 +6,7 @@ sections.
 
 ## Sections
 
-**WebObject ▸ UI ▸ Section from Library…** opens the section library. Each section is shown in your project's own colours and
+**Object ▸ Section from Library…** opens the section library. Each section is shown in your project's own colours and
 fonts. Click one to add it to the page, after the section you have selected (or at the end).
 
 | Category | Sections |

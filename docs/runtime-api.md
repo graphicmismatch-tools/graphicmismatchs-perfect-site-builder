@@ -71,6 +71,34 @@ changes either one, and `data-gpsb` ids never change.
 | `GPSB.setItems(id, items)` | Replaces a Repeat's rows with these items (after its Sort By, Group By and Limit). Rows render as the build renders them; their events, widgets and behaviours are set up, and `gpsb:items` (`detail: { id, items }`) fires on the Repeat. Not for a Repeat inside another Repeat. Repeat ▸ URL calls it with the data it loads. |
 | `GPSB.wire(el)` | Sets up events, widgets and behaviours for elements you added under `el` yourself. |
 
+### Spawning prefabs
+
+Copies of a prefab, made and removed while the page runs (Unity's Instantiate and Destroy): a toast, a new card, a
+cart row, another set of form fields. For lists that come from data, use a Repeat and `GPSB.setItems` instead.
+
+| | |
+|---|---|
+| `GPSB.instantiate(prefab, options?)` | Puts a copy of the prefab into the page and returns its id. Options: `parent` (node id, path, element or WebObject; default the canvas), `index` (position among the parent's children; default last), `data` (fills the prefab's `{{item.*}}` bindings; a binding the data lacks shows nothing), `overrides` (instance override keys, as the Inspector writes them: `{ '\|Image.color': '#f00' }`), `id` (your own id, an error if taken; default `card-1`, `card-2`… after the prefab's name). The copy's objects are `<id>-<id in the prefab>`, so its events, Form messages and toggle groups point at its own objects. Its behaviours start at once, and `gpsb:instantiate` (`detail: { id, prefab }`) fires on its element. |
+| `GPSB.destroy(target, { delay }?)` | Removes an object (id, path, element or WebObject) and everything in it, now or after `delay` seconds. Its behaviours get `onDestroy()`, then `gpsb:destroy` fires on its element. Built objects can be removed too. An element inside a Repeat row removes that row's copy only. |
+
+The no-code way is two event calls: **Prefab.Instantiate** (target: the parent; argument: the prefab) and
+**Node.Destroy** (target: the object). Spawned copies are never saved: a reload shows the built page, and Stop in Play
+mode clears them.
+
+A page carries the prefabs it can spawn: those its Prefab.Instantiate events name, those picked in a script's `prefab`
+field (`prop.prefab()`), and the ones in `"spawnable"` in `project.json`, for prefabs that only your code names:
+`"spawnable": ["Toast"]` (in the editor: select the prefab in the Project window and tick **Can be spawned from
+scripts** in the Inspector). Instantiating a prefab the page doesn't carry throws an error that says so. Spawning needs
+the runtime: any event or script brings it, and so does a non-empty `"spawnable"` list (on every page, since code
+the build can't see may spawn them), so without one, pages with nothing interactive stay script-free.
+
+Your own `id` must start with a letter, then only letters, digits, `-` and `_` (so `GPSB.find` paths and CSS
+selectors work with it); an id that is taken or doesn't fit throws. `GPSB.destroy` returns `true`, or `false` with a
+console warning when there is no such object.
+
+Inside a parent that is repeated (a Repeat row), pass the row's element as `parent`. A Repeat itself can't take
+spawned children: its children are its rows. Animators inside a spawned copy don't play yet.
+
 ### Events, behaviours, animation
 
 | | |

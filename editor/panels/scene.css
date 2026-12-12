@@ -61,3 +61,6 @@
 .sc-world iframe.on.editing { pointer-events: auto; }
 .sc-lang { height: 20px; margin-left: 6px; max-width: 140px; }
 .sc-lang.on { background: var(--accent-hi); color: #fff; }
+.sc-ov .drop { fill: #4aa3ff10; stroke: #4aa3ff; stroke-dasharray: 4 3; }
+.sc-ov .ins { stroke: #4aa3ff; stroke-width: 3; stroke-linecap: round; }
+.sc-ov .flash { fill: #4aa3ff30; stroke: #4aa3ff; stroke-width: 2; }

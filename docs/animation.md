@@ -4,6 +4,13 @@ Animation works as in Unity: **clips** hold keyframes, and an **Animator** compo
 
 ## Quick start
 
+The quickest way: select an object, open the **Animation** tab and pick an effect under *or add a ready-made effect*:
+**Fade in**, **Slide up**, **Zoom in** (they play once when the object scrolls into view) or **Pulse** (plays while the
+pointer is over it). One click makes the clip, its keys and the Animator, as one undo step; change it like any other
+clip. The clip menu of the Animation window offers the same effects for the object it shows.
+
+By hand:
+
 1. Select the object to animate, for example a hero section.
 2. Open the **Animation** tab (bottom panel) and click **Create New Clip**. Name it. gpsb saves it to
    `animations/<Name>.anim.json` and adds an Animator with that clip to the object.

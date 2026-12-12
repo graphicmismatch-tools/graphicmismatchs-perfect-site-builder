@@ -122,11 +122,14 @@ async function main() {
   await page.open(`http://127.0.0.1:${EDITOR_PORT}/`);
   check('hub: lists the opened example project', !!await page.until(`document.body.innerText.includes('${path.join(ROOT, 'example').replace(/\\/g, '\\\\')}')`, 5000));
   await page.open(`http://127.0.0.1:${EDITOR_PORT}/editor/`);
-  const names = ['Canvas', 'Hero', 'Ring', 'Orbiter', 'Feature Card', 'Inspector Panel', 'Gallery Grid'];
-  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Inspector Panel')`, 5000);
+  // a long page opens with its sections folded; selecting a nested object unfolds the way to it
+  const names = ['Canvas', 'Nav', 'Hero', 'Stats', 'Features', 'Gallery', 'Components', 'Footer'];
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Footer')`, 5000);
   const tree = await page.eval(`document.querySelector('[data-panel=hierarchy]')?.innerText ?? ''`);
   const missing = names.filter(n => !tree.includes(n));
-  check('editor: Hierarchy lists the example node names', !missing.length, missing.length ? `missing ${missing.join(', ')}` : '');
+  check('editor: Hierarchy lists the example page and its sections, folded', !missing.length && !tree.includes('Orbiter'), missing.length ? `missing ${missing.join(', ')}` : tree);
+  const shown = await page.eval(`import('/editor/state.js').then(async S => { let o; for (const [n] of S.walk(S.root())) if (n.name === 'Orbiter') o = n; S.select(o.id); await new Promise(r => setTimeout(r, 200)); const t = document.querySelector('[data-panel=hierarchy]').innerText; S.select([]); return t.includes('Orbiter') && t.includes('Ring'); })`);
+  check('editor: selecting a nested object unfolds the Hierarchy to it', shown === true);
   await sleep(1000);
   check('editor: zero console errors / exceptions', page.errors.length === 0, page.errors.join(' | '));
 
@@ -235,6 +238,8 @@ async function main() {
   await markdownSection(page);
   await liveSection(page);
   await pagesSection(page);
+  await uxSection(page);
+  await spawnSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -530,15 +535,23 @@ async function sectionsSection(page) {
   await page.open(`http://127.0.0.1:${HUB_PORT}/`);
   await page.until(`document.querySelector('button')`, 5000);
   const dlg = await page.eval(`(async () => {
-    [...document.querySelectorAll('button')].find(b => /new/i.test(b.textContent))?.click();
+    for (let i = 0; i < 50 && !document.querySelector('.hb-new'); i++) { // the Hub's script may still be loading
+      [...document.querySelectorAll('button')].find(b => /new/i.test(b.textContent))?.click();
+      await new Promise(r => setTimeout(r, 100));
+    }
     await new Promise(r => setTimeout(r, 300));
     const tpls = [...document.querySelectorAll('.hb-tpl input')].map(i => i.value).join();
-    const theme = document.querySelector('#np-theme');
+    const theme = document.querySelector('.hb-sws');
     const before = theme.closest('.hb-field').hidden;
     document.querySelector('.hb-tpl input[value=blog]').click();
-    return JSON.stringify([tpls, before, theme.closest('.hb-field').hidden, theme.options.length]);
+    // the site templates' cards show their real home page; the Create button is in view; the folder picker is folded
+    const thumbs = document.querySelectorAll('.hb-art.real iframe').length, ok = document.querySelector('.hb-new .hb-actions .hb-primary').getBoundingClientRect();
+    const dark = () => /#a3e635/i.test(document.querySelector('.hb-art[data-tpl=landing] iframe')?.srcdoc ?? ''); // Bold's accent
+    await new Promise(r => setTimeout(r, 500)); const own = dark();
+    document.querySelector('.hb-sw input[value=bold]').click(); await new Promise(r => setTimeout(r, 500));
+    return JSON.stringify([tpls, before, theme.closest('.hb-field').hidden, theme.querySelectorAll('input').length, thumbs, ok.bottom <= innerHeight, document.querySelector('.hb-browser').hidden, own !== dark()]);
   })()`);
-  check('hub: New Project lists the site templates, and a theme for them', dlg === JSON.stringify(['empty,landing,business,portfolio,blog,showcase', true, false, 6]), dlg);
+  check('hub: New Project lists the site templates with real thumbnails, theme swatches that restyle them, Create in view, the folder picker folded', dlg === JSON.stringify(['empty,landing,business,portfolio,blog,showcase', true, false, 6, 4, true, true, true]), dlg);
   const made = await fetch(`http://127.0.0.1:${HUB_PORT}/api/hub/create`, { method: 'POST', headers: { 'x-gpsb': '1', 'content-type': 'application/json' }, body: JSON.stringify({ dir: SC, name: 'Bloggy', template: 'blog', theme: 'editorial' }) }).then(r => r.json());
   const pj = JSON.parse(fs.readFileSync(path.join(SC, 'Bloggy/project.json'), 'utf8'));
   check('hub: creates a project from a template with the chosen theme', made.ok && pj.name === 'Bloggy' && pj.tokens.colors.primary === '#b4441c' && fs.existsSync(path.join(SC, 'Bloggy/pages/post.json')), JSON.stringify(made));
@@ -724,6 +737,107 @@ async function languagesSection(page) {
   check('editor: languages zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
+// ---- prefab spawning: Prefab.Instantiate / Node.Destroy events, GPSB.instantiate / destroy, behaviours, spawnable ----
+async function spawnSection(page) {
+  const SP = path.join(ROOT, '.tmp/e2e-spawn'), SITE = 4237;
+  fs.rmSync(SP, { recursive: true, force: true });
+  for (const d of ['pages', 'prefabs', 'behaviours']) fs.mkdirSync(path.join(SP, d), { recursive: true });
+  fs.writeFileSync(path.join(SP, 'project.json'), JSON.stringify({ name: 'spawn', spawnable: ['Toast'] }));
+  const r = (w = 200, h = 40) => ({ anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, 0], size: [w, h], rotation: 0, scale: [1, 1] });
+  const n = (id, comps, kids = [], rr = r()) => ({ id, name: id, active: true, rect: rr, components: comps, children: kids });
+  const label = t => n('lbl-' + t, [{ type: 'Text', props: { text: t } }]);
+  const root = n('root', [{ type: 'Canvas', props: { title: 'Spawn', description: 'd' } }], [
+    n('add', [{ type: 'Button', props: { onClick: [{ target: 'list', call: 'instantiate', arg: 'Card' }] } }], [label('Add')]),
+    n('list', [{ type: 'VerticalLayoutGroup', props: { spacing: 4 } }], [], r(300, 400)),
+  ]);
+  const card = n('card', [{ type: 'Image', props: { color: '#ff0000' } }, { type: 'behaviour:Logger', props: {} }], [
+    n('title', [{ type: 'Text', props: { text: '{{item.title}}' } }]),
+    n('x', [{ type: 'Button', props: { onClick: [{ target: 'card', call: 'destroy' }] } }], [label('x')]),
+  ]);
+  fs.writeFileSync(path.join(SP, 'pages/index.json'), JSON.stringify(root));
+  fs.writeFileSync(path.join(SP, 'prefabs/Card.prefab.json'), JSON.stringify(card));
+  fs.writeFileSync(path.join(SP, 'prefabs/Toast.prefab.json'), JSON.stringify(n('toast', [{ type: 'Text', props: { text: 'Saved {{item.what}}' } }])));
+  fs.writeFileSync(path.join(SP, 'prefabs/Unused.prefab.json'), JSON.stringify(n('unused', [])));
+  fs.writeFileSync(path.join(SP, 'behaviours/Logger.js'), `export default class Logger { start() { (window.LOG ??= []).push('start ' + this.node.id); } onDestroy() { (window.LOG ??= []).push('destroy ' + this.node.id); } }`);
+  const b = spawnSync(process.execPath, ['cli.js', 'build', SP], { cwd: ROOT, encoding: 'utf8' });
+  check('spawn: project builds', b.status === 0, b.stderr);
+  const html = fs.readFileSync(path.join(SP, 'dist/index.html'), 'utf8'), data = JSON.parse(html.match(/id="gpsb-data"[^>]*>(.*?)<\/script>/s)[1].replace(/\\u003c/g, '<'));
+  check('spawn: the page carries the prefabs it can spawn (event + spawnable), not the others', Object.keys(data.prefabs ?? {}).sort().join() === 'Card,Toast' && data.behaviours.includes('Logger'), Object.keys(data.prefabs ?? {}).join());
+  cleanups.push(await serveDir(path.join(SP, 'dist'), SITE));
+  page.errors.length = 0;
+  await page.open(`http://127.0.0.1:${SITE}/index.html`);
+  await page.until(`window.GPSB?.instantiate && window.GPSB.unwire`, 5000);
+  await page.eval(`(window.EV = [], addEventListener('gpsb:instantiate', e => EV.push('+' + e.detail.id + ':' + e.detail.prefab)), addEventListener('gpsb:destroy', e => EV.push('-' + e.detail.id)), 0)`);
+  await page.eval(`GPSB.el('add').click()`);
+  await sleep(50);
+  const one = await page.eval(`JSON.stringify((() => { const c = GPSB.el('card-1'); return { inList: c?.parentElement === GPSB.el('list'), title: GPSB.el('card-1-title')?.textContent, bg: c && getComputedStyle(c).backgroundColor, cls: c?.className, pos: c && getComputedStyle(c).position, log: window.LOG }; })())`);
+  const o = JSON.parse(one);
+  check('spawn: Prefab.Instantiate event adds a styled copy to the target (layout group), behaviour started', o.inList && o.title === '' && o.bg === 'rgb(255, 0, 0)' && o.cls === 'card card-card-1' && o.pos === 'relative' && o.log?.join() === 'start card-1', one);
+  const two = await page.eval(`JSON.stringify((() => { const id = GPSB.instantiate('Card', { parent: 'list', index: 0, data: { title: 'Hi <b>' }, id: 'c-hi' }); let clash = ''; try { GPSB.instantiate('Card', { id: 'c-hi' }); } catch (e) { clash = e.message; } let missing = ''; try { GPSB.instantiate('Unused'); } catch (e) { missing = e.message; }
+    return { id, first: GPSB.el('list').firstElementChild?.dataset.gpsb, title: GPSB.el('c-hi-title')?.textContent, node: GPSB.node('c-hi-title')?.components[0].props.text, clash, missing }; })())`);
+  const t = JSON.parse(two);
+  check('spawn: GPSB.instantiate with data, index and an own id; a taken id and a prefab the page lacks throw', t.id === 'c-hi' && t.first === 'c-hi' && t.title === 'Hi <b>' && t.node === 'Hi &#60;b&#62;' && /taken/.test(t.clash) && /spawnable/.test(t.missing), two);
+  const bad = await page.eval(`JSON.stringify(['', 'a"]x', 'a b', 'a.b', '1x'].map(id => { try { GPSB.instantiate('Card', { id }); return 'ok'; } catch (e) { return /can't be used/.test(e.message) ? 'refused' : e.message; } }).concat(GPSB.destroy('nope'), GPSB.destroy('nope', { delay: 0 })))`);
+  check('spawn: own ids must be a letter then letters, digits, - or _; destroy of nothing -> false', bad === JSON.stringify(['refused', 'refused', 'refused', 'refused', 'refused', false, false]), bad);
+  await page.eval(`GPSB.el('c-hi-x').click()`);
+  await sleep(50);
+  const gone = await page.eval(`JSON.stringify({ el: !!GPSB.el('c-hi'), node: !!GPSB.node('c-hi'), kids: GPSB.node('list').children.map(c => c.id), log: LOG, ev: EV })`);
+  const g = JSON.parse(gone);
+  check('spawn: Node.Destroy inside the copy removes it (element, data), onDestroy, gpsb:destroy', !g.el && !g.node && g.kids.join() === 'card-1' && g.log.includes('destroy c-hi') && g.ev.join() === '+card-1:Card,+c-hi:Card,-c-hi', gone);
+  const toast = await page.eval(`(async () => { const id = GPSB.instantiate('Toast', { data: { what: 'it' } }); const t = GPSB.el(id).textContent.trim(); GPSB.destroy(id, { delay: 0.1 }); const still = !!GPSB.el(id); await new Promise(r => setTimeout(r, 250)); return JSON.stringify({ id, t, still, after: !!GPSB.el(id), onCanvas: GPSB.data.tree.children.length }); })()`);
+  const ts = JSON.parse(toast);
+  check('spawn: a spawnable prefab from code onto the canvas; destroy after a delay', ts.id === 'toast-1' && ts.t === 'Saved it' && ts.still && !ts.after && ts.onCanvas === 2, toast);
+  const eng = await page.eval(`(async () => { const { WebObject } = await import('./gpsb/engine.js'); const w = WebObject.instantiate('Card', { parent: WebObject.find('list'), data: { title: 'E' } }); const t = w.find('title')?.element?.textContent; w.destroy(); return JSON.stringify({ id: w.id, t, gone: !GPSB.el(w.id) }); })()`);
+  check('spawn: engine WebObject.instantiate / destroy', eng === JSON.stringify({ id: 'card-2', t: 'E', gone: true }), eng);
+  check('spawn: zero console errors', page.errors.length === 0, page.errors.join(' | '));
+
+  // editor: the event list offers Node.Destroy and Prefab.Instantiate (with a prefab picker); Play spawns, Stop clears
+  const ED = 4238, cfg = path.join(ROOT, '.tmp', 'e2e-config-spawn');
+  fs.rmSync(cfg, { recursive: true, force: true });
+  const ed = spawn(process.execPath, ['cli.js', 'serve', SP, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor server exited ${c}`))); });
+  page.errors.length = 0;
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('list')`, 8000);
+  await page.eval(`import('/editor/state.js').then(S => S.select('add'))`);
+  await page.until(`document.querySelector('.ev-call')`, 5000);
+  const ui = await page.eval(`JSON.stringify({ calls: [...document.querySelector('.ev-call').options].map(o => o.textContent), value: document.querySelector('.ev-call').value, prefabs: [...(document.querySelector('.ev-arg select')?.options ?? [])].map(o => o.value), arg: document.querySelector('.ev-arg select')?.value })`);
+  const u = JSON.parse(ui);
+  check('spawn: editor event list has Node.Destroy and Prefab.Instantiate with a prefab picker', u.calls.includes('Node.Destroy') && u.calls.includes('Prefab.Instantiate') && u.value === 'instantiate' && u.prefabs.join() === ',Card,Toast,Unused' && u.arg === 'Card', ui);
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(true))`);
+  const frame = `[...document.querySelectorAll('iframe[title=Preview]')].map(f => f.contentWindow).find(w => w?.GPSB?.unwire)`;
+  await page.until(`${frame} ? true : null`, 8000);
+  await page.eval(`${frame}.GPSB.el('add').click()`);
+  const played = await page.until(`${frame}?.GPSB.el('card-1') ? true : null`, 3000);
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(false))`);
+  await sleep(600);
+  const after = await page.eval(`(async () => { const S = await import('/editor/state.js'); return ![...document.querySelectorAll('iframe[title=Preview]')].some(f => f.contentDocument?.querySelector('[data-gpsb="card-1"]')) && !JSON.stringify(S.S.P.pages.index).includes('card-1'); })()`);
+  check('spawn: Play mode spawns from the event; Stop clears it and nothing reaches the page data', !!played && after === true, JSON.stringify({ played, after }));
+  // Stop undoes edits made while playing; Stop & Keep Edits keeps them (the button shows the count)
+  const tryEdit = (name) => page.eval(`import('/editor/state.js').then(S => { S.setPlaying(true); S.edit('Rename', () => { S.node('list').name = ${JSON.stringify(name)}; }); return JSON.stringify({ shown: !document.querySelector('[data-act=keep]').hidden, count: document.querySelector('[data-act=keep] span').textContent }); })`);
+  const k1 = JSON.parse(await tryEdit('Tried'));
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(false))`);
+  const reverted = await page.eval(`import('/editor/state.js').then(S => JSON.stringify({ name: S.node('list').name, hidden: document.querySelector('[data-act=keep]').hidden }))`);
+  await page.eval(`import('/editor/state.js').then(S => S.redo())`);
+  const redone = await page.eval(`import('/editor/state.js').then(S => S.node('list').name)`);
+  await page.eval(`import('/editor/state.js').then(S => S.undo())`);
+  await tryEdit('Kept');
+  await page.eval(`document.querySelector('[data-act=keep]').click()`);
+  const kept = await page.eval(`import('/editor/state.js').then(S => JSON.stringify({ name: S.node('list').name, playing: S.S.playing, dirty: S.S.dirty.has('pages/index.json') }))`);
+  check('spawn: Stop undoes edits made while playing (Redo brings them back); Stop & Keep Edits keeps them', k1.shown && k1.count === '1' && reverted === JSON.stringify({ name: 'list', hidden: true }) && redone === 'Tried' && kept === JSON.stringify({ name: 'Kept', playing: false, dirty: true }), JSON.stringify({ k1, reverted, redone, kept }));
+  // Stop goes back to the page as it was at Play start: an Undo while playing doesn't make it undo a step from before,
+  // and an edit made in Play never merges into the step before Play
+  const marks = await page.eval(`import('/editor/state.js').then(S => {
+    const ren = n => S.edit('Rename', () => { S.node('list').name = n; }, { merge: true });
+    ren('Before Play'); S.setPlaying(true); ren('During Play'); S.undo();
+    const count = S.playEditCount(); S.setPlaying(false); const a = S.node('list').name;
+    ren('Before Play 2'); S.setPlaying(true); ren('During Play 2'); S.setPlaying(false);
+    return JSON.stringify({ count, a, b: S.node('list').name }); })`);
+  check('spawn: Stop restores the page as at Play start (Undo used while playing; edits never merge across Play start)', marks === JSON.stringify({ count: 0, a: 'Before Play', b: 'Before Play 2' }), marks);
+  check('spawn: editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // ---- Shape and SVG: built, changed at runtime, created in the editor ----
 async function shapesSection(page) {
   const SH = path.join(ROOT, '.tmp/e2e-shapes'), SITE = 4226, ED = 4227, cfg = path.join(ROOT, '.tmp', 'e2e-config-shapes');
@@ -899,6 +1013,35 @@ async function markdownSection(page) {
     flow === JSON.stringify({ slugAfterTitle: 'first', dialog: true, before: 'first', after: 'first-renamed', redirects: '{"note/first":"note/first-renamed"}', draft: true, slug: 'new-item-4' })
       && renamed === '---\n# keep me\ntitle: First, renamed\ndate: 2026-01-02\nsummary: >\n  folded\n  text\n---\nThe body of First.\n' && !fs.existsSync(path.join(MD, 'content/notes/first.md')),
     JSON.stringify({ flow, renamed }));
+  // Undo of a Markdown item edit saves the file back; Content window edits made while playing survive Stop
+  const mdUndo = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+    S.editContent('content/notes', 'edit', items => { items.find(i => i.slug === 'second').title = 'EDITED'; }); await S.save(); await wait(200);
+    S.undo(); const dirty = S.S.dirty.has('content/notes'); await S.save(); await wait(200); return dirty;
+  })()`);
+  const undone = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8');
+  check('editor: Undo of a Markdown item edit marks it unsaved and saving writes the .md back', mdUndo === true && /title: "Second: saved"/.test(undone), JSON.stringify({ mdUndo, undone }));
+  const mdPlay = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+    S.setPlaying(true); S.editContent('content/notes', 'edit play', items => { items.find(i => i.slug === 'second').title = 'In Play'; });
+    const name = S.S.P.pages[S.S.page].name; S.edit('Rename', () => { S.S.P.pages[S.S.page].name = 'tried'; }); const count = S.playEditCount();
+    S.setPlaying(false); await S.save(); await wait(200);
+    return JSON.stringify({ count, page: S.S.P.pages[S.S.page].name === name, title: S.S.P.json['content/notes'].find(i => i.slug === 'second').title });
+  })()`);
+  const kept = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8');
+  check('editor: Stop undoes page edits made in Play but keeps Content window edits', mdPlay === JSON.stringify({ count: 1, page: true, title: 'In Play' }) && /title: "?In Play"?/.test(kept), JSON.stringify({ mdPlay, kept }));
+  // ...and Undo / Redo after Stop don't bring back the data as it was before Play
+  const mdHist = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), pg = () => S.S.P.pages[S.S.page];
+    const title = () => S.S.P.json['content/notes'].find(i => i.slug === 'second').title, at = () => pg().name + '|' + title();
+    const setTitle = t => S.editContent('content/notes', 'edit ' + t, items => { items.find(i => i.slug === 'second').title = t; });
+    const ren = n => S.edit('Rename ' + n, () => { pg().name = n; });
+    setTitle('PRE'); ren('PrePlay'); S.setPlaying(true); ren('InPlay'); setTitle('PLAY'); S.setPlaying(false);
+    const out = [at()];
+    S.redo(); out.push(at()); S.undo(); out.push(at()); S.undo(); out.push(at()); S.redo(); out.push(at());
+    return JSON.stringify(out);
+  })()`);
+  check('editor: after Stop keeps a Content edit, Redo brings back the page edit with it, Undo takes it out as its own step', mdHist === JSON.stringify(['PrePlay|PLAY', 'InPlay|PLAY', 'PrePlay|PLAY', 'PrePlay|PRE', 'PrePlay|PLAY']), mdHist);
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
@@ -1009,6 +1152,8 @@ async function chrome(W = 1440, H = 900) {
   ws.addEventListener('message', e => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+    // leaving an editor with unsaved changes after real input asks "Leave site?": leave (it would block the test)
+    if (m.method === 'Page.javascriptDialogOpening') { send('Page.handleJavaScriptDialog', { accept: true }); return; }
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error')
       page.errors.push('console.error: ' + m.params.args.map(a => a.value ?? a.description ?? '').join(' '));
     else if (m.method === 'Runtime.exceptionThrown') page.errors.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
@@ -1030,6 +1175,8 @@ async function chrome(W = 1440, H = 900) {
     await send('Page.navigate', { url });
     await Promise.race([loaded, sleep(10000)]);
   };
+  // a real mouse (pointer events with trusted coordinates): type mousePressed | mouseMoved | mouseReleased
+  page.mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   page.resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   page.until = async (expr, ms = 8000) => {
     for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) { const v = await page.eval(expr).catch(() => null); if (v) return v; }
@@ -1038,8 +1185,255 @@ async function chrome(W = 1440, H = 900) {
   return page;
 }
 
+// ease of use in the editor, on the landing template: where Add puts things and how they look, reordering laid-out
+// objects in the Scene, the Inspector's shortcuts for buttons, folded layout plumbing and grouped "set by" notes
+async function uxSection(page) {
+  const UX = path.join(ROOT, '.tmp/e2e-ux'), ED = 4239, cfg = path.join(ROOT, '.tmp', 'e2e-config-ux');
+  fs.rmSync(UX, { recursive: true, force: true });
+  spawnSync(process.execPath, ['cli.js', 'new', UX, '--template', 'landing'], { cwd: ROOT });
+  const ed = spawn(process.execPath, ['cli.js', 'serve', UX, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Footer')`, 8000);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000);
+  await sleep(500);
+  page.errors.length = 0;
+  // opening: the sections folded in the Hierarchy, a 1440x900 page whose width fills the Scene, remembered per project
+  const opening = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), H = document.querySelector('[data-panel=hierarchy]').innerText;
+    const f = [...document.querySelectorAll('iframe[title=Preview]')].find(f => f.contentWindow === S.S.previewWin), v = document.querySelector('.sc-view').getBoundingClientRect(), r = f.getBoundingClientRect();
+    return JSON.stringify({ res: S.S.resolution, sections: ['Header', 'Hero', 'Pricing', 'Footer'].every(n => H.includes(n)), folded: !H.includes('Eyebrow'), fill: r.width / v.width, top: r.top - v.top, zoom: document.querySelector('.sc-zoom').options[0].text });
+  })()`));
+  const actsShown = await page.eval(`getComputedStyle(document.querySelector('#status .acts')).display`);
+  check('ux: the status bar has no Open site / Show folder before a build', actsShown === 'none', actsShown);
+  check('ux: a project opens calmly: sections folded in the Hierarchy, 1440x900 (1280x720 on a small screen), the page width fitting the Scene', ['[1440,900]', '[1280,720]'].includes(JSON.stringify(opening.res)) && opening.sections && opening.folded && opening.fill > 0.85 && opening.fill <= 1 && opening.top < 60, JSON.stringify(opening));
+  await page.eval(`(document.querySelector('.sc-zoom').value = '1', document.querySelector('.sc-zoom').dispatchEvent(new Event('change')), 0)`);
+  await sleep(500);
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000); await sleep(500);
+  const zoomBack = await page.eval(`document.querySelector('.sc-zoom').options[0].text`);
+  check('ux: the Scene reopens at the zoom it was left at (per project)', zoomBack === '100%', zoomBack);
+  // Edit has Cut / Copy / Paste; the add menu is called Object; Build offers Open site / Show folder and says nothing about saving nothing
+  const menus = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    const bar = [...document.querySelectorAll('.menubar [data-menu]')].map(b => b.dataset.menu);
+    const eb = document.querySelector('.menubar [data-menu=Edit]'); eb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(100);
+    const edit = [...document.querySelectorAll('.menu > div')].map(x => x.textContent.trim());
+    eb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(100);
+    let logo; for (const [n] of S.walk(S.root())) if (!logo && n.name === 'Hero') logo = n;
+    const before = S.root().children.length; S.select(logo.id); S.emit('clip', 'copy'); await w(50); S.emit('clip', 'paste'); await w(300);
+    const pasted = S.root().children.length - before; S.undo();
+    const logs = []; S.on('log', e => logs.push(e.msg));
+    await S.save(); await S.build(); await w(300);
+    const acts = document.querySelector('#status .acts');
+    const site = await fetch('/preview/index.html').then(r => r.status);
+    return JSON.stringify({ bar, edit: ['Cut', 'Copy', 'Paste'].every(l => edit.some(x => x.startsWith(l))), pasted, saved0: logs.some(l => /Saved 0/.test(l)), acts: acts && !acts.hidden && acts.textContent, site });
+  })()`));
+  check('ux: Edit menu has Cut / Copy / Paste (they work); the add menu is "Object"; Build offers Open site / Show folder; no "Saved 0 file(s)"',
+    menus.bar.includes('Object') && !menus.bar.includes('WebObject') && menus.edit && menus.pasted === 1 && !menus.saved0 && /Open site.*Show folder/.test(menus.acts) && menus.site === 200, JSON.stringify(menus));
+  // a prefab's Inspector: Can be spawned from scripts (project.json spawnable)
+  const spawnUI = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.emit('asset-select', 'prefabs/Header.prefab.json'); await w(300);
+    const box = document.querySelector('.as-spawn input'); if (!box) return 'no checkbox';
+    box.click(); const on = JSON.stringify(S.S.P.project.spawnable); box.click();
+    return on + '|' + JSON.stringify(S.S.P.project.spawnable ?? null);
+  })()`);
+  check('ux: a prefab\'s Inspector has "Can be spawned from scripts" (project.json spawnable)', spawnUI === '["Header"]|null', spawnUI);
+  await page.eval(`import('/editor/state.js').then(S => { S.emit('asset-select', null); S.select([]); })`);
+  await sleep(200);
+  // Add with nothing selected: into the section in view (the Hero), never after the Footer; themed; shown
+  const add = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let revealed = null; S.on('reveal', id => { revealed = id; });
+    S.select([]); const t = S.create('Text');
+    S.select([]); const b = S.create('Button');
+    S.select([]); const p = S.create('Panel');
+    await w(600);
+    const last = S.root().children.at(-1).name;
+    return JSON.stringify({ tp: S.parentOf(t.id).name, bp: S.parentOf(b.id).name, last, text: t.components[0].props, label: b.children[0]?.components[0].props.text,
+      panel: p.components[0].props.color, revealed: revealed === p.id, shown: S.S.previewWin.GPSB.el(b.id)?.textContent.trim() });
+  })()`));
+  check('ux: Add with nothing selected goes into the section in view (its text column; a Button joins the button row; not after the Footer), is themed (the Lead next to it lends its look; $surface) and revealed',
+    add.tp === 'Intro' && add.bp === 'Buttons' && add.last === 'Footer' && add.text.textStyle === 'lead' && add.text.color === '$muted' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
+  // a sibling made the same way lends its look; Add Component > Button on an empty object brings a label
+  const twin = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js');
+    const g = S.root().children.find(c => c.name === 'Hero'), a = S.create('Text', g.id, { nest: true });
+    S.setProp(a.id, 'Text.color', '#ff0000');
+    const b = S.create('Text', g.id, { nest: true });
+    const e = S.create('Create Empty', g.id, { nest: true }); S.addComponent(e.id, 'Button');
+    return JSON.stringify({ color: b.components[0].props.color, label: S.node(e.id).children.map(c => c.components[0]?.props.text) });
+  })()`));
+  check('ux: a new object copies a same-kind sibling\'s look; Add Component > Button on an empty object adds a label', twin.color === '#ff0000' && JSON.stringify(twin.label) === '["Button"]', JSON.stringify(twin));
+  // drag a laid-out object in the Scene: it reorders (an insertion line shows where), in place of moving
+  await page.eval(`import('/editor/state.js').then(S => { S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); })`);
+  await sleep(800);
+  const ids = JSON.parse(await page.eval(`(async () => { const S = await import('/editor/state.js'); let g; for (const [n] of S.walk(S.root())) if (!g && n.name === 'Intro') g = n; S.select(g.id); S.emit('frame'); S.select(g.children[0].id); return JSON.stringify({ g: g.id, kids: g.children.map(c => c.id) }); })()`));
+  await sleep(300);
+  const box = id => page.eval(`(async () => { const S = await import('/editor/state.js'), f = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === S.S.previewWin), fr = f.getBoundingClientRect(), k = fr.width / f.offsetWidth, r = f.contentWindow.GPSB.el(${JSON.stringify(id)}).getBoundingClientRect(); return [fr.left + (r.left + r.width / 2) * k, fr.top + r.top * k, r.height * k]; })()`);
+  const [ax, ay, ah] = await box(ids.kids[0]), [, cy, ch] = await box(ids.kids[2]);
+  await page.mouse('mousePressed', ax, ay + ah / 2);
+  for (let i = 1; i <= 8; i++) await page.mouse('mouseMoved', ax, ay + ah / 2 + (cy + ch * 0.8 - ay - ah / 2) * i / 8);
+  await sleep(150);
+  const line = await page.eval(`!!document.querySelector('.sc-ov .ins') && !!document.querySelector('.sc-ov .drop')`);
+  await page.mouse('mouseReleased', ax, cy + ch * 0.8);
+  await sleep(300);
+  const order = await page.eval(`import('/editor/state.js').then(S => JSON.stringify(S.node(${JSON.stringify(ids.g)}).children.map(c => c.id)))`);
+  const want = JSON.stringify([ids.kids[1], ids.kids[2], ids.kids[0], ...ids.kids.slice(3)]);
+  check('ux: dragging an object a layout group places reorders it in the Scene (insertion line and group outline while dragging)', line && order === want, JSON.stringify({ line, order, want }));
+  // the Inspector: a button made of parts shows Label / Href / Colour / On Click first; layout plumbing starts folded;
+  // the notes of fields a parent layout or a text style sets are one line per section; Weight is greyed by a text style
+  const insp = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let b, t; for (const [n] of S.walk(S.root())) { if (!b && n.name === 'Get started') b = n; if (!t && n.name === 'Eyebrow') t = n; }
+    S.select(b.id); await w(400);
+    const I = document.querySelector('[data-panel=inspector]'), secs = () => [...I.querySelectorAll('.sec')].map(s => s.querySelector('.sec-t').textContent + (s.classList.contains('open') ? '+' : '-'));
+    const q0 = [...I.querySelectorAll('.sec')][0], first = { secs: secs(), quick: [...q0.querySelectorAll('.f-lab, .ev-head')].map(l => l.textContent.trim()) };
+    S.select(t.id); await w(400);
+    const sums = [...I.querySelectorAll('.in-drvsum')].map(x => x.textContent), notes = I.querySelectorAll('.in-driven:not([hidden])').length;
+    const weight = [...I.querySelectorAll('.f-lab')].find(l => l.textContent.trim() === 'Weight')?.parentElement.classList.contains('driven');
+    return JSON.stringify({ ...first, sums, notes, weight });
+  })()`));
+  check('ux: Inspector: a button\'s Label / Href / Colour / On Click first, layout plumbing folded, one "set by" line per section, Weight greyed by its text style',
+    insp.secs[0] === 'Button+' && ['Label', 'Href', 'Colour', 'On Click'].every(l => insp.quick.some(q => q.startsWith(l)))
+      && insp.secs.includes('Horizontal Layout Group-') && insp.secs.includes('Content Size Fitter-') && insp.secs.includes('Image+')
+      && insp.sums.some(x => /set by parent's Vertical Layout Group/.test(x)) && insp.sums.some(x => /Weight.*set by text style/.test(x)) && insp.weight === true, JSON.stringify(insp));
+  // round 2: the Link a quick section edits is one folded line ("edited above")
+  const linkFold = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n;
+    S.select(b.id); await w(300);
+    const s = [...document.querySelectorAll('[data-panel=inspector] .sec')].find(x => x.querySelector('.sec-t').textContent === 'Link');
+    return s ? (s.classList.contains('open') ? 'open' : 'folded') + '|' + (s.querySelector('.sec-hint')?.textContent ?? '') : 'none';
+  })()`);
+  check('ux: a button\'s Link component starts folded, marked "edited above" (no duplicate On Click)', linkFold === 'folded|edited above', linkFold);
+
+  // a click on a button's label selects the button; a second click gets the label; the Inspector says whose part it is
+  await page.eval(`import('/editor/state.js').then(S => { let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n; S.select([]); S.emit('reveal', b.id); })`);
+  await sleep(900);
+  const lab = JSON.parse(await page.eval(`(async () => { const S = await import('/editor/state.js'); let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n; const l = b.children[0]; const f = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === S.S.previewWin), fr = f.getBoundingClientRect(), k = fr.width / f.offsetWidth, r = f.contentWindow.GPSB.el(l.id).getBoundingClientRect(); S.select([]); return JSON.stringify({ b: b.id, l: l.id, x: fr.left + (r.left + r.width / 2) * k, y: fr.top + (r.top + r.height / 2) * k }); })()`));
+  const click = async () => { await page.mouse('mousePressed', lab.x, lab.y); await page.mouse('mouseReleased', lab.x, lab.y); await sleep(250); };
+  await click();
+  const first = await page.eval(`import('/editor/state.js').then(S => S.S.selection.join())`);
+  await sleep(400);
+  await click();
+  const second = await page.eval(`import('/editor/state.js').then(S => S.S.selection.join())`);
+  await sleep(300);
+  const part = await page.eval(`document.querySelector('[data-panel=inspector] .in-part')?.textContent ?? ''`);
+  check('ux: a click on a button\'s label selects the whole button; clicking again selects the label ("Part of button … Select")',
+    first === lab.b && second === lab.l && /Part of button Get started/.test(part), JSON.stringify({ first, second, want: [lab.b, lab.l], part }));
+
+  // prefab overrides: a blue bar in the Hierarchy, an Overrides (n) list with Apply / Revert per change, Apply undoable,
+  // the editor's own dialog (never the browser's confirm)
+  const pf = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    window.confirm = () => { throw new Error('native confirm'); };
+    const hdr = S.root().children.find(c => c.prefab === 'Header'); let logo, label;
+    for (const [n] of S.walk(hdr)) { if (n.name === 'Logo') logo = n; if (n.name === 'Label') label = n; }
+    S.setProp(logo.id, 'Text.text', 'Acme'); S.setProp(label.id, 'Text.text', 'Join');
+    S.select(logo.id); await w(300);
+    const bar = !!document.querySelector('.hier-tree .row.pfo[data-id="' + hdr.id + '"]');
+    const btn = [...document.querySelectorAll('.in-prefab .btn')].find(b => b.textContent.startsWith('Overrides')), btnText = btn?.textContent;
+    btn.click(); await w(150);
+    const items = [...document.querySelectorAll('.pf-ovr-it')].map(x => x.querySelector('.pf-ovr-n').textContent);
+    document.querySelector('.pf-ovr-it[data-key$="|Text.text"] .pf-ovr-app').click(); await w(200); // the first: Logo
+    const applied = JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"'), left = Object.keys(S.root().children.find(c => c.prefab === 'Header').prefabOverrides ?? {}).length;
+    S.undo(); await w(200);
+    const undone = !JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"') && Object.keys(S.root().children.find(c => c.prefab === 'Header').prefabOverrides ?? {}).length === 2;
+    S.redo(); await w(200);
+    const redone = JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"');
+    // Apply All through the editor's dialog
+    S.select(logo.id); await w(200);
+    [...document.querySelectorAll('.in-prefab .btn')].find(b => b.textContent.startsWith('Overrides')).click(); await w(150);
+    [...document.querySelectorAll('.pf-ovr-f .btn')].find(b => b.textContent === 'Apply All').click(); await w(150);
+    const dlg = document.querySelector('.prefs-overlay.ask')?.textContent ?? '';
+    document.querySelector('.ask-ok').click(); await w(200);
+    const all = JSON.stringify(S.S.P.prefabs.Header).includes('"Join"') && !S.root().children.find(c => c.prefab === 'Header').prefabOverrides;
+    const barGone = !document.querySelector('.hier-tree .row.pfo');
+    S.undo(); S.undo(); S.undo(); S.undo(); await w(200);
+    const clean = !JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"') && !JSON.stringify(S.S.P.prefabs.Header).includes('"Join"');
+    return JSON.stringify({ bar, btnText, items, applied, left, undone, redone, dlg: /Apply 1 change/.test(dlg), all, barGone, clean });
+  })()`));
+  check('ux: prefab overrides: blue bar on the instance, Overrides (2) with per-change Apply, Apply is undoable, Apply All asks in the editor\'s own dialog',
+    pf.bar && pf.btnText?.startsWith('Overrides (2)') && pf.items.length === 2 && pf.items.some(i => /Logo › Text.text "Acme"/.test(i)) && pf.applied && pf.left === 1
+      && pf.undone && pf.redone && pf.dlg && pf.all && pf.barGone && pf.clean, JSON.stringify(pf));
+
+  // a phone breakpoint: the page is not blown up past 100%; a greyed field shows the value that applies
+  const phone = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.setBreakpoint('Phone'); await w(1200);
+    const zoom = document.querySelector('.sc-zoom').options[0].text, res = S.S.resolution.join('x');
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Eyebrow') t = n;
+    S.select(t.id); await w(400);
+    const size = [...document.querySelectorAll('[data-panel=inspector] .f-lab')].find(l => l.textContent.trim() === 'Size')?.parentElement;
+    const eff = size?.querySelector('.in-eff')?.textContent, title = size?.title, hidden = size && getComputedStyle(size.querySelector('input')).color;
+    S.setBreakpoint(null); await w(800);
+    return JSON.stringify({ zoom, res, eff, title, hidden });
+  })()`));
+  check('ux: phone view fits at no more than 100%; a greyed Size shows only the value that applies, with its source (13 (text style eyebrow)); the stored one on hover',
+    parseInt(phone.zoom) <= 100 && /^\d+x/.test(phone.res) && +phone.res.split('x')[0] <= 600 && phone.eff === '13 (text style eyebrow)' && /13 \(text style eyebrow\) · stored value 24/.test(phone.title) && phone.hidden === 'rgba(0, 0, 0, 0)', JSON.stringify(phone));
+
+  // one-click animation effects: clip + keys + Animator (+ Canvas Group), one undo step
+  const fx = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Headline') t = n;
+    S.select(t.id); S.emit('show-tab', 'animation'); await w(300);
+    const btns = [...document.querySelectorAll('[data-fx]')].map(b => b.dataset.fx);
+    document.querySelector('[data-fx="Slide up"]').click(); await w(300);
+    const n = S.node(t.id), a = n.components.find(c => c.type === 'Animator')?.props, clip = S.S.P.clips[a?.clips?.[0]];
+    const out = { btns, playOn: a?.playOn, loop: clip?.loop, tracks: clip?.tracks.map(x => x.prop), cg: n.components.some(c => c.type === 'CanvasGroup'), panel: !!document.querySelector('.panel.anim [data-a=clip]') };
+    S.undo(); await w(200);
+    out.undone = !S.node(t.id).components.some(c => c.type === 'Animator' || c.type === 'CanvasGroup') && !Object.keys(S.S.P.clips).some(k => k.includes('Slide up'));
+    S.emit('show-tab', 'project');
+    return JSON.stringify(out);
+  })()`));
+  check('ux: Animation › Slide up makes the clip (alpha + position keys, no loop), a Canvas Group and an Animator that plays when visible, in one undo step',
+    fx.btns.join() === 'Fade in,Slide up,Zoom in,Pulse' && fx.playOn === 'visible' && fx.loop === false && fx.tracks.join() === 'CanvasGroup.alpha,rect.pos' && fx.cg && fx.panel && fx.undone, JSON.stringify(fx));
+
+  // Package Manager: what packages are, and a Featured list before searching
+  const pm = JSON.parse(await page.eval(`(async () => {
+    const P = await import('/editor/packages.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    P.openPackageManager('registry'); await w(200);
+    const out = { what: document.querySelector('.pm-what')?.textContent ?? '', featured: [...document.querySelectorAll('.pm-row .pm-name')].map(e => e.textContent), adds: document.querySelectorAll('.pm-row .pm-badge.adds').length };
+    document.querySelector('.pm-win .prefs-x').click();
+    return JSON.stringify(out);
+  })()`));
+  check('ux: Package Manager explains what packages are and starts the registry tab with a Featured list (with what each adds)',
+    /JavaScript libraries/.test(pm.what) && pm.featured.includes('canvas-confetti') && pm.featured.length >= 6 && pm.adds >= 6, JSON.stringify(pm));
+  check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
+
+  // writing posts (blog template): + New puts the cursor in Title; Maximize gives room; drafts are badged in the Scene
+  const BL = path.join(ROOT, '.tmp/e2e-ux-blog'), BED = 4240;
+  fs.rmSync(BL, { recursive: true, force: true });
+  spawnSync(process.execPath, ['cli.js', 'new', BL, '--template', 'blog'], { cwd: ROOT });
+  const bed = spawn(process.execPath, ['cli.js', 'serve', BL, '--port', String(BED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => bed.kill());
+  await new Promise((ok, err) => { bed.stdout.on('data', d => /editor:/.test(d) && ok()); bed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${BED}/editor/`);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000); await sleep(500);
+  page.errors.length = 0;
+  const posts = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.emit('show-tab', 'content'); await w(300);
+    const C = document.querySelector('.panel.cnt');
+    C.querySelector('.cnt-bar .cnt-btn').click(); await w(300); // + New
+    const focus = document.activeElement?.closest('.cnt-field')?.dataset.f;
+    C.querySelector('.cnt-big').click(); await w(100);
+    const big = C.classList.contains('cnt-max'), tall = C.querySelector('.cnt-field.long textarea')?.offsetHeight ?? 0;
+    C.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(100);
+    await w(800);
+    const badges = S.S.previewWin.document.querySelectorAll('[data-gpsb-draft]').length;
+    return JSON.stringify({ focus, big, tall: tall > 300, restored: !C.classList.contains('cnt-max'), badges });
+  })()`));
+  check('ux: posts: + New focuses Title, Maximize gives a tall Body (Escape restores), drafts carry a badge in the Scene',
+    posts.focus === 'title' && posts.big && posts.tall && posts.restored && posts.badges >= 1, JSON.stringify(posts));
+  check('ux: blog editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p), spawn: p => spawnSection(p), ux: p => uxSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);

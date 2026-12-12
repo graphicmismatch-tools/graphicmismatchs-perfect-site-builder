@@ -4,7 +4,7 @@ import { reanchor } from '/lib/rect.js';
 import { drivenBy } from '/lib/render.js';
 import { withDefaults } from '/lib/components.js';
 import { componentPath, clearOverride } from '/lib/node.js';
-import { h, nice, fmt, fmtSize, field, numInput, scrub, menu, popup, listNav, closePopup, accept, hidden } from '../fields.js';
+import { h, nice, fmt, fmtSize, field, numInput, scrub, menu, popup, listNav, closePopup, accept, hidden, ask } from '../fields.js';
 import { icon, compIcon } from '../icons.js';
 import { openCode, createScript, createComponent, validName, defaultLang } from '../files.js';
 import { openCropper } from '../crop.js';
@@ -30,8 +30,27 @@ export function mount(root) {
 
 const refresh = () => {
   live.forEach(u => u());
-  for (const s of el.querySelectorAll('.sec')) s.classList.toggle('has-ovr', !!s.querySelector('.sec-b .ovr'));
+  for (const s of el.querySelectorAll('.sec')) { s.classList.toggle('has-ovr', !!s.querySelector('.sec-b .ovr')); groupDriven(s); }
 };
+// Several fields of a section driven by the same thing: one line at the top of the section names them (with a link
+// to the parent's layout), instead of the same note under each
+function groupDriven(s) {
+  const body = s.querySelector(':scope > .sec-b'), groups = new Map();
+  for (const n of body.querySelectorAll('.in-driven')) { if (!groups.has(n.dataset.by)) groups.set(n.dataset.by, []); groups.get(n.dataset.by).push(n); }
+  const old = [...body.querySelectorAll(':scope > .in-drvsum')], lines = [];
+  const total = [...groups.values()].reduce((k, g) => k + g.length, 0);
+  for (const [by, notes] of groups) {
+    if (total < 2) { notes[0].hidden = false; continue; } // one note: it stays under its field
+    for (const n of notes) n.hidden = true;
+    const labs = notes.map(n => n.parentElement.querySelector('.f-lab, .rt-lab, .v-lab')?.textContent.trim()).filter(Boolean), pid = notes[0].dataset.parent;
+    const now = notes.length === 1 && notes[0].dataset.now ? ` (${notes[0].dataset.now} px now)` : '';
+    const line = h('div', { class: 'in-drvsum' }, `${labs.join(', ') || 'Some values'}: set by ${by}${now}`);
+    if (pid) line.append(' · ', h('a', { onclick: () => S.select(pid) }, 'Edit layout'));
+    lines.push(line);
+  }
+  const key = lines.map(l => l.textContent).join('|');
+  if (old.map(l => l.textContent).join('|') !== key) { old.forEach(l => l.remove()); body.prepend(...lines); }
+}
 
 // Rebuild only when what we show changes shape; otherwise values update in place.
 function nodeSig() {
@@ -96,13 +115,27 @@ function mark(row, id, paths, b) {
 // grey it out, disable it and say what drives it
 const drivenName = o => (o.textStyle ? `text style ${o.textStyle}` : o.parent ? `parent's ${nice(o.type)}` : nice(o.type));
 function driven(row, id, path) {
-  const note = h('div', { class: 'in-driven' });
+  const note = h('div', { class: 'in-driven' }), effEl = h('span', { class: 'in-eff' });
   live.push(() => {
     const n = S.view(id), p = S.parentOf(id), by = n ? drivenBy(n, p ? S.view(p.id) : null, S.ctx(), path) : null;
     row.classList.toggle('driven', !!by);
     // a driven size: what it is on the page now (the field keeps the stored value, which the fitter or layout replaces)
     const el = by && /^rect\.size\./.test(path) && S.S.previewWin?.GPSB?.el(id), now = el && Math.round(/\.(x|0)$/.test(path) ? el.offsetWidth : el.offsetHeight);
-    if (by) { note.textContent = `(affected by ${by.map(drivenName).join(', ')}${now ? `: ${now} px now` : ''})`; if (!note.isConnected) row.append(note); } else note.remove();
+    // the value that applies: the text style's, or the size on the page ('24 → 40 from text style h2')
+    const ts = by?.find(o => o.textStyle)?.textStyle, field = path.split('.').at(-1), tsv = ts ? S.ctx().tokens?.textStyles?.[ts]?.[field] : undefined;
+    const eff = tsv !== undefined ? tsv : now || null, stored = S.getProp(n ?? {}, path) ?? row.querySelector('input, select')?.value; // unset: the default the field shows
+    if (by) {
+      note.dataset.by = by.map(drivenName).join(', '); note.dataset.parent = by.some(o => o.parent) ? S.parentOf(id)?.id ?? '' : '';
+      note.dataset.now = now || '';
+      note.textContent = `(set by ${note.dataset.by}${now ? `: ${now} px now` : tsv !== undefined ? `: ${tsv}` : ''})`;
+      // only the value that applies, with where it comes from; the stored one (unused while driven) on hover
+      const src = now ? 'on the page' : drivenName(by.find(o => o.textStyle) ?? by[0]), show = v => (typeof v === 'object' ? JSON.stringify(v) : v);
+      row.title = eff != null ? `${eff}${now ? ' px' : ''} (${src})${stored != null ? ` · stored value ${show(stored)}, used when nothing sets it` : ''}` : '';
+      effEl.textContent = eff != null ? `${eff} (${src})` : '';
+      row.classList.toggle('has-eff', eff != null);
+      if (!note.isConnected) row.append(note);
+      if (eff != null && !effEl.isConnected) row.append(effEl); else if (eff == null) effEl.remove();
+    } else { note.remove(); effEl.remove(); row.title = ''; row.classList.remove('has-eff'); }
     for (const i of row.querySelectorAll('input, select, textarea, button')) { // only re-enable what this disabled
       if (by && !i.disabled) { i.disabled = true; i.dataset.driven = '1'; } else if (!by && i.dataset.driven) { i.disabled = false; delete i.dataset.driven; }
     }
@@ -135,6 +168,30 @@ const add = (parent, w, key, b) => {
 };
 
 // ---------- node mode ----------
+// Unity's Overrides dropdown: every change this instance makes to its prefab, each with Apply / Revert
+const shortVal = v => { const t = typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v) ?? String(v); return t.length > 28 ? t.slice(0, 27) + '…' : t; };
+export const applyAll = async inst => {
+  const n = Object.keys(inst.prefabOverrides ?? {}).length;
+  if (n && await ask('Apply to prefab', `Apply ${n} change${n > 1 ? 's' : ''} of "${inst.name}" to the prefab "${inst.prefab}"?\nEvery instance of it updates. Undo (Ctrl+Z) takes it back.`, { ok: 'Apply All' })) S.applyInstance(inst.id);
+};
+function overridesMenu(inst, anchor) {
+  const list = h('div', { class: 'pf-ovr-list' });
+  const p = popup(h('div', { class: 'pf-ovr' }, h('div', { class: 'pf-ovr-h' }, `${inst.name} changes from prefab ${inst.prefab}`), list,
+    h('div', { class: 'pf-ovr-f' },
+      h('button', { class: 'btn', onclick: () => { p.close(); S.revertInstance(inst.id); } }, 'Revert All'),
+      h('button', { class: 'btn primary', onclick: () => { p.close(); applyAll(inst); } }, 'Apply All'))), { anchor, cls: 'pf-ovr-pop' });
+  const fill = () => {
+    const items = S.instanceOverrides(inst.id);
+    if (!items.length) return p.close();
+    list.replaceChildren(...items.map(o => h('div', { class: 'pf-ovr-it', 'data-key': o.key },
+      h('span', { class: 'pf-ovr-n', title: `${o.name} › ${o.path}${o.bp ? ` (on ${o.bp})` : ''} = ${JSON.stringify(o.value)}`, onclick: () => S.select(o.node) },
+        h('b', {}, o.name), ` › ${o.path}${o.bp ? ` @${o.bp}` : ''} `, h('code', {}, shortVal(o.value))),
+      h('button', { class: 'btn pf-ovr-rev', title: 'Go back to the prefab value', onclick: () => { S.revertOverrideKey(inst.id, o.key); fill(); } }, 'Revert'),
+      h('button', { class: 'btn pf-ovr-app', title: 'Write this change into the prefab (every instance updates)', onclick: () => { S.applyInstance(inst.id, [o.key]); fill(); } }, 'Apply'))));
+  };
+  fill();
+}
+
 function renderNode() {
   const ids = sel(), n = S.S.P && S.active();
   if (!n) { el.append(h('div', { class: 'in-empty' }, S.S.P ? 'Select a node in the Hierarchy or an asset in the Project window.' : '')); return; }
@@ -160,28 +217,69 @@ function renderNode() {
   mark(head, n.id, 'active');
   const inst = S.instanceRoot(n.id);
   if (inst) { // Unity's prefab bar: what this belongs to + Open / Select / Apply / Revert / Unpack
-    const has = !!inst.prefabOverrides && Object.keys(inst.prefabOverrides).length > 0;
-    const btn = (label, title, fn, off = false) => h('button', { class: 'btn', title, disabled: off || null, onclick: fn }, label);
+    const count = Object.keys(inst.prefabOverrides ?? {}).length, has = count > 0;
+    const btn = (label, title, fn, off = false, cls = '') => h('button', { class: 'btn ' + cls, title, disabled: off || null, onclick: fn }, label);
     el.append(h('div', { class: 'in-prefab' + (inst._missing ? ' missing' : '') },
       h('span', { class: 'in-pf-l' }, inst._missing ? `Missing prefab ${inst.prefab}` : inst === n ? `Prefab ${inst.prefab}` : `Part of prefab ${inst.prefab} (${inst.name})`),
       btn('Open', 'Edit the prefab on its own; every instance updates', () => S.openPrefab(inst.prefab), !!inst._missing),
       inst !== n ? btn('Select', 'Select the instance root', () => S.select(inst.id)) : null,
-      btn('Apply', "Write this instance's overrides into the prefab (every instance updates)", () => confirm(`Apply this instance's changes to "${inst.prefab}"? Every instance updates (this can't be undone).`) && S.applyInstance(inst.id), !has),
-      btn('Revert', 'Drop all overrides of this instance', () => S.revertInstance(inst.id), !has),
+      btn(`Overrides (${count}) ▾`, has ? 'What this instance changes from the prefab: apply or revert each change, or all of them' : 'This instance is the same as the prefab', e => overridesMenu(inst, e.currentTarget), !has, 'in-pf-ovr' + (has ? ' on' : '')),
       btn('Unpack', 'Turn the instance into plain objects (no longer linked)', () => S.unpack(inst.id))));
+  }
+  if (ids.length === 1) { // a button's label or icon: say whose part it is, with a way back to the whole button
+    let g = null;
+    for (let p = S.parentOf(n.id); p && p !== S.root(); p = S.parentOf(p.id)) if (p.components?.some(c => c.type === 'Button' || c.type === 'Link')) g = p;
+    if (g) el.append(h('div', { class: 'in-part' }, h('span', {}, 'Part of button ', h('b', {}, g.name)),
+      h('button', { class: 'btn', title: 'Select the whole button (a click in the Scene picks it; click again to get to its parts)', onclick: () => S.select(g.id) }, 'Select')));
   }
   if (S.S.breakpoint) el.append(overridesRow(n.id));
   if (ids.length > 1) el.append(h('div', { class: 'in-multi' }, `${ids.length} objects selected · showing ${n.name}. RectTransform edits apply to all.`));
 
+  const quick = ids.length === 1 && quickSection(n);
+  if (quick) el.append(quick);
   el.append(isRoot
     ? section('rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'in-note' }, 'Some values driven by Canvas.'))
     : rectSection(ids, n));
 
-  n.components.forEach((c, ci) => el.append(compSection(n, c, ci)));
+  // layout plumbing (layout groups, fitters, Style) starts folded on objects that are more than a layout: the fields
+  // people change are in the other sections. Opening one keeps it open.
+  const main = n.components.some(c => !PLUMBING.has(c.type));
+  n.components.forEach((c, ci) => {
+    const s = compSection(n, c, ci);
+    if (main && PLUMBING.has(c.type) && fold[c.type] === undefined) s.classList.remove('open');
+    // the Link / Button the quick section above already edits: one folded line, so its fields aren't shown twice
+    if (quick && (c.type === 'Link' || c.type === 'Button')) {
+      if (fold[c.type] === undefined) s.classList.remove('open');
+      s.querySelector('.sec-t').after(h('span', { class: 'sec-hint', title: `${c.type === 'Link' ? 'Href, New Tab and On Click' : 'On Click'} are in the ${quick.querySelector('.sec-t').textContent} section at the top` }, 'edited above'));
+    }
+    el.append(s);
+  });
 
   const addBtn = h('button', { class: 'btn in-add' }, 'Add Component');
   addBtn.onclick = () => addComponentPopup(n, addBtn);
   el.append(h('div', { class: 'in-addwrap' }, addBtn));
+}
+
+const PLUMBING = new Set(['HorizontalLayoutGroup', 'VerticalLayoutGroup', 'GridLayoutGroup', 'ContentSizeFitter', 'LayoutElement', 'Style', 'AspectRatioFitter']);
+// What people change most on a button or link made of parts (an Image, a Link or Button, a label child): its label,
+// where it goes and its colour, in one place at the top
+function quickSection(n) {
+  const link = S.getComponent(n, 'Link'), btn = S.getComponent(n, 'Button');
+  if (!link && !btn) return null;
+  const own = S.getComponent(n, 'Text') ? n : null, kid = own ?? n.children?.find(c => S.getComponent(c, 'Text'));
+  const wrap = h('div'), at = (node, type, k, label) => {
+    const ci = node.components.findIndex(c => c.type === type), sc = S.def(type)?.props?.[k];
+    if (ci < 0 || !sc) return;
+    const b = pb([node.id], `${componentPath(node, ci)}.${k}`, sc.default);
+    add(wrap, field(sc, b, label), `q.${node.id}.${type}.${k}`, b);
+  };
+  if (kid) at(kid, 'Text', 'text', 'Label');
+  if (link) { at(n, 'Link', 'href', 'Href'); at(n, 'Link', 'newTab', 'New Tab'); }
+  if (S.getComponent(n, 'Image')) at(n, 'Image', 'color', 'Colour');
+  if (kid) at(kid, 'Text', 'color', 'Label Colour');
+  at(n, link ? 'Link' : 'Button', 'onClick', 'On Click');
+  const kind = btn || (kid && kid !== n && S.getComponent(n, 'Image')) ? 'Button' : 'Link'; // a link drawn as a button is one to the eye
+  return wrap.childElementCount ? section('quick', kind, compIcon(kind, S.def(kind)), null, wrap) : null;
 }
 
 function section(key, title, ic, onMenu, ...body) {
@@ -264,7 +362,9 @@ function rectSection(ids, n) {
   v2('Scale', 'rect.scale', 'rt-sc', sc01);
   fb(sub, { type: 'int', step: 1, help: 'Stacking order among siblings; higher draws on top. 0 = hierarchy order.' }, pb(ids, 'rect.zIndex', 0), 'Z Index', 'rt-z');
 
-  return section('rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'rt-top' }, btn, top), sub);
+  // in a layout group the layout places it: the section starts folded (opening it once keeps it open)
+  const lay = S.parentOf(id) && S.view(S.parentOf(id).id).components.some(c => S.def(c.type)?.childStyle) && !S.getComponent(S.view(id), 'LayoutElement')?.props?.ignoreLayout;
+  return section(lay ? 'rect-lay' : 'rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'rt-top' }, btn, top), sub);
 }
 
 // mini diagram: ax/ay = preset index per axis (-1 custom)
@@ -523,6 +623,13 @@ function renderAsset(p) {
     const uses = S.prefabUses(m.name);
     body.append(h('div', { class: 'as-kv' }, ...kv({ Instances: uses })));
     body.append(h('button', { class: 'btn', onclick: () => S.openPrefab(m.name) }, 'Open Prefab'), ' ', h('button', { class: 'btn', onclick: () => S.instantiate(m.name) }, 'Add to Page'));
+    // project.json spawnable: pages carry it for code that spawns it (GPSB.instantiate) without an event naming it
+    const list = () => (Array.isArray(S.S.P.project.spawnable) ? S.S.P.project.spawnable : []);
+    const spawn = h('input', { type: 'checkbox' });
+    spawn.checked = list().includes(m.name);
+    spawn.onchange = () => { const l = list().filter(x => x !== m.name); if (spawn.checked) l.push(m.name); S.setProjectSetting('spawnable', l.length ? l : undefined); };
+    body.append(h('label', { class: 'as-spawn', title: 'Adds it to "spawnable" in project.json: every page carries it (and the page script), so GPSB.instantiate can make copies. A Prefab.Instantiate event or a prefab field brings it to its page without this.' },
+      spawn, ' Can be spawned from scripts'));
     usage('Drag it into the Scene or Hierarchy to add an instance. Edits to the prefab show in every instance.');
   } else if (m.kind === 'folder' && p.startsWith('pages/')) {
     const n = Object.keys(S.S.P.pages).filter(x => x.startsWith(p.slice(6))).length;

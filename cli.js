@@ -20,6 +20,7 @@ import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import * as nodeModule from 'node:module';
+import { spawn as spawnProcess } from 'node:child_process';
 import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount, RUNTIME_OPTIONAL } from './lib/render.js';
 import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections, resolveRedirects } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
@@ -278,7 +279,7 @@ function projectTypes(P) {
     + `declare module './engine.js' {\n  interface ComponentTypes {\n${body}\n  }\n}\nexport {};\n`;
 }
 
-const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, runtime: P.project.runtime, ...extra });
+const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, runtime: P.project.runtime, prefabs: P.prefabs, spawnable: P.project.spawnable, ...extra });
 
 // The output folder is deleted before every build: refuse anything that is not a previous build or a fresh folder.
 // project.json `keep`: paths in the output folder that builds leave alone, gitignore-style: `name/` is a folder,
@@ -344,7 +345,6 @@ export async function build(root, out = path.join(root, 'dist')) {
     for (const [n] of walk(tree)) if (n._missing) warnings.push(`pages/${name}.json: ${n.name} uses ${n._missing === 'cycle' ? 'a prefab that contains itself' : 'a missing prefab'} (${n.prefab})`);
   }
   const audit = auditOf(P); // reported, never fatal
-  for (const f of audit.filter(f => f.rule === 'form-unconnected')) warnings.push(`pages/${f.page}.json › ${f.name}: the form isn't connected (Form › Form Id is empty), so it sends nothing`);
   await clearOut(out, keep); // the previous build
   await fsp.mkdir(path.join(out, 'gpsb'), { recursive: true });
   await fsp.copyFile(path.join(TOOL, 'lib', 'base.css'), path.join(out, 'gpsb', 'base.css'));
@@ -365,7 +365,7 @@ export async function build(root, out = path.join(root, 'dist')) {
   for (const name of Object.keys(P.pages)) {
     const f = feedOf(P, name, base, site, clean);
     if (!f) continue;
-    if (!site) { warnings.push(`pages/${name}.json: the RSS feed needs the project's Site URL (Project Settings)`); continue; }
+    if (!site) continue; // the Audit says so (feed-site-url)
     await fsp.mkdir(path.join(out, name), { recursive: true });
     await fsp.writeFile(path.join(out, f.href), f.xml);
     feeds.push({ title: f.title, href: f.href });
@@ -791,6 +791,14 @@ function serve(initial) {
         await fsp.mkdir(path.dirname(to), { recursive: true });
         await fsp.rename(from, to);
         return sendJSON(res, { ok: true });
+      }
+      if (p === '/api/reveal' && req.method === 'POST') { // Show folder: the built site in the system's file manager
+        if (!root) throw notOpen();
+        const dir = OUT ? path.resolve(OUT) : path.join(root, 'dist');
+        if (!fs.existsSync(dir)) return sendJSON(res, { ok: false, path: dir, error: 'not built yet' });
+        const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+        const ok = await new Promise(done => { try { const c = spawnProcess(cmd, [dir], { detached: true, stdio: 'ignore' }); c.on('error', () => done(false)); c.on('spawn', () => { c.unref(); done(true); }); } catch { done(false); } });
+        return sendJSON(res, { ok, path: dir });
       }
       if (p === '/api/build' && req.method === 'POST') { if (!root) throw notOpen(); return sendJSON(res, await build(root, OUT && path.resolve(OUT))); }
       if (p === '/api/events') { // file-change notifications (external edits -> editor reload)

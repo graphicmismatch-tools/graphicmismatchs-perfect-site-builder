@@ -16,7 +16,7 @@ keeps its CSS from leaking into the page and the page's CSS from leaking in.
 
 - **From the Inspector:** Add Component ▸ New Component, then type a name. gpsb creates `components/<Name>.html` from
   a template and attaches it to the selected object.
-- **From the Project panel:** + ▾ ▸ Component. Place it with WebObject ▸ *Name*, Add Component ▸ Custom Components ▸ *Name*, or
+- **From the Project panel:** + ▾ ▸ Component. Place it with Object ▸ *Name*, Add Component ▸ Custom Components ▸ *Name*, or
   by dragging it onto the Inspector.
 - **By hand:** create `components/<Name>.html` in the project folder.
 

@@ -22,8 +22,13 @@ export function mount(el) {
   const q = h('input', { class: 'cnt-q', type: 'search', placeholder: 'Search', spellcheck: 'false' });
   const add = h('button', { class: 'cnt-btn', title: 'Add an item' }, '+ New');
   const more = h('button', { class: 'cnt-btn', title: 'More' }, '⋯');
+  // room to write: the window over the editor, with a tall body field (Escape or the button again puts it back)
+  const big = h('button', { class: 'cnt-btn cnt-big', title: 'Maximize: write with the whole window (Esc restores)' }, '⤢ Maximize');
+  const setBig = on => { el.classList.toggle('cnt-max', on); big.textContent = on ? '⤡ Restore' : '⤢ Maximize'; };
+  big.onclick = () => setBig(!el.classList.contains('cnt-max'));
+  el.addEventListener('keydown', e => { if (e.key === 'Escape' && el.classList.contains('cnt-max') && !e.defaultPrevented) setBig(false); });
   const list = h('div', { class: 'cnt-list', tabindex: '0' }), form = h('div', { class: 'cnt-form' });
-  el.append(h('div', { class: 'cnt-bar' }, sel, q, add, h('span', { class: 'cnt-grow' }), more), h('div', { class: 'cnt-main' }, list, form));
+  el.append(h('div', { class: 'cnt-bar' }, sel, q, add, h('span', { class: 'cnt-grow' }), big, more), h('div', { class: 'cnt-main' }, list, form));
 
   let curKey = stored('Col'), cur = -1, formSig = '', widgets = [];
   // items made in this session and not saved yet (`<collection>|<slug>`): their slug follows their title. A saved
@@ -196,7 +201,7 @@ export function mount(el) {
     }
     return { row: row(f, ctl), update: upd };
   }
-  const row = (f, ctl) => h('label', { class: 'cnt-field' + (f.type === 'bool' ? ' inline' : '') },
+  const row = (f, ctl) => h('label', { class: 'cnt-field' + (f.type === 'bool' ? ' inline' : '') + (f.type === 'markdown' || f.type === 'text' ? ' long' : ''), 'data-f': f.name },
     h('span', { class: 'cnt-lab', title: `${f.name}: ${f.type}${f.help ? ` — ${f.help}` : ''}` }, f.label ?? nice(f.name), f.required ? h('i', {}, ' *') : null), ctl);
   function addFieldRow(c) {
     const name = h('input', { class: 'cnt-in', placeholder: 'new field name', spellcheck: 'false' });
@@ -226,8 +231,8 @@ export function mount(el) {
     change(c, 'New item', items => { items.push(it); });
     cur = col().items.length - 1;
     draw();
-    form.querySelector('.cnt-in')?.focus();
-    form.querySelector('.cnt-in')?.select?.();
+    const t = form.querySelector(`.cnt-field[data-f="${CSS.escape(tk)}"] .cnt-in`) ?? form.querySelector('.cnt-field .cnt-in'); // the title: what you type first
+    t?.focus(); t?.select?.();
   }
   function duplicate(c, i) {
     const copy = structuredClone(c.items[i]), tk = titleField(c);

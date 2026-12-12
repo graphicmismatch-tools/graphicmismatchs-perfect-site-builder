@@ -60,22 +60,40 @@ let lastEdit = { label: '', t: 0 };
 const nice = label => label.split(' ').map(t => { const names = t.split(',').map(id => node(id)?.name); return names.every(Boolean) ? '· ' + names.join(', ') : t; }).join(' ');
 // JSON assets edited in the Content window join the snapshots once touched (the rest of the project data never does)
 const touchedJSON = new Set();
+// prefabs changed from an instance (Apply) join them too, so Apply can be undone
+const touchedPrefabs = new Set();
 const snap = () => JSON.stringify({ page: S.page, prefab: S.prefabEdit?.name, tree: root(), clips: S.P.clips,
-  json: Object.fromEntries([...touchedJSON].map(f => [f, S.P.json[f] ?? null])) });
+  json: Object.fromEntries([...touchedJSON].map(f => [f, S.P.json[f] ?? null])),
+  prefabs: Object.fromEntries([...touchedPrefabs].map(n => [n, S.P.prefabs[n] ? collapsePrefabs(S.P.prefabs[n]) : null])) });
 function restore(json) {
   const s = JSON.parse(json), pageChanged = s.page !== S.page || s.prefab !== S.prefabEdit?.name;
   S.page = s.page; S.P.clips = s.clips;
+  let prefabsChanged = false;
+  for (const [n, v] of Object.entries(s.prefabs ?? {})) {
+    if (JSON.stringify(S.P.prefabs[n] ? collapsePrefabs(S.P.prefabs[n]) : null) === JSON.stringify(v)) continue;
+    if (v) S.P.prefabs[n] = v; else delete S.P.prefabs[n];
+    S.dirty.add(`prefabs/${n}.prefab.json`); prefabsChanged = true;
+  }
   if (s.prefab) { S.prefabEdit = { name: s.prefab, tree: s.tree }; S.P.prefabs[s.prefab] = s.tree.children[0]; }
   else { S.prefabEdit = null; S.P.pages[s.page] = s.tree; }
   S.dirty.add(fileOfRoot());
   for (const k of Object.keys(s.clips)) S.dirty.add(`animations/${k}.anim.json`);
-  for (const [f, v] of Object.entries(s.json ?? {})) if (JSON.stringify(S.P.json[f] ?? null) !== JSON.stringify(v)) { S.P.json[f] = v; S.dirty.add(`assets/${f}`); }
+  for (const [f, v] of Object.entries(s.json ?? {})) if (JSON.stringify(S.P.json[f] ?? null) !== JSON.stringify(v)) { S.P.json[f] = v; S.dirty.add(dataKey(f)); }
+  if (prefabsChanged) { refreshInstances(); emit('assets'); }
   S.selection = S.selection.filter(id => node(id));
   if (pageChanged) emit('page');
   emit('structure'); emit('anim'); emit('selection'); emit('content', 'undo');
 }
-export function undo() { if (!undoStack.length) return; const e = undoStack.pop(); redoStack.push({ label: e.label, snap: snap() }); restore(e.snap); }
-export function redo() { if (!redoStack.length) return; const e = redoStack.pop(); undoStack.push({ label: e.label, snap: snap() }); restore(e.snap); }
+export function undo() {
+  if (!undoStack.length) return;
+  const e = undoStack.pop(); redoStack.push({ ...e, snap: snap() }); restore(e.snap);
+  if (S.playing) { playMark = Math.min(playMark, undoStack.length); emit('play-edit'); } // undoing past Play start: those stay undone
+}
+export function redo() {
+  if (!redoStack.length) return;
+  const e = redoStack.pop(); undoStack.push({ ...e, snap: snap() }); restore(e.snap);
+  if (S.playing) emit('play-edit');
+}
 // Edit > Undo History: labels, newest first; jump(-n) undoes n steps, jump(n) redoes n
 export const history = () => ({ undo: undoStack.map(e => e.label).reverse(), redo: redoStack.map(e => e.label).reverse() });
 export function jump(n) { for (let i = 0; i < Math.abs(n); i++) n < 0 ? undo() : redo(); }
@@ -85,15 +103,16 @@ const fileOfRoot = () => (S.prefabEdit ? `prefabs/${S.prefabEdit.name}.prefab.js
 
 // Wrap every mutation. kind: 'structure' (preview rebuild) | 'props' (patch nodes `ids`) | 'anim'.
 // merge: consecutive edits with the same label within 1s share one undo step (drags, typing).
-export function edit(label, fn, { kind = 'structure', ids = [], merge = false, files } = {}) {
+export function edit(label, fn, { kind = 'structure', ids = [], merge = false, files, content } = {}) {
   const now = performance.now();
   // labels with '#' are unique per gesture (e.g. 'size#12'): merge regardless of pauses
-  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap() }); if (undoStack.length > 200) undoStack.shift(); }
+  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap(), ...(content ? { content } : {}) }); if (undoStack.length > 200) { undoStack.shift(); if (playMark > 0) playMark--; } }
   redoStack.length = 0;
   lastEdit = { label, t: now };
   fn();
   for (const f of files ?? [fileOfRoot()]) S.dirty.add(f);
   emit(kind, ids);
+  if (S.playing) emit('play-edit'); // the toolbar's Stop & Keep Edits shows how many
 }
 
 // Change a JSON asset (the Content window): fn(data) mutates it in place, or returns a replacement. One undo step
@@ -103,7 +122,7 @@ export const isMarkdown = file => S.P.content?.[file] !== undefined;
 const dataKey = file => (isMarkdown(file) ? file : `assets/${file}`);
 export function editContent(file, label, fn, { merge = false } = {}) {
   touchedJSON.add(file); // before the snapshot, so undo has the data as it was
-  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [dataKey(file)], merge });
+  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [dataKey(file)], merge, content: [file] });
   emit('content');
 }
 
@@ -276,7 +295,7 @@ function scrollbar(name, vertical, r) {
   bar.children.push(area);
   return bar;
 }
-// WebObject > UI menu. Each returns a node.
+// Object menu. Each returns a node.
 export const PRESETS = {
   'Create Empty': () => newNode('WebObject'),
   Panel: () => Object.assign(newNode('Panel', [{ type: 'Image', props: { color: '#ffffffc0' } }]), { rect: rect(stretch) }),
@@ -330,7 +349,7 @@ export const PRESETS = {
     r.children.push(Object.assign(newNode('Item', [{ type: 'Text', props: { text: '{{index}}: {{item}}' } }]), { rect: rect({ size: [300, 30] }) }));
     return r;
   },
-  // built-in widgets (lib/widgets.js) and a ready-to-use contact form: WebObject > UI > Widgets
+  // built-in widgets (lib/widgets.js) and a ready-to-use contact form: Object > Widgets
   Icon: () => Object.assign(newNode('Icon', [{ type: 'Icon', props: {} }]), { rect: rect({ size: [32, 32] }) }),
   Divider: () => Object.assign(newNode('Divider', [{ type: 'Divider', props: {} }]), { rect: rect({ size: [400, 16] }) }),
   Marquee: () => Object.assign(newNode('Marquee', [{ type: 'Marquee', props: {} }]), { rect: rect({ anchorMin: [0, 0.5], anchorMax: [1, 0.5], size: [0, 48] }) }),
@@ -376,13 +395,13 @@ export const PRESETS = {
     f.components[0].props.message = msg.id;
     return f;
   },
-  // vector shapes (lib/shapes.js): WebObject > UI > Shapes
+  // vector shapes (lib/shapes.js): Object > Shapes
   ...Object.fromEntries([['Rectangle', 'rectangle', [160, 100], { radius: 8 }], ['Ellipse', 'ellipse', [120, 120]], ['Triangle', 'triangle', [120, 104]], ['Polygon', 'polygon', [120, 120]],
     ['Star', 'star', [120, 120], { fill: '#ffb400' }], ['Arrow', 'arrow', [160, 80]], ['Line', 'line', [200, 20], { strokeWidth: 3, stroke: '#1a1a1a' }]]
     .map(([name, shape, size, props = {}]) => [name, () => Object.assign(newNode(name, [{ type: 'Shape', props: { shape, ...props } }]), { rect: rect({ size }) })])),
   'SVG Image': () => Object.assign(newNode('SVG', [{ type: 'SVG', props: {} }]), { rect: rect({ size: [120, 120] }) }),
 };
-// presets shown in a submenu instead of the top level of WebObject > UI
+// presets shown in a submenu instead of the top level of the Object menu
 export const PRESET_GROUPS = { Shapes: ['Rectangle', 'Ellipse', 'Triangle', 'Polygon', 'Star', 'Arrow', 'Line', 'SVG Image'], Widgets: ['Icon', 'Divider', 'Marquee', 'Countdown', 'Navigation Menu', 'Social Links', 'Carousel', 'Tabs', 'Accordion', 'Modal', 'Gallery', 'Video Embed', 'Map', 'Contact Form'] };
 
 // a section from the library (lib/sections.js) after the selected section of the page, or at its end. Sections use
@@ -465,13 +484,48 @@ export function revertPrefabOverride(id, path) {
   const key = overrideKey(inst.id, id, path, S.breakpoint && path !== 'name' ? S.breakpoint : null);
   edit(`Revert ${path}`, () => { for (const k of Object.keys(o)) if (k === key || k.startsWith(key + '.') || key.startsWith(k + '.')) delete o[k]; expandPrefabs(root(), S.P.prefabs); });
 }
-export function applyInstance(id) {
+// the overrides of an instance as a list: { key, node (id), name (node name), path, bp, value }
+export function instanceOverrides(id) {
+  const inst = instanceRoot(id);
+  return Object.entries(inst?.prefabOverrides ?? {}).map(([key, value]) => {
+    const [suffix, ...rest] = key.split('|'), bp = rest[0]?.startsWith('@') ? rest.shift().slice(1) : null, nid = suffix ? `${inst.id}-${suffix}` : inst.id;
+    return { key, node: nid, name: node(nid)?.name ?? '(removed)', path: rest.join('|'), bp, value };
+  });
+}
+// does this node (or, with deep, anything under it) carry an instance override?
+export function hasOverrides(id, deep = false) {
+  const inst = instanceRoot(id), o = inst?.prefabOverrides;
+  if (!o) return false;
+  const suffix = id === inst.id ? '' : id.slice(inst.id.length + 1);
+  return Object.keys(o).some(k => { const s = k.split('|')[0]; return s === suffix || (deep && (suffix === '' || s.startsWith(suffix + '-'))); });
+}
+export function revertOverrideKey(id, key) {
+  const inst = instanceRoot(id), o = inst?.prefabOverrides;
+  if (!o || !(key in o)) return;
+  edit('Revert Override', () => { delete o[key]; if (!Object.keys(o).length) delete inst.prefabOverrides; expandPrefabs(root(), S.P.prefabs); });
+}
+// Apply to Prefab: all of an instance's overrides (keys omitted) or just some. One undo step: the prefab is in the snapshot
+export function applyInstance(id, keys) {
   const inst = instanceRoot(id), src = inst && S.P.prefabs[inst.prefab];
   if (!src) return;
-  const name = inst.prefab;
-  S.P.prefabs[name] = bakeInstance(clone(inst), src);
-  edit('Apply to Prefab ' + name, () => { delete inst.prefabOverrides; refreshInstances(); }, { files: [fileOfRoot(), `prefabs/${name}.prefab.json`] });
-  log(`Applied "${inst.name}" to prefab ${name}: every instance updated`);
+  const name = inst.prefab, all = inst.prefabOverrides ?? {};
+  keys = keys ?? Object.keys(all);
+  let baked;
+  if (keys.length === Object.keys(all).length) baked = bakeInstance(clone(inst), src);
+  else { // an instance with only those overrides, baked
+    const tmp = collapsePrefabs(inst);
+    tmp.prefabOverrides = Object.fromEntries(keys.filter(k => k in all).map(k => [k, clone(all[k])]));
+    baked = bakeInstance(expandPrefabs(tmp, S.P.prefabs), src);
+  }
+  touchedPrefabs.add(name); // before the snapshot
+  edit('Apply to Prefab ' + name, () => {
+    S.P.prefabs[name] = baked;
+    for (const k of keys) delete all[k];
+    if (!Object.keys(all).length) delete inst.prefabOverrides;
+    refreshInstances();
+  }, { files: [fileOfRoot(), `prefabs/${name}.prefab.json`] });
+  emit('assets');
+  log(keys.length === 1 ? `Applied one change of "${inst.name}" to prefab ${name}` : `Applied "${inst.name}" to prefab ${name}: every instance updated`);
 }
 export function unpack(id) {
   const inst = instanceRoot(id);
@@ -534,16 +588,71 @@ const LEAF = new Set(['Text', 'Button', 'Link', 'InputField', 'Dropdown', 'Toggl
 export const isLeaf = n => !!n?.components?.some(c => LEAF.has(c.type));
 const hasLayout = n => !!n?.components?.some(c => def(c.type)?.childStyle);
 // preset: a PRESETS name or a node. parentId: where it was asked for (usually the selection).
+// A page of stacked sections (a laid-out canvas): with nothing selected, a new object goes into the section in view
+// (not the header, nav or footer; else the last section before the footer) instead of after the footer.
+const BAR = /^(header|footer|nav)$/;
+const isBar = n => BAR.test(getComponent(n, 'Element')?.props?.tag ?? '') || /^(header|footer|nav(igation)?( bar)?|top bar|site header|site footer)$/i.test(n.name ?? '');
+function placeFor() {
+  const r = root(), kids = r.children;
+  if (stageRoot() || !hasLayout(r) || !kids.length) return null;
+  const seen = node(S.hooks.inView?.()), foot = kids.findIndex(c => isBar(c) && /footer/i.test((getComponent(c, 'Element')?.props?.tag ?? '') + c.name));
+  if (seen && !isBar(seen) && !isLeaf(seen)) return { parent: contentOf(seen).id };
+  const body = kids.slice(0, foot < 0 ? kids.length : foot).filter(c => !isBar(c) && !isLeaf(c)).at(-1);
+  return body ? { parent: contentOf(body).id } : foot >= 0 ? { parent: r.id, at: foot } : null;
+}
+// where a section's content flows: the layout group in it (the section included) holding the most texts, images and
+// buttons directly, e.g. a hero's copy column rather than the hero, which only stacks that column and its picture.
+// A new object lands after the last line of it, not under the picture at the section's edge. A tie keeps the outer one.
+function contentOf(sec) {
+  const content = c => !c.children?.length && (isLeaf(c) || c.components?.some(x => x.type === 'Image')) || isLeaf(c);
+  let best = hasLayout(sec) ? sec : null, most = best ? sec.children.filter(content).length : 0;
+  for (const [x] of walk(sec)) {
+    if (x === sec || x._inst || !hasLayout(x)) continue;
+    const k = x.children.filter(content).length;
+    if (k > most) { best = x; most = k; } // walk is depth-first: a tie keeps the outer one
+  }
+  return best ?? sec;
+}
+// the theme's colours and text styles for new objects, and the look of a sibling made the same way
+function themed(n, p) {
+  const t = S.P.project.tokens ?? {}, col = k => (t.colors?.[k] ? '$' + k : null), ts = k => (t.textStyles?.[k] ? k : null);
+  const text = getComponent(n, 'Text')?.props, img = n.components?.[0]?.type === 'Image' && n.components[0].props;
+  if (text && n.components[0].type === 'Text' && !n.children?.length) {
+    if (ts('body') && !text.textStyle) { text.textStyle = 'body'; delete text.size; delete text.lineHeight; }
+    if (col('text') && !text.color) text.color = col('text');
+  }
+  if (img && n.name === 'Panel' && col('surface')) img.color = col('surface');
+  // a sibling made of the same components: copy its look (colours, text style, font, size, corners)
+  const kinds = x => (x.components ?? []).map(c => c.type).join();
+  const twin = p?.children?.findLast?.(c => c !== n && kinds(c) === kinds(n));
+  if (twin) {
+    const LOOK = ['color', 'textStyle', 'font', 'size', 'weight', 'lineHeight', 'letterSpacing', 'radius', 'align'];
+    n.components.forEach((c, i) => { const o = twin.components[i]?.props ?? {}; for (const k of LOOK) if (o[k] !== undefined) c.props[k] = clone(o[k]); });
+    const lab = n.children?.[0], tl = twin.children?.[0];
+    if (lab && tl && kinds(lab) === kinds(tl)) lab.components.forEach((c, i) => { const o = tl.components[i]?.props ?? {}; for (const k of LOOK) if (o[k] !== undefined) c.props[k] = clone(o[k]); });
+  }
+  return n;
+}
 export function create(preset, parentId, { nest = false } = {}) {
   const n = typeof preset === 'string' ? PRESETS[preset]() : preset;
   let p = node(parentId) ?? root(), at;
+  const auto = parentId == null && !nest && placeFor();
+  if (auto) { p = node(auto.parent); at = auto.at; }
+  // a new Button or Link joins the row of buttons already there (a hero's call-to-action row), not alone under it
+  if (auto && (preset === 'Button' || preset === 'Link')) {
+    const row = p.children.find(c => !c._inst && getComponent(c, 'HorizontalLayoutGroup') && c.children.some(x => getComponent(x, 'Button') || getComponent(x, 'Link')));
+    if (row) { p = row; at = undefined; }
+  }
   if (!nest) while (p !== root() && isLeaf(p) && parentOf(p.id)) { const q = parentOf(p.id); at = q.children.indexOf(p) + 1; p = q; }
   // in a free (non-layout) parent, don't stack on top of a sibling at the same spot: step down and right
   if (!hasLayout(p) && n.rect) {
     const same = r => r && JSON.stringify([r.anchorMin, r.anchorMax, r.pos]) === JSON.stringify([n.rect.anchorMin, n.rect.anchorMax, n.rect.pos]);
     for (let i = 0; i < 50 && p.children.some(c => same(c.rect)); i++) n.rect.pos = [n.rect.pos[0] + 24, n.rect.pos[1] + 24];
   }
-  return addNode(n, p.id, at);
+  if (typeof preset === 'string') themed(n, p);
+  const made = addNode(n, p.id, at);
+  if (made) emit('reveal', made.id);
+  return made;
 }
 
 export function deleteNodes(ids = S.selection) {
@@ -595,13 +704,49 @@ export function reparent(id, newParentId, index) {
   });
 }
 
+// ---------- one-click animation effects ----------
+// A clip, its keys and an Animator that plays it, in one undo step. Entrances play once when the object scrolls into
+// view; Pulse plays on hover.
+const OUT = [0.16, 1, 0.3, 1];
+export const EFFECTS = {
+  'Fade in': { playOn: 'visible', alpha: true, length: 0.6, tracks: () => [] },
+  'Slide up': { playOn: 'visible', alpha: true, length: 0.7, tracks: n => [{ path: '', prop: 'rect.pos', keys: [{ t: 0, v: [n.rect.pos[0], n.rect.pos[1] + 40], ease: OUT }, { t: 0.7, v: [...n.rect.pos] }] }] },
+  'Zoom in': { playOn: 'visible', alpha: true, length: 0.5, tracks: () => [{ path: '', prop: 'rect.scale', keys: [{ t: 0, v: [0.9, 0.9], ease: OUT }, { t: 0.5, v: [1, 1] }] }] },
+  'Pulse': { playOn: 'hover', length: 0.45, tracks: () => [{ path: '', prop: 'rect.scale', keys: [{ t: 0, v: [1, 1], ease: 'ease-out' }, { t: 0.15, v: [1.06, 1.06], ease: 'ease-in-out' }, { t: 0.45, v: [1, 1] }] }] },
+};
+export function addEffect(id, effect) {
+  const n = node(id), fx = EFFECTS[effect];
+  if (!n || !fx || n === root() || structureLocked(id)) return null;
+  let name = `${n.name} ${effect}`.replace(/[^\w\- ]+/g, '').trim();
+  for (let i = 1, b = name; S.P.clips[name]; i++) name = `${b} ${i}`;
+  const tracks = fx.tracks(n);
+  if (fx.alpha) tracks.unshift({ path: '', prop: 'CanvasGroup.alpha', keys: [{ t: 0, v: 0, ease: 'ease-out' }, { t: Math.min(0.6, fx.length), v: 1 }] });
+  let note = '';
+  edit(`Add Effect ${effect}`, () => {
+    S.P.clips[name] = { name, length: fx.length, loop: false, fps: 60, tracks, events: [] };
+    if (fx.alpha && !getComponent(n, 'CanvasGroup')) n.components.push({ type: 'CanvasGroup', props: withDefaults(def('CanvasGroup'), {}) });
+    let a = getComponent(n, 'Animator');
+    if (!a) n.components.push(a = { type: 'Animator', props: withDefaults(def('Animator'), {}) });
+    a.props ??= {};
+    if (a.props.clips?.length) note = ` (the Animator plays its first clip, ${a.props.clips[0]}: move ${name} to the top of its Clips to use it)`;
+    else a.props.playOn = fx.playOn;
+    a.props.clips = [...(a.props.clips ?? []), name];
+  }, { files: [fileOfRoot(), `animations/${name}.anim.json`] });
+  Object.assign(S.anim, { animatorId: n.id, clip: name, time: 0 });
+  emit('anim');
+  log(`Added the ${effect} effect to ${n.name}: it plays ${fx.playOn === 'hover' ? 'on hover' : 'when it scrolls into view'}${note}`);
+  return name;
+}
+
 export function addComponent(id, type) {
   const d = def(type);
   if (!d) return log(`Unknown component ${type}`, 'error');
   const n = node(id);
   if (structureLocked(id, true)) return;
   if (getComponent(n, type) && !type.startsWith('behaviour:')) return log(`${n.name} already has ${type}`, 'warn');
-  edit('Add ' + type, () => n.components.push({ type, props: withDefaults(d, {}) }));
+  // a Button on an object with nothing to show gets a label, as Object > Button has
+  const label = type === 'Button' && !n.children.length && !getComponent(n, 'Text') && PRESETS.Button().children[0];
+  edit('Add ' + type, () => { n.components.push({ type, props: withDefaults(d, {}) }); if (label) n.children.push(label); });
 }
 export function removeComponent(id, i) { if (structureLocked(id, true)) return; changeComponents(id, 'Remove component', c => c.splice(i, 1)); }
 export function moveComponent(id, i, to) { if (structureLocked(id, true)) return; changeComponents(id, 'Move component', c => c.splice(to, 0, c.splice(i, 1)[0])); }
@@ -733,7 +878,7 @@ const ver = f => f.size.toString(36) + Math.floor(f.mtime ?? 0).toString(36);
 const assetVersions = () => Object.fromEntries((S.P.assets ?? []).map(a => [a.path, ver(a)]));
 const extensionVersions = () => Object.fromEntries(Object.entries(S.P.extensions ?? {}).map(([n, e]) => [n, ver(e)]));
 const collections = () => Object.keys(S.P.pages).filter(n => getComponent(S.P.pages[n], 'Canvas')?.props?.collection);
-export const ctx = extra => makeCtx({ importMap: S.P.importMap, pages: Object.keys(S.P.pages), collections: collections(), customs: S.P.components, behaviours: S.behaviourMeta, json: S.P.json, text: S.P.text, clips: S.P.clips, breakpoints: breakpoints(), assetVersions: assetVersions(), extensionVersions: extensionVersions(), inject: S.P.project.inject, tokens: S.P.project.tokens, ...extra });
+export const ctx = extra => makeCtx({ importMap: S.P.importMap, pages: Object.keys(S.P.pages), collections: collections(), customs: S.P.components, behaviours: S.behaviourMeta, json: S.P.json, text: S.P.text, clips: S.P.clips, breakpoints: breakpoints(), assetVersions: assetVersions(), extensionVersions: extensionVersions(), inject: S.P.project.inject, tokens: S.P.project.tokens, prefabs: S.P.prefabs, spawnable: S.P.project.spawnable, ...extra });
 // editor=true: behaviours/animators don't auto-run (Scene). Play mode passes editor=false.
 // Absolute <base>: Chrome's srcdoc preload scanner resolves a relative one against the editor URL.
 // collection (template) pages preview one item: [{ slug, item, index }] / the previewed one's scope
@@ -744,7 +889,38 @@ export const previewHTML = (editor = !S.playing) =>
   renderDocument(root(), ctx({ editor, base: location.origin + '/project/', currentPage: S.page, ...languageOptions(S.P.project, S.P.json, editLanguage() || undefined) }), { name: S.page, cssHref: null, scope: previewScope() }).html;
 export const generatedCode = () => renderDocument(root(), ctx({ currentPage: S.page }), { name: S.page, scope: previewScope() }); // { html, css } as built (the build versions assets by content hash)
 
-export function setPlaying(on) { S.playing = on; emit('play'); }
+// Play mode. Stop undoes the edits you made while playing (as Unity does), so trying things out leaves the project
+// as it was; Edit › Redo brings them back. keep: Stop & Keep Edits leaves them in place (unsaved, undoable as usual).
+// The undo steps above playMark were made while playing. Content window edits (posts, data files) are kept, as
+// Unity keeps asset edits: Stop puts their data back after undoing.
+let playMark = 0;
+export const playEditCount = () => (S.playing ? undoStack.slice(playMark).filter(e => !e.content).length : 0);
+export function setPlaying(on, { keep = false } = {}) {
+  const stopping = !on && S.playing, n = stopping && !keep ? playEditCount() : 0;
+  if (on && !S.playing) playMark = undoStack.length;
+  lastEdit = { label: '', t: 0 }; // an edit never merges across Play start or Stop
+  if (stopping && !keep && undoStack.length > playMark) {
+    const files = new Set(undoStack.slice(playMark).filter(e => e.content).flatMap(e => e.content));
+    const kept = [...files].map(f => [f, JSON.stringify(S.P.json[f] ?? null)]);
+    while (undoStack.length > playMark) undo();
+    // put the kept data back as one undo step of its own (Undo takes it back out), and into the Redo snapshots, so
+    // redoing the page edits doesn't bring back the data as it was before
+    const back = kept.filter(([f, v]) => JSON.stringify(S.P.json[f] ?? null) !== v);
+    if (back.length) {
+      undoStack.push({ label: 'Keep Content edits from Play', snap: snap(), content: back.map(([f]) => f) });
+      for (const [f, v] of back) { S.P.json[f] = JSON.parse(v); S.dirty.add(dataKey(f)); }
+      for (const e of redoStack) {
+        const o = JSON.parse(e.snap);
+        if (o.json && back.some(([f]) => f in o.json)) { for (const [f, v] of back) if (f in o.json) o.json[f] = JSON.parse(v); e.snap = JSON.stringify(o); }
+      }
+      emit('content', 'undo');
+    }
+  }
+  S.playing = on;
+  if (n) log(`Stopped: ${n} edit${n > 1 ? 's' : ''} made in Play mode undone. Edit › Redo brings ${n > 1 ? 'them' : 'it'} back; Stop & Keep Edits keeps them next time.`);
+  else if (stopping && keep) log('Stopped: the edits made in Play mode are kept (not saved yet).');
+  emit('play');
+}
 
 // ---------- files / server ----------
 const H = { 'x-gpsb': '1' }; // required by the server for every non-GET request (+ x-gpsb-project once loaded)
@@ -805,7 +981,7 @@ export async function save() {
       if (content(f) === text) S.dirty.delete(f); // edited while the request was in flight: stays dirty
     } catch (e) { log(`Save ${f} failed: ${e.message}`, 'error'); }
   }
-  log(`Saved ${ok} file(s)` + (ok < files.length ? `, ${files.length - ok} failed` : ''), ok < files.length ? 'warn' : 'info');
+  if (files.length) log(`Saved ${ok} file(s)` + (ok < files.length ? `, ${files.length - ok} failed` : ''), ok < files.length ? 'warn' : 'info'); // nothing to save: say nothing
   emit('saved');
 }
 
@@ -817,6 +993,7 @@ export async function build() {
     const n = l => (r.audit ?? []).filter(f => f.level === l).length;
     if (n('error') || n('warning')) { log(`Audit: ${n('error')} error(s), ${n('warning')} warning(s). Window › Audit lists them.`, n('error') ? 'error' : 'warn'); emit('audit'); }
     log(`Built ${r.files?.length ?? r.pages.length} page(s) from ${r.pages.length} page file(s) -> ${r.out}`);
+    emit('built', r); // the status bar offers Open site / Show folder
   }
   catch (e) { log(`Build failed: ${e.message}`, 'error'); }
 }

@@ -289,3 +289,13 @@ input, textarea { user-select: text; }
 .pg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .pg-links { margin: 6px 0 12px; padding-left: 18px; max-height: 180px; overflow: auto; color: var(--text-dim); }
 .pg-links code { color: var(--text); }
+#status .acts { flex: none; display: flex; gap: 10px; }
+#status .acts[hidden] { display: none; } /* only after a build */
+#status .acts a { color: var(--accent-hi); cursor: pointer; text-decoration: underline; }
+.ask-msg { margin: 4px 0 14px; white-space: pre-line; }
+.btn.danger { background: var(--red); color: #fff; }
+.pm-what { margin: 0; padding: 6px 12px; color: var(--text-dim); border-bottom: 1px solid var(--border-soft); }
+.pm-row.sub { flex-wrap: wrap; row-gap: 0; }
+.pm-sub { flex: 1 0 100%; color: var(--text-dim); font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-row.on .pm-sub { color: inherit; opacity: .8; }
+.pm-badge.adds { color: var(--hue-purple); }

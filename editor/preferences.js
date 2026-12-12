@@ -14,7 +14,7 @@ export const ACTIONS = [
   ['nudge.left10', 'Edit', 'Nudge Left (10px)', ['Shift+ArrowLeft']], ['nudge.right10', 'Edit', 'Nudge Right (10px)', ['Shift+ArrowRight']],
   ['nudge.up10', 'Edit', 'Nudge Up (10px)', ['Shift+ArrowUp']], ['nudge.down10', 'Edit', 'Nudge Down (10px)', ['Shift+ArrowDown']], ['delete', 'Edit', 'Delete', ['Delete', 'Backspace']],
   ['selectAll', 'Edit', 'Select All', ['Ctrl+A']], ['find', 'Edit', 'Find & Replace…', ['Ctrl+Shift+F']], ['rename', 'Edit', 'Rename', ['F2']], ['frame', 'Edit', 'Frame Selected', ['F']],
-  ['play', 'Play Mode', 'Play / Stop', ['Ctrl+P']], ['pause', 'Play Mode', 'Pause', ['Ctrl+Shift+P']], ['step', 'Play Mode', 'Step', ['Ctrl+Alt+P']],
+  ['play', 'Play Mode', 'Play / Stop', ['Ctrl+P']], ['pause', 'Play Mode', 'Pause', ['Ctrl+Shift+P']], ['step', 'Play Mode', 'Step', ['Ctrl+Alt+P']], ['stopKeep', 'Play Mode', 'Stop & Keep Edits', ['Ctrl+Alt+Shift+P']],
   ['bp.0', 'Breakpoints', 'Edit Base', ['Alt+1']],
   ...[1, 2, 3, 4, 5].map(i => [`bp.${i}`, 'Breakpoints', `Edit Breakpoint ${i} (widest first)`, [`Alt+${i + 1}`]]),
   ['maximize', 'Window', 'Maximize Panel Under Mouse', ['Shift+Space']],
