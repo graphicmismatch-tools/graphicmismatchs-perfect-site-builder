@@ -733,7 +733,7 @@ const ver = f => f.size.toString(36) + Math.floor(f.mtime ?? 0).toString(36);
 const assetVersions = () => Object.fromEntries((S.P.assets ?? []).map(a => [a.path, ver(a)]));
 const extensionVersions = () => Object.fromEntries(Object.entries(S.P.extensions ?? {}).map(([n, e]) => [n, ver(e)]));
 const collections = () => Object.keys(S.P.pages).filter(n => getComponent(S.P.pages[n], 'Canvas')?.props?.collection);
-export const ctx = extra => makeCtx({ importMap: S.P.importMap, pages: Object.keys(S.P.pages), collections: collections(), customs: S.P.components, behaviours: S.behaviourMeta, json: S.P.json, text: S.P.text, clips: S.P.clips, breakpoints: breakpoints(), assetVersions: assetVersions(), extensionVersions: extensionVersions(), inject: S.P.project.inject, tokens: S.P.project.tokens, ...extra });
+export const ctx = extra => makeCtx({ importMap: S.P.importMap, pages: Object.keys(S.P.pages), collections: collections(), customs: S.P.components, behaviours: S.behaviourMeta, json: S.P.json, text: S.P.text, clips: S.P.clips, breakpoints: breakpoints(), assetVersions: assetVersions(), extensionVersions: extensionVersions(), inject: S.P.project.inject, tokens: S.P.project.tokens, prefabs: S.P.prefabs, spawnable: S.P.project.spawnable, ...extra });
 // editor=true: behaviours/animators don't auto-run (Scene). Play mode passes editor=false.
 // Absolute <base>: Chrome's srcdoc preload scanner resolves a relative one against the editor URL.
 // collection (template) pages preview one item: [{ slug, item, index }] / the previewed one's scope

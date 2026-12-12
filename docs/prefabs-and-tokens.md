@@ -15,6 +15,9 @@ are saved to `prefabs/<Name>.prefab.json`, and the object on the page becomes an
 Drag the prefab from the Project panel's Prefabs folder onto the Scene or Hierarchy, or use WebObject ▸ Add Prefab.
 A new instance starts with the prefab root's size, position and breakpoint overrides.
 
+**While the page runs:** a Prefab.Instantiate event (or `GPSB.instantiate` in code) adds a copy of a prefab, and
+Node.Destroy removes it. See [Spawning prefabs](runtime-api.md#spawning-prefabs).
+
 **Header and Footer:** when a project has prefabs named `Header` and `Footer` (every site template makes them), a new
 flowing page starts with them at its top and bottom. Edit the prefab once and every page follows.
 

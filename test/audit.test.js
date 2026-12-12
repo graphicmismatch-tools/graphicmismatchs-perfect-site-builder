@@ -146,3 +146,17 @@ for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
 }
 
 console.log('audit tests passed');
+
+// ---------- spawning: Instantiate events, prefab fields and project.json spawnable must name existing prefabs ----------
+{
+  const pg = n('Canvas', [{ type: 'Canvas', props: { title: 'S', description: 'D' } }], [
+    n('Good', [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Card' }] } }], [text('L', 'Add')]),
+    n('Bad', [{ type: 'Button', props: { onClick: [{ target: '', call: 'instantiate', arg: 'Crad' }, { target: '', call: 'instantiate', arg: '' }] } }], [text('L', 'Add')]),
+  ]);
+  const f = auditSite({ pages: { index: pg }, ctx: makeCtx({ pages: ['index'], prefabs: { Card: n('Card', []) } }), assets: [], project: { spawnable: ['Card', 'Gone'] } }).filter(x => x.rule === 'prefab-missing');
+  assert.deepEqual(f.map(x => `${x.name}: ${x.message}`), [
+    'Bad: Button › onClick: Prefab.Instantiate names "Crad", which the project doesn\'t have.',
+    'Bad: Button › onClick: Prefab.Instantiate has no prefab picked.',
+    'spawnable: "Gone" in project.json › spawnable is not a prefab of the project.']);
+  console.log('audit spawning ok');
+}

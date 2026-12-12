@@ -235,6 +235,7 @@ async function main() {
   await markdownSection(page);
   await liveSection(page);
   await pagesSection(page);
+  await spawnSection(page);
 }
 
 // ---- forms: validation, sending, events (a local endpoint records submissions) ----
@@ -724,6 +725,84 @@ async function languagesSection(page) {
   check('editor: languages zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
+// ---- prefab spawning: Prefab.Instantiate / Node.Destroy events, GPSB.instantiate / destroy, behaviours, spawnable ----
+async function spawnSection(page) {
+  const SP = path.join(ROOT, '.tmp/e2e-spawn'), SITE = 4237;
+  fs.rmSync(SP, { recursive: true, force: true });
+  for (const d of ['pages', 'prefabs', 'behaviours']) fs.mkdirSync(path.join(SP, d), { recursive: true });
+  fs.writeFileSync(path.join(SP, 'project.json'), JSON.stringify({ name: 'spawn', spawnable: ['Toast'] }));
+  const r = (w = 200, h = 40) => ({ anchorMin: [0, 0], anchorMax: [0, 0], pivot: [0, 0], pos: [0, 0], size: [w, h], rotation: 0, scale: [1, 1] });
+  const n = (id, comps, kids = [], rr = r()) => ({ id, name: id, active: true, rect: rr, components: comps, children: kids });
+  const label = t => n('lbl-' + t, [{ type: 'Text', props: { text: t } }]);
+  const root = n('root', [{ type: 'Canvas', props: { title: 'Spawn', description: 'd' } }], [
+    n('add', [{ type: 'Button', props: { onClick: [{ target: 'list', call: 'instantiate', arg: 'Card' }] } }], [label('Add')]),
+    n('list', [{ type: 'VerticalLayoutGroup', props: { spacing: 4 } }], [], r(300, 400)),
+  ]);
+  const card = n('card', [{ type: 'Image', props: { color: '#ff0000' } }, { type: 'behaviour:Logger', props: {} }], [
+    n('title', [{ type: 'Text', props: { text: '{{item.title}}' } }]),
+    n('x', [{ type: 'Button', props: { onClick: [{ target: 'card', call: 'destroy' }] } }], [label('x')]),
+  ]);
+  fs.writeFileSync(path.join(SP, 'pages/index.json'), JSON.stringify(root));
+  fs.writeFileSync(path.join(SP, 'prefabs/Card.prefab.json'), JSON.stringify(card));
+  fs.writeFileSync(path.join(SP, 'prefabs/Toast.prefab.json'), JSON.stringify(n('toast', [{ type: 'Text', props: { text: 'Saved {{item.what}}' } }])));
+  fs.writeFileSync(path.join(SP, 'prefabs/Unused.prefab.json'), JSON.stringify(n('unused', [])));
+  fs.writeFileSync(path.join(SP, 'behaviours/Logger.js'), `export default class Logger { start() { (window.LOG ??= []).push('start ' + this.node.id); } onDestroy() { (window.LOG ??= []).push('destroy ' + this.node.id); } }`);
+  const b = spawnSync(process.execPath, ['cli.js', 'build', SP], { cwd: ROOT, encoding: 'utf8' });
+  check('spawn: project builds', b.status === 0, b.stderr);
+  const html = fs.readFileSync(path.join(SP, 'dist/index.html'), 'utf8'), data = JSON.parse(html.match(/id="gpsb-data"[^>]*>(.*?)<\/script>/s)[1].replace(/\\u003c/g, '<'));
+  check('spawn: the page carries the prefabs it can spawn (event + spawnable), not the others', Object.keys(data.prefabs ?? {}).sort().join() === 'Card,Toast' && data.behaviours.includes('Logger'), Object.keys(data.prefabs ?? {}).join());
+  cleanups.push(await serveDir(path.join(SP, 'dist'), SITE));
+  page.errors.length = 0;
+  await page.open(`http://127.0.0.1:${SITE}/index.html`);
+  await page.until(`window.GPSB?.instantiate && window.GPSB.unwire`, 5000);
+  await page.eval(`(window.EV = [], addEventListener('gpsb:instantiate', e => EV.push('+' + e.detail.id + ':' + e.detail.prefab)), addEventListener('gpsb:destroy', e => EV.push('-' + e.detail.id)), 0)`);
+  await page.eval(`GPSB.el('add').click()`);
+  await sleep(50);
+  const one = await page.eval(`JSON.stringify((() => { const c = GPSB.el('card-1'); return { inList: c?.parentElement === GPSB.el('list'), title: GPSB.el('card-1-title')?.textContent, bg: c && getComputedStyle(c).backgroundColor, cls: c?.className, pos: c && getComputedStyle(c).position, log: window.LOG }; })())`);
+  const o = JSON.parse(one);
+  check('spawn: Prefab.Instantiate event adds a styled copy to the target (layout group), behaviour started', o.inList && o.title === '' && o.bg === 'rgb(255, 0, 0)' && o.cls === 'card card-card-1' && o.pos === 'relative' && o.log?.join() === 'start card-1', one);
+  const two = await page.eval(`JSON.stringify((() => { const id = GPSB.instantiate('Card', { parent: 'list', index: 0, data: { title: 'Hi <b>' }, id: 'c-hi' }); let clash = ''; try { GPSB.instantiate('Card', { id: 'c-hi' }); } catch (e) { clash = e.message; } let missing = ''; try { GPSB.instantiate('Unused'); } catch (e) { missing = e.message; }
+    return { id, first: GPSB.el('list').firstElementChild?.dataset.gpsb, title: GPSB.el('c-hi-title')?.textContent, node: GPSB.node('c-hi-title')?.components[0].props.text, clash, missing }; })())`);
+  const t = JSON.parse(two);
+  check('spawn: GPSB.instantiate with data, index and an own id; a taken id and a prefab the page lacks throw', t.id === 'c-hi' && t.first === 'c-hi' && t.title === 'Hi <b>' && t.node === 'Hi &#60;b&#62;' && /taken/.test(t.clash) && /spawnable/.test(t.missing), two);
+  await page.eval(`GPSB.el('c-hi-x').click()`);
+  await sleep(50);
+  const gone = await page.eval(`JSON.stringify({ el: !!GPSB.el('c-hi'), node: !!GPSB.node('c-hi'), kids: GPSB.node('list').children.map(c => c.id), log: LOG, ev: EV })`);
+  const g = JSON.parse(gone);
+  check('spawn: Node.Destroy inside the copy removes it (element, data), onDestroy, gpsb:destroy', !g.el && !g.node && g.kids.join() === 'card-1' && g.log.includes('destroy c-hi') && g.ev.join() === '+card-1:Card,+c-hi:Card,-c-hi', gone);
+  const toast = await page.eval(`(async () => { const id = GPSB.instantiate('Toast', { data: { what: 'it' } }); const t = GPSB.el(id).textContent.trim(); GPSB.destroy(id, { delay: 0.1 }); const still = !!GPSB.el(id); await new Promise(r => setTimeout(r, 250)); return JSON.stringify({ id, t, still, after: !!GPSB.el(id), onCanvas: GPSB.data.tree.children.length }); })()`);
+  const ts = JSON.parse(toast);
+  check('spawn: a spawnable prefab from code onto the canvas; destroy after a delay', ts.id === 'toast-1' && ts.t === 'Saved it' && ts.still && !ts.after && ts.onCanvas === 2, toast);
+  const eng = await page.eval(`(async () => { const { WebObject } = await import('./gpsb/engine.js'); const w = WebObject.instantiate('Card', { parent: WebObject.find('list'), data: { title: 'E' } }); const t = w.find('title')?.element?.textContent; w.destroy(); return JSON.stringify({ id: w.id, t, gone: !GPSB.el(w.id) }); })()`);
+  check('spawn: engine WebObject.instantiate / destroy', eng === JSON.stringify({ id: 'card-2', t: 'E', gone: true }), eng);
+  check('spawn: zero console errors', page.errors.length === 0, page.errors.join(' | '));
+
+  // editor: the event list offers Node.Destroy and Prefab.Instantiate (with a prefab picker); Play spawns, Stop clears
+  const ED = 4238, cfg = path.join(ROOT, '.tmp', 'e2e-config-spawn');
+  fs.rmSync(cfg, { recursive: true, force: true });
+  const ed = spawn(process.execPath, ['cli.js', 'serve', SP, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor server exited ${c}`))); });
+  page.errors.length = 0;
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('list')`, 8000);
+  await page.eval(`import('/editor/state.js').then(S => S.select('add'))`);
+  await page.until(`document.querySelector('.ev-call')`, 5000);
+  const ui = await page.eval(`JSON.stringify({ calls: [...document.querySelector('.ev-call').options].map(o => o.textContent), value: document.querySelector('.ev-call').value, prefabs: [...document.querySelectorAll('.ev-arg select option')].map(o => o.value), arg: document.querySelector('.ev-arg select')?.value })`);
+  const u = JSON.parse(ui);
+  check('spawn: editor event list has Node.Destroy and Prefab.Instantiate with a prefab picker', u.calls.includes('Node.Destroy') && u.calls.includes('Prefab.Instantiate') && u.value === 'instantiate' && u.prefabs.join() === ',Card,Toast,Unused' && u.arg === 'Card', ui);
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(true))`);
+  const frame = `[...document.querySelectorAll('iframe[title=Preview]')].map(f => f.contentWindow).find(w => w?.GPSB?.unwire)`;
+  await page.until(`${frame} ? true : null`, 8000);
+  await page.eval(`${frame}.GPSB.el('add').click()`);
+  const played = await page.until(`${frame}?.GPSB.el('card-1') ? true : null`, 3000);
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(false))`);
+  await sleep(600);
+  const after = await page.eval(`(async () => { const S = await import('/editor/state.js'); return ![...document.querySelectorAll('iframe[title=Preview]')].some(f => f.contentDocument?.querySelector('[data-gpsb="card-1"]')) && !JSON.stringify(S.S.P.pages.index).includes('card-1'); })()`);
+  check('spawn: Play mode spawns from the event; Stop clears it and nothing reaches the page data', !!played && after === true, JSON.stringify({ played, after }));
+  check('spawn: editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // ---- Shape and SVG: built, changed at runtime, created in the editor ----
 async function shapesSection(page) {
   const SH = path.join(ROOT, '.tmp/e2e-shapes'), SITE = 4226, ED = 4227, cfg = path.join(ROOT, '.tmp', 'e2e-config-shapes');
@@ -1039,7 +1118,7 @@ async function chrome(W = 1440, H = 900) {
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p), spawn: p => spawnSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);

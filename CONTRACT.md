@@ -126,6 +126,16 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   inject/HTML/PageMeta text with `<script` or `GPSB`, and breakpoint overrides that change a node's tag, attrs or inner.
 - `ctx.currentPage` (build: the output's name; editor: S.page; shipped in #gpsb-data): NavigationMenu writes
   aria-current="page" on that page's link. Its burger is `<details class="gpsb-menu"><summary class="gpsb-burger">`.
+- Spawning: `GPSB.instantiate(prefab, { parent, index, data, overrides, id })` -> id, `GPSB.destroy(target, { delay })`
+  (runtime.js). The prefab is expanded with expandPrefabs (ids `<id>-<inner>`), resolved with `resolveTree(node, ctx,
+  { item })`, rendered with `renderPage(node, ctx, null, { parent })` (fragment: every object `name name-id`, CSS in
+  a `<style data-gpsb-spawn>`), wired with `GPSB.wire(el, true)`; `GPSB.unwire(el)` runs onDestroy (also on pagehide).
+  Event calls `instantiate` (arg: prefab; label Prefab.Instantiate) and `destroy` (deferred with setTimeout; Node.Destroy).
+  `#gpsb-data.prefabs`: `spawnable(root, ctx)` (render.js): `prefabRefs` (instantiate events, `prefab` props, behaviour
+  values naming a prefab when the build lacks the schema) + ctx.spawnable (project.json), closed over nested refs;
+  stored trees, language applied, resolved with scope null. Their behaviours/customs/extensions/modules are loaded.
+  Prop type `prefab` (engine `prop.prefab()`). Audit `prefab-missing` (when ctx.prefabs is known). Engine:
+  `WebObject.instantiate`, `.destroy`, `Behaviour#instantiate/destroy`, hook `onDestroy`.
 - `formIdOf(p)` / `serviceUrl(p)` (forms.js): a pasted address of the service's own form gives its id; used by the
   Form's action and formRequest. Audit warning `form-id`: a service Form Id still containing `/`, `:` or a space.
 - `unconnected(p)` (forms.js): a service or mailto provider with an empty formId. sendForm then sends nothing (state

@@ -90,7 +90,7 @@ and the Animator all use that same data, so animating `behaviour:Patrol.speed` c
 
 ### Lifecycle
 
-The hooks are the [usual ones](behaviours.md#lifecycle): `start()`, `update(dt)`, `onClick(e)`, plus `lateUpdate(dt)`,
+The hooks are the [usual ones](behaviours.md#lifecycle): `start()`, `update(dt)`, `onClick(e)`, `onDestroy()`, plus `lateUpdate(dt)`,
 which runs after every `update`, coroutine and tween of the frame. Each frame runs in this order:
 
 1. `update` of every behaviour
@@ -110,6 +110,8 @@ which runs after every `update`, coroutine and tween of the frame. Each frame ru
 | `this.findObject(path)` | A descendant (`'Panel/Icon'`), else any object by path or unique name. |
 | `this.tween(path, to, seconds)` | [Tween](#tweening) a property of this object. |
 | `this.startCoroutine(gen)` | Run a coroutine (below). `stopCoroutine(c)`, `stopAllCoroutines()`. |
+| `this.instantiate(prefab, options?)` | A copy of a prefab as a `WebObject`: `this.instantiate(this.card, { parent: this.webObject, data: { title } })`. Name the prefab with a `prop.prefab()` field so the page carries it. Options as [`GPSB.instantiate`](runtime-api.md#spawning-prefabs). |
+| `this.destroy(obj?, delay?)` | Removes `obj` (default this behaviour's own object), now or after `delay` seconds. |
 | `this.el`, `this.node`, `this.props`, `this.GPSB`, `this.apply()`, `this.find()`, `this.animator`, `this.setActive()` | As in [plain behaviours](behaviours.md#what-a-behaviour-can-use). |
 
 ## Objects
@@ -122,6 +124,7 @@ A node on the page, like Unity's GameObject. Inside a Repeat, a WebObject is pin
 |---|---|
 | `WebObject.find('Hero/Title')` | By path from the page root, or by a unique name. |
 | `WebObject.of(nodeOrId)` | From node data or a node id. |
+| `WebObject.instantiate(prefab, options?)` | A copy of a prefab, as [`GPSB.instantiate`](runtime-api.md#spawning-prefabs) (`parent` may be a WebObject). `.destroy(delay?)` removes an object. |
 | `.id`, `.name`, `.active` | Setting `active` shows or hides it. Also `setActive(true \| false \| 'toggle')`. |
 | `.rectTransform` | Its `RectTransform`. |
 | `.getComponent(type, i)`, `.getComponents(type)` | Components with typed fields. |

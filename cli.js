@@ -278,7 +278,7 @@ function projectTypes(P) {
     + `declare module './engine.js' {\n  interface ComponentTypes {\n${body}\n  }\n}\nexport {};\n`;
 }
 
-const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, runtime: P.project.runtime, ...extra });
+const ctxFor = (P, extra) => makeCtx({ importMap: P.importMap, pages: Object.keys(P.pages), customs: P.components, json: P.json, text: P.text, clips: P.clips, breakpoints: P.project.breakpoints, inject: P.project.inject, tokens: P.project.tokens, runtime: P.project.runtime, prefabs: P.prefabs, spawnable: P.project.spawnable, ...extra });
 
 // The output folder is deleted before every build: refuse anything that is not a previous build or a fresh folder.
 // project.json `keep`: paths in the output folder that builds leave alone, gitignore-style: `name/` is a folder,

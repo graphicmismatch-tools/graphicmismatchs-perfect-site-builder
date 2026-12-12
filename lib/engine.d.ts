@@ -175,6 +175,8 @@ export const prop: {
   /** An object picked in the Inspector; with { component: 'Text' } the field holds that component. */
   node<K extends keyof ComponentTypes>(opts: Opts & { component: K }): PropSchema<ComponentRef<K> | null>;
   node(opts?: Opts): PropSchema<WebObject | null>;
+  /** A prefab's name (pages using the script carry it, for instantiate). */
+  prefab(dflt?: string, opts?: Opts): PropSchema<string>;
   event(opts?: Opts & { on?: string }): PropSchema<WebEvent>;
   list<T = string>(of?: string, dflt?: T[], opts?: Opts): PropSchema<T[]>;
 };
@@ -246,6 +248,23 @@ export interface Gpsb {
   behaviour<T = any>(id: string, name: string): T | null;
   animator(id: string, el?: Element): AnimatorController | null;
   assets: { url(path: string): string; json(path: string): Promise<any>; text(path: string): Promise<string> };
+  setItems(id: string, items: any[] | Record<string, any>): any[];
+  /** A copy of a prefab the page carries; -> the new object's id. Fires gpsb:instantiate. */
+  instantiate(prefab: string, options?: InstantiateOptions): string;
+  /** Remove an object (an element in a Repeat row: that copy), now or after delay seconds. Fires gpsb:destroy. */
+  destroy(target: string | Element | WebObject | NodeData, options?: { delay?: number }): void;
+}
+export interface InstantiateOptions {
+  /** Node id, path, element or WebObject; default the canvas. */
+  parent?: string | Element | WebObject | NodeData | null;
+  /** Position among the parent's children; default last. */
+  index?: number;
+  /** Fills the prefab's {{item.*}} bindings. */
+  data?: Record<string, any>;
+  /** Instance override keys, as the Inspector writes them: { '|Image.color': '#f00' }. */
+  overrides?: Record<string, unknown>;
+  /** Your own id (an error if taken); default `<prefab>-1`, `-2`… */
+  id?: string;
 }
 declare global { interface Window { GPSB: Gpsb } }
 
@@ -322,6 +341,10 @@ export class WebObject {
   static of(x: NodeData | WebObject | string, nearEl?: Element | null): WebObject | null;
   /** By path from the page root ('Header/Logo') or a unique name. */
   static find(path: string): WebObject | null;
+  /** Unity's Instantiate: a copy of a prefab the page carries. */
+  static instantiate(prefab: string, options?: InstantiateOptions): WebObject;
+  /** Unity's Destroy: remove this object, now or after delay seconds. */
+  destroy(delay?: number): void;
   readonly id: string;
   name: string;
   active: boolean;
@@ -524,6 +547,10 @@ export class Behaviour {
   startCoroutine<A extends any[]>(gen: Iterator<Yieldable> | ((this: any, ...args: A) => Iterator<Yieldable>), ...args: A): Coroutine;
   stopCoroutine(c: Coroutine | null | undefined): void;
   stopAllCoroutines(): void;
+  /** WebObject.instantiate. */
+  instantiate(prefab: string, options?: InstantiateOptions): WebObject;
+  /** Remove obj (default this behaviour's object), now or after delay seconds. */
+  destroy(obj?: WebObject | string, delay?: number): void;
 
   start?(): void | Promise<void>;
   /** Every frame; deltaTime = Time.deltaTime. */
@@ -531,6 +558,8 @@ export class Behaviour {
   /** Every frame, after update, coroutines and tweens. */
   lateUpdate?(deltaTime: number): void;
   onClick?(e: MouseEvent): void;
+  /** The object is being removed (GPSB.destroy). */
+  onDestroy?(): void;
 }
 
 // ---------- extensions ----------
