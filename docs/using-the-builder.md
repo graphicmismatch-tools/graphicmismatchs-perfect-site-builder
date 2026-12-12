@@ -139,7 +139,10 @@ When you rename a page or change an item's slug, the dialog can keep the old add
 
 The build writes a small page at each old address that sends visitors and search engines on to the new one. The page
 is `noindex`, and it has a canonical link when the Site URL is set. You can edit the list by hand. An entry whose old
-address is a page again is ignored. For host-level rules, use `public/_redirects`, which is copied to the site root as
+address is a page again is ignored. Chains collapse to one hop: with `a → b` and `b → c`, `a` goes straight to `c`. Some
+redirects are skipped, each with a build warning and a `redirect-broken` audit finding: one whose target the site
+doesn't build (a deleted page, or a draft or scheduled item) and one that loops. The slug dialog offers a redirect
+only for published items. For host-level rules, use `public/_redirects`, which is copied to the site root as
 it is. See [Publishing](publishing.md#special-files).
 
 ## The audit
@@ -165,7 +168,7 @@ findings that only appear there ("Phone: …").
 - **In the editor:** Window ▸ Audit lists errors, warnings and notes and updates as you edit. Click one to select the
   object and see the field to fix.
 - **On the command line:** `gpsb audit my-site` prints every finding and exits with code 1 if any is an error, for CI.
-- **In the build:** every build prints the errors and a summary. Findings never fail the build.
+- **In the build:** every build prints the errors and a summary. Unreadable Markdown files and duplicate addresses stop the build. Every other finding only warns.
 
 See [The editor ▸ Audit](editor.md#audit) and [Checking your site](publishing.md#checking-your-site).
 
@@ -182,8 +185,10 @@ In the editor, File ▸ **Open Built Site** builds the site and opens it at `/pr
 
 The build writes `<page>.html` and `<page>.css` for each page, plus collection, tag, paginated and redirect pages,
 the sitemap and feeds. It also copies assets, scripts, the used npm packages and the gpsb runtime (`gpsb/`), and copies
-`public/` last. Each page loads only the runtime modules its components need (Markdown, widgets, shapes and the
-animator are optional). Asset URLs carry a content hash. The build won't write into a folder that holds your sources
+`public/` last. A page that is plain HTML and CSS ships no runtime at all: no `gpsb/runtime.js` and no page data. A page needs the
+runtime if it has scripts, events, interactive widgets, live data, animation or a screen-scaled Canvas. Such a page
+loads only the runtime modules its components need; Markdown, widgets, shapes and the animator are optional. If your
+own scripts use `GPSB` on every page, set `"runtime": "always"` in `project.json`. Asset URLs carry a content hash. The build won't write into a folder that holds your sources
 or that isn't a previous build. **Keep in output** lists files it never deletes there, such as `.git/` or `CNAME`.
 `build.js` hooks can change each page's HTML or add files. See [Publishing](publishing.md).
 
