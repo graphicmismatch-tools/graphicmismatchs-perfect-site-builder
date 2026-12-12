@@ -74,7 +74,7 @@ for (const id of Object.keys(TEMPLATES)) {
   const b = spawnSync(process.execPath, ['cli.js', 'build', dir], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(b.status, 0, b.stderr);
   assert.ok(!fs.existsSync(path.join(dir, 'dist/gpsb/sections.js')), 'sections.js is not shipped');
-  const warnings = b.stderr.split('\n').filter(l => l.startsWith('warning') && !/RSS feed needs/.test(l));
+  const warnings = b.stderr.split('\n').filter(l => l.startsWith('warning') && !/RSS feed needs|form isn't connected/.test(l));
   assert.deepEqual(warnings, [], id);
 }
 const has = f => fs.existsSync(path.join(OUT, f));

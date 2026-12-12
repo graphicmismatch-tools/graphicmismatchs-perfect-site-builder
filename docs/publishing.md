@@ -98,7 +98,7 @@ widgets, consent banners). For one page only, use the Canvas's **Page Meta** com
   that go round in a loop or point at a page or item the site doesn't have, and a chain (a → b → c) goes straight
   to its end.
 - **Scripts only where needed:** a page with nothing interactive is published as plain HTML and CSS, without the
-  runtime (menus and accordions included); a page whose only script is a Form loads just `gpsb/forms.js`. `gpsb/`
+  runtime (menus and accordions included); a page whose only scripts are a Form or a menu loads just `gpsb/forms.js` / `gpsb/menu.js`. `gpsb/`
   holds only the files some page loads, plus `engine.js`, `component.js` and `anim.js` when the runtime is there. `"runtime": "always"` in `project.json` keeps it on every page (see [Runtime API](runtime-api.md)).
 - **`packages/`:** [npm packages](packages.md). The build copies the ones the site uses to `dist/packages/` (without
   typings), and first downloads any the lock lists that are missing, e.g. in a fresh clone.
