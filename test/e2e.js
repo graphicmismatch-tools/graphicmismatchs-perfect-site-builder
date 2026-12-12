@@ -765,6 +765,8 @@ async function spawnSection(page) {
     return { id, first: GPSB.el('list').firstElementChild?.dataset.gpsb, title: GPSB.el('c-hi-title')?.textContent, node: GPSB.node('c-hi-title')?.components[0].props.text, clash, missing }; })())`);
   const t = JSON.parse(two);
   check('spawn: GPSB.instantiate with data, index and an own id; a taken id and a prefab the page lacks throw', t.id === 'c-hi' && t.first === 'c-hi' && t.title === 'Hi <b>' && t.node === 'Hi &#60;b&#62;' && /taken/.test(t.clash) && /spawnable/.test(t.missing), two);
+  const bad = await page.eval(`JSON.stringify(['', 'a"]x', 'a b', 'a.b', '1x'].map(id => { try { GPSB.instantiate('Card', { id }); return 'ok'; } catch (e) { return /can't be used/.test(e.message) ? 'refused' : e.message; } }).concat(GPSB.destroy('nope'), GPSB.destroy('nope', { delay: 0 })))`);
+  check('spawn: own ids must be a letter then letters, digits, - or _; destroy of nothing -> false', bad === JSON.stringify(['refused', 'refused', 'refused', 'refused', 'refused', false, false]), bad);
   await page.eval(`GPSB.el('c-hi-x').click()`);
   await sleep(50);
   const gone = await page.eval(`JSON.stringify({ el: !!GPSB.el('c-hi'), node: !!GPSB.node('c-hi'), kids: GPSB.node('list').children.map(c => c.id), log: LOG, ev: EV })`);
@@ -812,6 +814,15 @@ async function spawnSection(page) {
   await page.eval(`document.querySelector('[data-act=keep]').click()`);
   const kept = await page.eval(`import('/editor/state.js').then(S => JSON.stringify({ name: S.node('list').name, playing: S.S.playing, dirty: S.S.dirty.has('pages/index.json') }))`);
   check('spawn: Stop undoes edits made while playing (Redo brings them back); Stop & Keep Edits keeps them', k1.shown && k1.count === '1' && reverted === JSON.stringify({ name: 'list', hidden: true }) && redone === 'Tried' && kept === JSON.stringify({ name: 'Kept', playing: false, dirty: true }), JSON.stringify({ k1, reverted, redone, kept }));
+  // Stop goes back to the page as it was at Play start: an Undo while playing doesn't make it undo a step from before,
+  // and an edit made in Play never merges into the step before Play
+  const marks = await page.eval(`import('/editor/state.js').then(S => {
+    const ren = n => S.edit('Rename', () => { S.node('list').name = n; }, { merge: true });
+    ren('Before Play'); S.setPlaying(true); ren('During Play'); S.undo();
+    const count = S.playEditCount(); S.setPlaying(false); const a = S.node('list').name;
+    ren('Before Play 2'); S.setPlaying(true); ren('During Play 2'); S.setPlaying(false);
+    return JSON.stringify({ count, a, b: S.node('list').name }); })`);
+  check('spawn: Stop restores the page as at Play start (Undo used while playing; edits never merge across Play start)', marks === JSON.stringify({ count: 0, a: 'Before Play', b: 'Before Play 2' }), marks);
   check('spawn: editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
@@ -990,6 +1001,23 @@ async function markdownSection(page) {
     flow === JSON.stringify({ slugAfterTitle: 'first', dialog: true, before: 'first', after: 'first-renamed', redirects: '{"note/first":"note/first-renamed"}', draft: true, slug: 'new-item-4' })
       && renamed === '---\n# keep me\ntitle: First, renamed\ndate: 2026-01-02\nsummary: >\n  folded\n  text\n---\nThe body of First.\n' && !fs.existsSync(path.join(MD, 'content/notes/first.md')),
     JSON.stringify({ flow, renamed }));
+  // Undo of a Markdown item edit saves the file back; Content window edits made while playing survive Stop
+  const mdUndo = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+    S.editContent('content/notes', 'edit', items => { items.find(i => i.slug === 'second').title = 'EDITED'; }); await S.save(); await wait(200);
+    S.undo(); const dirty = S.S.dirty.has('content/notes'); await S.save(); await wait(200); return dirty;
+  })()`);
+  const undone = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8');
+  check('editor: Undo of a Markdown item edit marks it unsaved and saving writes the .md back', mdUndo === true && /title: "Second: saved"/.test(undone), JSON.stringify({ mdUndo, undone }));
+  const mdPlay = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+    S.setPlaying(true); S.editContent('content/notes', 'edit play', items => { items.find(i => i.slug === 'second').title = 'In Play'; });
+    const name = S.S.P.pages[S.S.page].name; S.edit('Rename', () => { S.S.P.pages[S.S.page].name = 'tried'; }); const count = S.playEditCount();
+    S.setPlaying(false); await S.save(); await wait(200);
+    return JSON.stringify({ count, page: S.S.P.pages[S.S.page].name === name, title: S.S.P.json['content/notes'].find(i => i.slug === 'second').title });
+  })()`);
+  const kept = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8');
+  check('editor: Stop undoes page edits made in Play but keeps Content window edits', mdPlay === JSON.stringify({ count: 1, page: true, title: 'In Play' }) && /title: "?In Play"?/.test(kept), JSON.stringify({ mdPlay, kept }));
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 

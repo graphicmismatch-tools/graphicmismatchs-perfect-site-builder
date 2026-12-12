@@ -251,8 +251,8 @@ export interface Gpsb {
   setItems(id: string, items: any[] | Record<string, any>): any[];
   /** A copy of a prefab the page carries; -> the new object's id. Fires gpsb:instantiate. */
   instantiate(prefab: string, options?: InstantiateOptions): string;
-  /** Remove an object (an element in a Repeat row: that copy), now or after delay seconds. Fires gpsb:destroy. */
-  destroy(target: string | Element | WebObject | NodeData, options?: { delay?: number }): void;
+  /** Remove an object (an element in a Repeat row: that copy), now or after delay seconds. Fires gpsb:destroy. -> false (and a console warning) when there is no such object. */
+  destroy(target: string | Element | WebObject | NodeData, options?: { delay?: number }): boolean;
 }
 export interface InstantiateOptions {
   /** Node id, path, element or WebObject; default the canvas. */

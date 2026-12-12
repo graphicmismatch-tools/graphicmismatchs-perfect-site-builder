@@ -88,7 +88,12 @@ mode clears them.
 A page carries the prefabs it can spawn: those its Prefab.Instantiate events name, those picked in a script's `prefab`
 field (`prop.prefab()`), and the ones in `"spawnable"` in `project.json`, for prefabs that only your code names:
 `"spawnable": ["Toast"]`. Instantiating a prefab the page doesn't carry throws an error that says so. Spawning needs
-the runtime, which any event or script brings, so pages with nothing interactive stay script-free.
+the runtime: any event or script brings it, and so does a non-empty `"spawnable"` list (on every page, since code
+the build can't see may spawn them), so without one, pages with nothing interactive stay script-free.
+
+Your own `id` must start with a letter, then only letters, digits, `-` and `_` (so `GPSB.find` paths and CSS
+selectors work with it); an id that is taken or doesn't fit throws. `GPSB.destroy` returns `true`, or `false` with a
+console warning when there is no such object.
 
 Inside a parent that is repeated (a Repeat row), pass the row's element as `parent`. A Repeat itself can't take
 spawned children: its children are its rows. Animators inside a spawned copy don't play yet.

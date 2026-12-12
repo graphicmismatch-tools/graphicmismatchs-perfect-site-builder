@@ -69,13 +69,21 @@ function restore(json) {
   else { S.prefabEdit = null; S.P.pages[s.page] = s.tree; }
   S.dirty.add(fileOfRoot());
   for (const k of Object.keys(s.clips)) S.dirty.add(`animations/${k}.anim.json`);
-  for (const [f, v] of Object.entries(s.json ?? {})) if (JSON.stringify(S.P.json[f] ?? null) !== JSON.stringify(v)) { S.P.json[f] = v; S.dirty.add(`assets/${f}`); }
+  for (const [f, v] of Object.entries(s.json ?? {})) if (JSON.stringify(S.P.json[f] ?? null) !== JSON.stringify(v)) { S.P.json[f] = v; S.dirty.add(dataKey(f)); }
   S.selection = S.selection.filter(id => node(id));
   if (pageChanged) emit('page');
   emit('structure'); emit('anim'); emit('selection'); emit('content', 'undo');
 }
-export function undo() { if (!undoStack.length) return; const e = undoStack.pop(); redoStack.push({ label: e.label, snap: snap() }); restore(e.snap); }
-export function redo() { if (!redoStack.length) return; const e = redoStack.pop(); undoStack.push({ label: e.label, snap: snap() }); restore(e.snap); }
+export function undo() {
+  if (!undoStack.length) return;
+  const e = undoStack.pop(); redoStack.push({ ...e, snap: snap() }); restore(e.snap);
+  if (S.playing) { playMark = Math.min(playMark, undoStack.length); emit('play-edit'); } // undoing past Play start: those stay undone
+}
+export function redo() {
+  if (!redoStack.length) return;
+  const e = redoStack.pop(); undoStack.push({ ...e, snap: snap() }); restore(e.snap);
+  if (S.playing) emit('play-edit');
+}
 // Edit > Undo History: labels, newest first; jump(-n) undoes n steps, jump(n) redoes n
 export const history = () => ({ undo: undoStack.map(e => e.label).reverse(), redo: redoStack.map(e => e.label).reverse() });
 export function jump(n) { for (let i = 0; i < Math.abs(n); i++) n < 0 ? undo() : redo(); }
@@ -85,10 +93,10 @@ const fileOfRoot = () => (S.prefabEdit ? `prefabs/${S.prefabEdit.name}.prefab.js
 
 // Wrap every mutation. kind: 'structure' (preview rebuild) | 'props' (patch nodes `ids`) | 'anim'.
 // merge: consecutive edits with the same label within 1s share one undo step (drags, typing).
-export function edit(label, fn, { kind = 'structure', ids = [], merge = false, files } = {}) {
+export function edit(label, fn, { kind = 'structure', ids = [], merge = false, files, content } = {}) {
   const now = performance.now();
   // labels with '#' are unique per gesture (e.g. 'size#12'): merge regardless of pauses
-  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap() }); if (undoStack.length > 200) undoStack.shift(); if (S.playing) playEdits++; }
+  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap(), ...(content ? { content } : {}) }); if (undoStack.length > 200) { undoStack.shift(); if (playMark > 0) playMark--; } }
   redoStack.length = 0;
   lastEdit = { label, t: now };
   fn();
@@ -104,7 +112,7 @@ export const isMarkdown = file => S.P.content?.[file] !== undefined;
 const dataKey = file => (isMarkdown(file) ? file : `assets/${file}`);
 export function editContent(file, label, fn, { merge = false } = {}) {
   touchedJSON.add(file); // before the snapshot, so undo has the data as it was
-  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [dataKey(file)], merge });
+  edit(label, () => { const r = fn(S.P.json[file]); if (r !== undefined) S.P.json[file] = r; }, { files: [dataKey(file)], merge, content: [file] });
   emit('content');
 }
 
@@ -747,13 +755,22 @@ export const generatedCode = () => renderDocument(root(), ctx({ currentPage: S.p
 
 // Play mode. Stop undoes the edits you made while playing (as Unity does), so trying things out leaves the project
 // as it was; Edit › Redo brings them back. keep: Stop & Keep Edits leaves them in place (unsaved, undoable as usual).
-let playEdits = 0; // undo steps made while playing
-export const playEditCount = () => playEdits;
+// The undo steps above playMark were made while playing. Content window edits (posts, data files) are kept, as
+// Unity keeps asset edits: Stop puts their data back after undoing.
+let playMark = 0;
+export const playEditCount = () => (S.playing ? undoStack.slice(playMark).filter(e => !e.content).length : 0);
 export function setPlaying(on, { keep = false } = {}) {
-  const stopping = !on && S.playing, n = stopping && !keep ? Math.min(playEdits, undoStack.length) : 0;
+  const stopping = !on && S.playing, n = stopping && !keep ? playEditCount() : 0;
+  if (on && !S.playing) playMark = undoStack.length;
+  lastEdit = { label: '', t: 0 }; // an edit never merges across Play start or Stop
+  if (stopping && !keep && undoStack.length > playMark) {
+    const files = new Set(undoStack.slice(playMark).filter(e => e.content).flatMap(e => e.content));
+    const kept = [...files].map(f => [f, JSON.stringify(S.P.json[f] ?? null)]);
+    while (undoStack.length > playMark) undo();
+    for (const [f, v] of kept) if (JSON.stringify(S.P.json[f] ?? null) !== v) { S.P.json[f] = JSON.parse(v); S.dirty.add(dataKey(f)); }
+    if (kept.length) emit('content', 'undo');
+  }
   S.playing = on;
-  if (on || stopping) playEdits = 0;
-  for (let i = 0; i < n; i++) undo();
   if (n) log(`Stopped: ${n} edit${n > 1 ? 's' : ''} made in Play mode undone. Edit › Redo brings ${n > 1 ? 'them' : 'it'} back; Stop & Keep Edits keeps them next time.`);
   else if (stopping && keep) log('Stopped: the edits made in Play mode are kept (not saved yet).');
   emit('play');
