@@ -155,8 +155,10 @@ Your project's files: Assets, Pages, Prefabs, Components, Behaviours, Extensions
   keywords, and members after a dot from the engine API (`this.rectTransform.`, `Time.`, `tween(…).`), from your
   own class (`this.`, `this.props.`) and from the browser (`Math.`, `this.el.`); in CSS, the properties and values
   the browser supports; inside `getComponent('…')`, the project's component types. ↑ ↓ choose, Enter or Tab inserts,
-  Esc closes. Variables' types aren't followed: `const t = this.rectTransform; t.` falls back to names used in the file. **Open Externally** opens the file in your own editor instead, and
-  Preferences ▸ Code Editor can make that the default for every Open and Edit Script. Your own editor is VS Code's
+  Esc closes. Variables and fields are followed to what they were set to (`const t = this.rectTransform; t.`,
+  `this.tw = tween(…)` then `this.tw.`, `new Vector2()`) or to their TypeScript type (`label: HTMLElement`); anything
+  else (`a + b`, a function's result) falls back to names used after a dot in the file. **Open Externally** opens the
+  file in your own editor instead, and Preferences ▸ Code Editor can make that the default for every Open and Edit Script. Your own editor is VS Code's
   `code` command, or whatever `GPSB_EDITOR` names when you start gpsb (`GPSB_EDITOR=subl gpsb`); it must be a
   windowed app, not a terminal editor. gpsb reloads files when they change on disk, the built-in editor included
   (unless it has unsaved changes).

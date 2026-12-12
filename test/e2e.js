@@ -159,6 +159,26 @@ async function main() {
   check('editor: suggestions: Enter accepts; this.props. lists the props', after === 'this.props.|speed', after);
   await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   check('editor: suggestions: Esc closes the popup, not the editor', await page.eval(`document.querySelector('.cm-pop').hidden && !!document.querySelector('.cm-wrap')`));
+  // variables' and fields' types are followed: what each one was set to, or its type annotation
+  const follow = await page.eval(`import('/editor/complete.js').then(m => {
+    const head = "import { Behaviour, tween } from 'gpsb';\\nexport default class Mover extends Behaviour {\\n  label: HTMLElement;\\n  t = this.rectTransform;\\n  start() {\\n    this.tw = tween(this, 'x', 1).ease('out');\\n";
+    const at = (body, file = 'behaviours/Mover.ts') => { const value = head + body; const c = m.context({ value, selectionStart: value.length }, file, true); return c.items.map(([n, i]) => n + (i.kind === 'word' ? '~' : '')); };
+    const has = (items, ...ns) => ns.every(n => items.includes(n));
+    return [
+      has(at('    const r = this.rectTransform;\\n    r.'), 'anchoredPosition', 'pivot'),
+      has(at('    const r = this.rectTransform, p = 1;\\n    const v = r.anchoredPosition;\\n    v.'), 'add', 'x'),
+      has(at('    let v: Vector2;\\n    v.'), 'add', 'x'),
+      has(at('    const v = new Vector2(1, 2);\\n    v.'), 'add', 'x'),
+      has(at('    const w = tween(this, "y", 2).ease("in");\\n    w.'), 'from', 'relative'),
+      has(at('    this.t.'), 'anchoredPosition'),
+      has(at('    this.tw.'), 'from', 'relative'),
+      has(at('    this.label.'), 'querySelector', 'classList'),
+      has(at('    [1].forEach((el: HTMLElement) => el.'), 'querySelector'),
+      has(at('    const s = this.t + 1;\\n    s.'), 'ease~'), // not a chain: names used after a dot in the file
+      has(at('    let a = b, b = a;\\n    a.'), 'ease~'), // a cycle ends
+    ].map(Number).join('');
+  })`);
+  check('editor: suggestions: follow variables, fields, annotations, new and tween chains', follow === '11111111111', follow);
   await page.eval(`(() => { const b = [...document.querySelectorAll('.cm-head .btn')].find(b => b.textContent === 'Close'); b.click(); b.click(); return 1; })()`); // twice: discard the test typing
   check('editor: code editor closes without saving', await page.eval(`!document.querySelector('.cm-wrap')`) && fs.readFileSync(path.join(ROOT, 'example/behaviours/Spin.js'), 'utf8').includes('export default class Spin'));
 

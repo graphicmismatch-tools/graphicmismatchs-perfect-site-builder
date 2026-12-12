@@ -1,7 +1,8 @@
 // Suggestions for the code editor (files.js): a popup at the caret while you type, or on Ctrl+Space.
 // - JS / TS: words in the file, keywords, members after a dot. Members come from lib/engine.d.ts (this.rectTransform.,
 //   Time., tween(…).ease(…).), the file itself (its methods and props: this., this.props.), and for anything else the
-//   browser's own objects (Math., document., this.el. as an HTMLElement).
+//   browser's own objects (Math., document., this.el. as an HTMLElement). Variables and fields are followed to what
+//   they were set to (const t = this.rectTransform; t.) or to their type annotation (label: HTMLElement).
 // - CSS (.css files, <style> blocks): property names and values the browser supports, var(--x) from the file.
 // - Inside getComponent('…') / addComponent('…'): component types of this project.
 import * as S from './state.js';
@@ -125,15 +126,61 @@ const GLOBALS = ['console', 'document', 'window', 'Math', 'JSON', 'Object', 'Arr
 const DECL_RE = /\bfunction\s*\*?\s*([\w$]*)\s*\(([^()]*)\)|\b(?:const|let|var|class)\s+([A-Za-z_$][\w$]*)|^[ \t]+(?!(?:if|for|while|switch|catch|return)\b)(?:async\s+)?[A-Za-z_$][\w$]*\s*\(([^()]*)\)\s*\{|\(([^()]*)\)\s*=>|([A-Za-z_$][\w$]*)\s*=>/gm;
 const declared = text => new Set([...text.matchAll(DECL_RE)].flatMap(m => [m[1], m[3], m[6], ...[m[2], m[4], m[5]].flatMap(ps => ps?.split(',') ?? [])
   .map(p => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)/.exec(p)?.[1])]).filter(Boolean));
-function resolveChain(segs, text, path) {
+// a call chain at the start of s: "this.rectTransform", "tween(a, b).ease('x')", "new Vector2(1, 2)" -> ['Vector2()']
+const ARGS = /\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/.source, NAME = /[A-Za-z_$][\w$]*/.source;
+const CHAIN_RE = new RegExp(`^(?:await\\s+)?(new\\s+)?((?:${NAME}\\s*(?:${ARGS})?\\s*\\??\\.\\s*)*${NAME}\\s*(?:${ARGS})?)`);
+const segsOf = chain => chain.replace(new RegExp(ARGS, 'g'), '()').split(/\??\./).map(s => s.replace(/\s+/g, '')).filter(Boolean);
+const blank = text => text.replace(STRING_RE, m => m[0] + ' '.repeat(m.length - 2) + m.at(-1)); // same length, no code inside strings
+const reEsc = n => n.replace(/\$/g, '\\$');
+// what an expression is: "this.rectTransform", "x as Tween", "new Vector2()" (the rest of the statement must be the chain)
+function exprScope(expr, text, path, at, seen) {
+  const cast = /\bas\s+([A-Za-z_$][\w$]*)\s*[;,)]?\s*$/.exec(expr)?.[1];
+  if (cast) return typeScope(cast);
+  const m = CHAIN_RE.exec(expr.trim());
+  if (!m || !/^\s*(?:[;,)]|$)/.test(expr.trim().slice(m[0].length))) return null; // a + b, a ? b : c, …
+  const segs = segsOf(m[2]);
+  if (m[1]) { if (segs.length > 1 || segs[0].endsWith('()')) segs[0] = segs[0].replace('()', '') + '()'; else segs[0] += '()'; } // new X -> X()
+  return resolveChain(segs, text, path, at, seen);
+}
+const typeScope = t => (dts.types[t] || (typeof window[t] === 'function' && window[t].prototype) ? { type: t } : null);
+// the type of a variable or parameter declared before `at`: `const t = this.rectTransform`, `let v: Vector2`,
+// `(el: HTMLElement) =>`. The last declaration before the caret wins (no block scoping).
+function varScope(n, text, path, at, seen) {
+  if (seen.has(n) || seen.size > 8) return null;
+  seen.add(n);
+  const code = blank(text.slice(0, at)), e = reEsc(n);
+  let best = null;
+  for (const m of code.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${e}(?![\\w$])\\s*(?::\\s*([A-Za-z_$][\\w$]*))?\\s*(?:=\\s*([^;\\n]*))?`, 'gd'))) best = m;
+  for (const m of code.matchAll(new RegExp(`[(,]\\s*${e}\\s*\\??\\s*:\\s*([A-Za-z_$][\\w$]*)`, 'gd'))) if (!best || m.index > best.index) best = m;
+  return best && declScope(best, text, path, seen);
+}
+// m: a match with 1 = a type annotation, 2 = an initialiser (indices from the 'd' flag)
+const declScope = (m, text, path, seen) => (m[1] ? typeScope(m[1]) : m[2] ? exprScope(text.slice(...m.indices[2]), text, path, m.index, seen) : null);
+// the type of one of the class's own fields: `t: Tween;`, `label = this.find('Label');`, or `this.t = tween(…)` in a method
+function fieldScope(n, text, path, seen) {
+  const key = 'this.' + n;
+  if (seen.has(key) || seen.size > 8) return null;
+  seen.add(key);
+  const code = blank(text), e = reEsc(n);
+  const decl = new RegExp(`^[ \\t]+(?:(?:declare|readonly|private|protected|public)\\s+)*${e}\\s*\\??\\s*(?::\\s*([A-Za-z_$][\\w$]*))?\\s*(?:=\\s*([^;\\n]*))?;?[ \\t]*$`, 'md').exec(code);
+  if (decl?.[1] || decl?.[2]) return declScope(decl, text, path, seen);
+  const set = new RegExp(`\\bthis\\.${e}\\s*=(?!=)\\s*()([^;\\n]*)`, 'd').exec(code); // () keeps the initialiser at 2
+  return set && declScope(set, text, path, seen);
+}
+// at: where the chain is (variables declared before it count); seen: names being resolved (a = b; b = a)
+function resolveChain(segs, text, path, at = text.length, seen = new Set()) {
   const [first, ...rest] = segs, n = first.replace('()', ''), call = first.endsWith('()');
   let sc;
-  if (n !== 'this' && declared(text).has(n)) return null; // `const parent = …; parent.` is not window.parent
-  if (n === 'this' && !call) sc = thisScope(text, path);
+  if (n !== 'this' && declared(text).has(n)) sc = call ? null : varScope(n, text, path, at, seen); // `const parent = …; parent.` is not window.parent
+  else if (n === 'this' && !call) sc = thisScope(text, path);
   else if (n === 'GPSB' && !call) sc = { type: 'Gpsb' };
   else if (dts.globals[n]) { const g = dts.globals[n]; sc = g.kind === 'class' ? { type: n, statics: !call } : g.type && (g.kind === 'method') === call ? { type: g.type } : null; } // Vector2. statics, new Vector2(). an instance
   else if (!call && ['object', 'function'].includes(typeof window[n]) && window[n]) sc = { obj: window[n] };
-  for (const s of rest) if (sc) sc = step(sc, s);
+  for (const [i, s] of rest.entries()) {
+    if (!sc) break;
+    const field = n === 'this' && i === 0 && !s.endsWith('()'), own = field && sc.own?.get(s); // this.x: a field of the file's class?
+    sc = own?.kind === 'prop' ? fieldScope(s, text, path, seen) : step(sc, s) ?? (field && !own ? fieldScope(s, text, path, seen) : null);
+  }
   return sc;
 }
 
@@ -165,7 +212,7 @@ function cssCandidates(css, all) {
 
 // ---------- context at the caret ----------
 // -> { start, prefix, items: [[name, info]], member } or null (no suggestions here); member: may open before a letter is typed
-function context(ta, path, force) {
+export function context(ta, path, force) {
   const text = ta.value, caret = ta.selectionStart;
   let lang = /\.css$/i.test(path) ? 'css' : /\.(m?[jt]s)$/i.test(path) ? 'js' : /\.html?$/i.test(path) ? 'html' : 'text';
   let blockStart = 0;
@@ -193,7 +240,7 @@ function context(ta, path, force) {
   const dot = /((?:[A-Za-z_$][\w$]*(?:\((?:[^()]|\([^()]*\))*\))?\s*\??\.)+)$/.exec(text.slice(Math.max(0, start - 300), start));
   if (dot) { // a member: resolve what is before the dot
     const segs = dot[1].replace(/\((?:[^()]|\([^()]*\))*\)/g, '()').split(/\??\./).map(s => s.trim()).filter(Boolean);
-    const sc = resolveChain(segs, text, path);
+    const sc = resolveChain(segs, text, path, start);
     if (sc) return { start, prefix, items: [...membersOf(sc)], member: true };
     const seen = new Set(); // unknown: names used after a dot in this file
     for (const m of rest.matchAll(/\.([A-Za-z_$][\w$]*)/g)) seen.add(m[1]);
