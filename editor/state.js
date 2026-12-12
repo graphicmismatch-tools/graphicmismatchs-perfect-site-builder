@@ -638,6 +638,11 @@ export function create(preset, parentId, { nest = false } = {}) {
   let p = node(parentId) ?? root(), at;
   const auto = parentId == null && !nest && placeFor();
   if (auto) { p = node(auto.parent); at = auto.at; }
+  // a new Button or Link joins the row of buttons already there (a hero's call-to-action row), not alone under it
+  if (auto && (preset === 'Button' || preset === 'Link')) {
+    const row = p.children.find(c => !c._inst && getComponent(c, 'HorizontalLayoutGroup') && c.children.some(x => getComponent(x, 'Button') || getComponent(x, 'Link')));
+    if (row) { p = row; at = undefined; }
+  }
   if (!nest) while (p !== root() && isLeaf(p) && parentOf(p.id)) { const q = parentOf(p.id); at = q.children.indexOf(p) + 1; p = q; }
   // in a free (non-layout) parent, don't stack on top of a sibling at the same spot: step down and right
   if (!hasLayout(p) && n.rect) {

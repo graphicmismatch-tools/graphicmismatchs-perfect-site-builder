@@ -1255,8 +1255,8 @@ async function uxSection(page) {
     return JSON.stringify({ tp: S.parentOf(t.id).name, bp: S.parentOf(b.id).name, last, text: t.components[0].props, label: b.children[0]?.components[0].props.text,
       panel: p.components[0].props.color, revealed: revealed === p.id, shown: S.S.previewWin.GPSB.el(b.id)?.textContent.trim() });
   })()`));
-  check('ux: Add with nothing selected goes into the section in view (its text column in a hand-placed hero; not after the Footer), is themed (the Lead next to it lends its look; $surface) and revealed',
-    add.tp === 'Intro' && add.bp === 'Intro' && add.last === 'Footer' && add.text.textStyle === 'lead' && add.text.color === '$muted' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
+  check('ux: Add with nothing selected goes into the section in view (its text column; a Button joins the button row; not after the Footer), is themed (the Lead next to it lends its look; $surface) and revealed',
+    add.tp === 'Intro' && add.bp === 'Buttons' && add.last === 'Footer' && add.text.textStyle === 'lead' && add.text.color === '$muted' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
   // a sibling made the same way lends its look; Add Component > Button on an empty object brings a label
   const twin = JSON.parse(await page.eval(`(async () => {
     const S = await import('/editor/state.js');
@@ -1368,12 +1368,12 @@ async function uxSection(page) {
     let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Eyebrow') t = n;
     S.select(t.id); await w(400);
     const size = [...document.querySelectorAll('[data-panel=inspector] .f-lab')].find(l => l.textContent.trim() === 'Size')?.parentElement;
-    const eff = size?.querySelector('.in-eff')?.textContent, title = size?.title;
+    const eff = size?.querySelector('.in-eff')?.textContent, title = size?.title, hidden = size && getComputedStyle(size.querySelector('input')).color;
     S.setBreakpoint(null); await w(800);
-    return JSON.stringify({ zoom, res, eff, title });
+    return JSON.stringify({ zoom, res, eff, title, hidden });
   })()`));
-  check('ux: phone view fits at no more than 100%; a greyed Size shows the text style\'s value (→ 13)',
-    parseInt(phone.zoom) <= 100 && /^\d+x/.test(phone.res) && +phone.res.split('x')[0] <= 600 && phone.eff === '→ 13' && /13 from text style eyebrow/.test(phone.title), JSON.stringify(phone));
+  check('ux: phone view fits at no more than 100%; a greyed Size shows only the value that applies, with its source (13 (text style eyebrow)); the stored one on hover',
+    parseInt(phone.zoom) <= 100 && /^\d+x/.test(phone.res) && +phone.res.split('x')[0] <= 600 && phone.eff === '13 (text style eyebrow)' && /13 \(text style eyebrow\) · stored value 24/.test(phone.title) && phone.hidden === 'rgba(0, 0, 0, 0)', JSON.stringify(phone));
 
   // one-click animation effects: clip + keys + Animator (+ Canvas Group), one undo step
   const fx = JSON.parse(await page.eval(`(async () => {

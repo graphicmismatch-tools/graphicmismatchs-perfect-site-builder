@@ -268,4 +268,7 @@ textarea.mono { font: var(--mono); font-size: 11px; white-space: pre; tab-size: 
 .in-part .btn { padding: 0 6px; height: 18px; }
 .sec-hint { margin-left: 6px; color: var(--text-dim); font-size: 0.9em; font-style: italic; }
 .driven { position: relative; }
-.in-eff { position: absolute; right: 6px; top: 3px; pointer-events: none; font-size: 10px; color: var(--hue-blue); background: var(--panel); padding: 0 2px; }
+/* a driven field shows only the value that applies (and its source), over the unused stored value */
+.has-eff input, .has-eff select { color: transparent !important; }
+.in-eff { position: absolute; right: 6px; top: 3px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; font-size: 10px; color: var(--text-dim); padding: 0 2px; }
+.rt-cell .in-eff { top: auto; bottom: 4px; left: 6px; right: auto; font-size: 11px; color: var(--text-dim); }

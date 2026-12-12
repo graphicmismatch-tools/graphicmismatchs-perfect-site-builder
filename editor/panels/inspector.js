@@ -123,16 +123,19 @@ function driven(row, id, path) {
     const el = by && /^rect\.size\./.test(path) && S.S.previewWin?.GPSB?.el(id), now = el && Math.round(/\.(x|0)$/.test(path) ? el.offsetWidth : el.offsetHeight);
     // the value that applies: the text style's, or the size on the page ('24 → 40 from text style h2')
     const ts = by?.find(o => o.textStyle)?.textStyle, field = path.split('.').at(-1), tsv = ts ? S.ctx().tokens?.textStyles?.[ts]?.[field] : undefined;
-    const eff = tsv !== undefined ? tsv : now || null, stored = S.getProp(n ?? {}, path);
+    const eff = tsv !== undefined ? tsv : now || null, stored = S.getProp(n ?? {}, path) ?? row.querySelector('input, select')?.value; // unset: the default the field shows
     if (by) {
       note.dataset.by = by.map(drivenName).join(', '); note.dataset.parent = by.some(o => o.parent) ? S.parentOf(id)?.id ?? '' : '';
       note.dataset.now = now || '';
       note.textContent = `(set by ${note.dataset.by}${now ? `: ${now} px now` : tsv !== undefined ? `: ${tsv}` : ''})`;
-      row.title = eff != null ? `${stored != null ? `${typeof stored === 'object' ? JSON.stringify(stored) : stored} → ` : ''}${eff}${now ? ' px on the page now' : ` from ${drivenName(by.find(o => o.textStyle) ?? by[0])}`}` : '';
+      // only the value that applies, with where it comes from; the stored one (unused while driven) on hover
+      const src = now ? 'on the page' : drivenName(by.find(o => o.textStyle) ?? by[0]), show = v => (typeof v === 'object' ? JSON.stringify(v) : v);
+      row.title = eff != null ? `${eff}${now ? ' px' : ''} (${src})${stored != null ? ` · stored value ${show(stored)}, used when nothing sets it` : ''}` : '';
+      effEl.textContent = eff != null ? `${eff} (${src})` : '';
+      row.classList.toggle('has-eff', eff != null);
       if (!note.isConnected) row.append(note);
-      effEl.textContent = eff != null ? `→ ${eff}` : '';
       if (eff != null && !effEl.isConnected) row.append(effEl); else if (eff == null) effEl.remove();
-    } else { note.remove(); effEl.remove(); row.title = ''; }
+    } else { note.remove(); effEl.remove(); row.title = ''; row.classList.remove('has-eff'); }
     for (const i of row.querySelectorAll('input, select, textarea, button')) { // only re-enable what this disabled
       if (by && !i.disabled) { i.disabled = true; i.dataset.driven = '1'; } else if (!by && i.dataset.driven) { i.disabled = false; delete i.dataset.driven; }
     }

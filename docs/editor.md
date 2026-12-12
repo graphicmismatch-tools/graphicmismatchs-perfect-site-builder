@@ -34,7 +34,8 @@ the Hierarchy draws on top.
     they don't pile up at one spot. With nothing selected, on a page of stacked sections, it goes into the section
     you're looking at (never the header or footer; else the last section before the footer), and the Scene brings it
     into view and flashes it. In a section placed by hand (a hero), it goes under the last line of the section's text
-    column (the layout group in it with the most texts and images) instead of at a fixed spot. New objects use the theme: Text and Text Block the `body` text style and `$text`, a
+    column (the layout group in it with the most texts and images) instead of at a fixed spot. A new Button or Link
+    joins the row of buttons already there. New objects use the theme: Text and Text Block the `body` text style and `$text`, a
     Button `$primary` with an `$onPrimary` label, a Panel `$surface`; next to an object made the same way, a new one
     copies its colours, text style, font, size and corners. Adding a Button component to an empty object gives it a
     label.
@@ -132,8 +133,9 @@ Shows the selected object's RectTransform and components.
   Group*, Text Size with a `font-size` in Style is *set by Style*. Change or remove what drives it to edit the field
   again. When a section has more than one such field, the reasons are lines at its top (*Pos X, Pos Y, Width: set by
   parent's Vertical Layout Group · Edit layout*); Edit layout selects the parent. A text style greys every field it
-  sets, Font and Weight included. A greyed field shows the value that applies at its right (*→ 40*; hover for
-  *24 → 40 from text style h2*, or the size on the page now).
+  sets, Font and Weight included. A greyed field shows only the value that applies and where it comes from
+  (*40 (text style h2)*, *820 (on the page)*); hover it to see the stored value, which is used again once nothing
+  sets the field.
 
 When several objects are selected, the Inspector shows the first one, and RectTransform edits apply to all of them.
 
