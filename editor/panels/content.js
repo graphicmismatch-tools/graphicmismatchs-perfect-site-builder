@@ -39,7 +39,8 @@ export function mount(el) {
   const fields = c => {
     const fs = fieldsOf(c.items, c.schema).filter(f => !c.markdown || f.name !== 'body'), have = new Set(fs.map(f => f.name));
     const dk = c.schema?.draft || 'draft', pk = c.schema?.publishAt || 'publishAt';
-    for (const name of boundFields(S.S.P.pages, c.file, c.path)) if (!have.has(name) && ![dk, pk, 'body', 'slug'].includes(name)) fs.push({ name, type: guessType(name), bound: true, help: 'your pages show this field; no item has it yet' });
+    for (const { name, list } of boundFields(S.S.P.pages, c.file, c.path)) if (!have.has(name) && ![dk, pk, 'body', 'slug'].includes(name))
+      fs.push({ name, type: list ? 'tags' : guessType(name), bound: true, help: `your pages show this field${list ? ' as a list' : ''}; no item has it yet` });
     return c.markdown ? [...fs, { name: 'body', type: 'markdown', label: 'Body (Markdown)', help: 'the text after the front matter' }] : fs;
   };
   const titleField = c => c.schema?.title ?? ['title', 'name', 'heading', 'label'].find(k => c.items.some(i => typeof i?.[k] === 'string')) ?? null;
@@ -175,7 +176,7 @@ export function mount(el) {
         if (fresh.has(`${curKey}|${from}`)) { const to = uniqueSlug(c2, v, cur); fresh.delete(`${curKey}|${from}`); fresh.add(`${curKey}|${to}`); input.value = to; return set(to, false); }
         input.value = from; // until the dialog says so
         const used = new Set(c2.items.filter((_, i) => i !== cur).map(x => String(x?.slug))), page = pageOf(c2);
-        itemSlugDialog({ page, from, to: v, used, title: titleOf(it, c2.schema) }, (to, { redirect }) => {
+        itemSlugDialog({ page, from, to: v, used, title: titleOf(it, c2.schema), published: statusOf(it, c2.schema) === 'published' }, (to, { redirect }) => {
           set(to, false);
           if (c2.markdown) S.noteSlugRename(c2.file, from, to);
           if (page) { const n = S.retargetPageLinks(`${page}/${from}`, `${page}/${to}`); if (redirect) S.addRedirect(`${page}/${from}`, `${page}/${to}`); if (n) S.log(`Updated ${n} link(s) to ${page}/${from}`); }

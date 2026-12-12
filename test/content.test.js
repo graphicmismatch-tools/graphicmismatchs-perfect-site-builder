@@ -205,5 +205,14 @@ console.log('content ok');
   const T = (type, props, children = []) => ({ components: [{ type, props }], children });
   const tpl = T('Canvas', { collection: 'content/posts', title: '{{item.title}}' }, [T('Text', { text: '{{item.excerpt}}' }), T('Repeat', { path: 'item.tags' }, [T('Text', { text: '{{item.zzz}}' })])]);
   const home = T('Canvas', {}, [T('Repeat', { source: 'content/posts' }, [T('Image', { sprite: '{{item.cover}}' })]), T('Repeat', { source: 'data/x.json' }, [T('Text', { text: '{{item.other}}' })])]);
-  assert.deepEqual(boundFields({ tpl, home }, 'content/posts'), ['title', 'excerpt', 'cover']);
+  assert.deepEqual(boundFields({ tpl, home }, 'content/posts').map(f => f.name + (f.list ? '[]' : '')), ['title', 'excerpt', 'tags[]', 'cover']);
+  const joined = T('Canvas', { collection: 'content/posts' }, [T('Text', { text: 'Tagged {{item.topics | join: ", "}}' })]);
+  assert.deepEqual(boundFields({ joined }, 'content/posts'), [{ name: 'topics', list: true }], 'a filtered binding counts, as a list');
+}
+{ // redirects: chains flattened (the last #anchor kept), loops and targets the site doesn't have reported
+  const { resolveRedirects } = await import('../lib/content.js');
+  const built = n => ['index', 'about', 'post/new'].includes(n);
+  const r = resolveRedirects({ a: 'b', b: 'about#team', c: 'post/new', x: 'y', y: 'x', d: 'post/draft', e: 'https://ex.com/', f: 'b#top' }, built);
+  assert.deepEqual(r.map, { a: 'about#team', b: 'about#team', c: 'post/new', e: 'https://ex.com/', f: 'about#team' });
+  assert.deepEqual(r.problems.map(p => p.from + ':' + /loop|doesn't have/.exec(p.why)?.[0]), ['x:loop', 'y:loop', "d:doesn't have"]);
 }

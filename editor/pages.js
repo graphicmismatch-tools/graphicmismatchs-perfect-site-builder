@@ -59,12 +59,13 @@ export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageL
   note: `${n ? `The ${n} link${n > 1 ? 's' : ''} to this page ${n > 1 ? 'are' : 'is'} updated` : 'No links point to this page'}. Renaming clears the undo history.` }, (to, _, o) => (to === name ? true : S.renamePage(name, to, o))); };
 // A collection item's new slug (its address page/<slug>): links follow, and the old address can forward to the new one.
 // onOk(slug, { redirect }) applies it. used: slugs already taken.
-export function itemSlugDialog({ page, from, to, used, title }, onOk) {
+// published: false for a draft or scheduled item, which has no address yet to keep working (no redirect is offered)
+export function itemSlugDialog({ page, from, to, used, title, published = true }, onOk) {
   const n = page ? S.retargetPageLinks(`${page}/${from}`, '', { dry: true }).length : 0;
-  return pageDialog({ title: `Change the address of "${title}"`, value: to, ok: 'Change', label: 'Slug', redirect: !!page,
+  return pageDialog({ title: `Change the address of "${title}"`, value: to, ok: 'Change', label: 'Slug', redirect: !!page && published,
     help: page ? `The item is published at <code>${esc(page)}/&lt;slug&gt;</code>, now <code>${esc(page)}/${esc(from)}</code>.` : 'Lower-case letters, digits and -.',
     validate: v => (v !== S.slugify(v) ? `Use lower-case letters, digits and - (${S.slugify(v)})` : v !== from && used.has(v) ? `Another item has the slug ${v}.` : ''),
-    note: page ? `${n ? `The ${n} link${n > 1 ? 's' : ''} to it ${n > 1 ? 'are' : 'is'} updated.` : 'No links point to it.'}` : '' }, (v, _, o) => (v === from ? true : onOk(v, o)));
+    note: page ? `${n ? `The ${n} link${n > 1 ? 's' : ''} to it ${n > 1 ? 'are' : 'is'} updated.` : 'No links point to it.'}${published ? '' : ' It is not on the published site yet, so its old address needs no redirect.'}` : '' }, (v, _, o) => (v === from ? true : onOk(v, o)));
 }
 export const duplicatePageDialog = (name = S.S.page) => pageDialog({ title: `Duplicate "${name}"`, value: freeName(`${name}-copy`), ok: 'Duplicate' }, to => S.duplicatePage(name, to));
 export function setHomePage(name = S.S.page) {

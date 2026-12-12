@@ -265,8 +265,29 @@ pg.children.push(newNode('Box', [{ type: 'Image', props: {} }]), newNode('Txt', 
 const pretty = renderDocument(pg, makeCtx({ prefix: '../' })).html, mini = renderDocument(pg, makeCtx({ prefix: '../', minify: true }));
 assert.match(pretty, /<meta name="robots" content="noindex">/);
 assert.match(pretty, /href="\.\.\/gpsb\/base\.css"/);
-assert.match(pretty, /src="\.\.\/gpsb\/runtime\.js"/);
-assert.match(pretty, /"prefix":"\.\.\/"/);
+// a plain HTML + CSS page ships no script; runtime: 'always' (project.json) or anything interactive brings it back
+assert.doesNotMatch(pretty, /runtime\.js|gpsb-data|modulepreload/);
+const always = renderDocument(pg, makeCtx({ prefix: '../', runtime: 'always' })).html;
+assert.match(always, /src="\.\.\/gpsb\/runtime\.js"/);
+assert.match(always, /"prefix":"\.\.\/"/);
+{
+  const { needsRuntime } = await import('../lib/render.js');
+  const one = (...comps) => { const r = canvasNode(); r.children.push(newNode('X', comps)); return r; };
+  const ctx0 = makeCtx({ breakpoints: [{ name: 'Phone', maxWidth: 600 }] });
+  assert.equal(needsRuntime(one({ type: 'Text', props: { text: 'hi' } }, { type: 'Image', props: {} }), ctx0), false);
+  for (const [why, r] of [
+    ['an event', one({ type: 'Button', props: { onClick: [{ target: 'x', call: 'setActive' }] } })],
+    ['a carousel', one({ type: 'Carousel', props: {} })], ['a toggle', one({ type: 'Toggle', props: {} })],
+    ['a lightbox', one({ type: 'Image', props: { lightbox: true, sprite: 'a.png' } })], ['live data', one({ type: 'Repeat', props: { url: 'api/x.json' } })],
+    ['a behaviour', one({ type: 'behaviour:Spin', props: {} })], ['an Animator', one({ type: 'Animator', props: {} })],
+  ]) assert.equal(needsRuntime(r, ctx0), true, why);
+  const txt = one({ type: 'Text', props: { text: 'Wide' } });
+  txt.children[0].overrides = { Phone: { 'Text.size': 12 } };
+  assert.equal(needsRuntime(txt, ctx0), false, 'a style-only breakpoint change is CSS');
+  txt.children[0].overrides = { Phone: { 'Text.text': 'Narrow' } };
+  assert.equal(needsRuntime(txt, ctx0), true, 'a different text at a breakpoint needs the runtime');
+  assert.equal(needsRuntime(one({ type: 'Text', props: {} }), makeCtx({ inject: { bodyEnd: '<script src="app.js"></script>' } })), true, 'custom scripts may use GPSB');
+}
 assert.ok(mini.html.length < pretty.length && !/\n {2}<div/.test(mini.html));
 assert.ok(mini.html.includes('a\n  b')); // text content is never touched
 assert.match(mini.css, /\.box\{position:absolute;/);
@@ -374,6 +395,14 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   const r = fs.readFileSync(o('blog', 'old.html'), 'utf8');
   assert.match(r, /url=\.\.\/index\.html#top"/); assert.match(r, /rel="canonical" href="https:\/\/ex\.com\/index\.html#top"/); assert.match(r, /noindex/);
   assert.doesNotMatch(fs.readFileSync(o('index.html'), 'utf8'), /Moved/);
+  // a loop or a target the site doesn't have is not written (no forwarding page leaks an unpublished address)
+  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ name: 'k', keep: ['.git/'], redirects: { x: 'y', y: 'x', secret: 'post/my-secret', chain: 'blog/old', 'blog/old': 'index' } }));
+  await build(dir, out);
+  assert.deepEqual(['x.html', 'y.html', 'secret.html', 'chain.html', 'blog/old.html'].map(has), [false, false, false, true, true]);
+  assert.match(fs.readFileSync(o('chain.html'), 'utf8'), /url=index\.html"/, 'a chain goes straight to the end');
+  const { auditSite } = await import('../lib/audit.js');
+  const ra = auditSite({ pages: { index: newNode('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D' } }]) }, ctx: makeCtx({ pages: ['index'] }), project: { redirects: { x: 'y', y: 'x', secret: 'post/s', ok: 'index' } } }).filter(f => f.rule === 'redirect-broken');
+  assert.deepEqual(ra.map(f => f.page + ' ' + f.message.split(' ').slice(0, 5).join(' ')), ['project.json The redirect from x goes', 'project.json The redirect from y goes', 'project.json The redirect from secret points']);
   fs.rmSync(dir, { recursive: true, force: true });
 }
 // drivenBy: values another piece overrides, so editing them changes nothing
@@ -514,7 +543,7 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   assert.deepEqual(modulesOf(pageOf(T('Carousel'))), ['markdown', 'widgets']);
   assert.deepEqual(modulesOf(pageOf(T('Markdown'), T('Shape'), T('Animator'))), ['anim', 'animator', 'markdown', 'shapes']);
   assert.deepEqual(modulesOf(pageOf(T('Image', { lightbox: true }))), ['markdown', 'widgets']);
-  const html = renderDocument(pageOf(T('Text'), T('Shape')), makeCtx({ pages: ['index'] })).html;
+  const html = renderDocument(pageOf(T('Text'), T('Shape')), makeCtx({ pages: ['index'], runtime: 'always' })).html;
   assert.match(html, /id="gpsb-data" data-modules="shapes">/);
   assert.deepEqual([...html.matchAll(/modulepreload" href="gpsb\/(\w+)\.js/g)].map(m => m[1]).sort(), [...RUNTIME_CORE, 'shapes'].sort());
   assert.doesNotMatch(renderDocument(pageOf(T('Text')), makeCtx({ editor: true })).html, /data-modules/, 'the editor loads everything');

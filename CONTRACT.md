@@ -111,6 +111,15 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   `pageOutput(from)` as a forwarding page (meta refresh + location.replace keeping the #hash unless `to` has one,
   noindex, canonical with siteUrl), skipped with a warning when `from` is built as a page. Editor: `S.addRedirect`
   (collapses chains, drops `to`), renamePage(from, to, { redirect }), Content's slug dialog (pages.js itemSlugDialog).
+- `resolveRedirects(redirects, built)` (content.js) -> { map, problems }: chains flattened (last #anchor wins), loops
+  and unbuilt targets (`built(name)`: outputs' names) reported; the build writes only `map` (warnings for problems),
+  audit rule `redirect-broken` (page 'project.json'; editor opens the file). The item slug dialog offers a redirect
+  only when `statusOf(item) === 'published'`.
+- `needsRuntime(root, ctx)` (render.js): false -> renderDocument omits #gpsb-data, runtime.js and modulepreload.
+  True for ctx.runtime 'always' (project.json runtime), behaviour:/component:/extension types, defs with init (Image
+  only with lightbox), state or methods, non-empty event props, Repeat.url, Animator, CanvasScaler scale-with-screen,
+  inject/HTML/PageMeta text with `<script` or `GPSB`, and breakpoint overrides that change a node's tag, attrs or inner.
+- `boundFields` -> [{ name, list }]: also inner Repeat paths `item.x` and | join/first/last/length (list: tags type).
 - Markdown saves: `toMarkdownFile(item, fileSlug, original)` patches the original's front matter per top-level key
   (`fmBlocks`): unchanged keys keep their lines, comments and blank lines stay, removed keys go, new ones are appended,
   an unchanged body keeps its text; a ` # comment` after a changed non-plain value is carried over. Content window:
