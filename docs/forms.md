@@ -31,6 +31,10 @@ nothing else interactive, the form is sent by `gpsb/forms.js` alone, without the
 messages and `gpsb:submit` / `gpsb:success` / `gpsb:error` DOM events. Give every field a **Name**: a field without
 one isn't sent (the Audit lists it).
 
+The templates' forms start **not connected**: Provider formspree with an empty Form Id. Until you fill it in (or
+pick another Provider), the form sends nothing anywhere and shows "This form isn't set up yet", the Audit reports an
+error and the build a warning.
+
 **Send = page** (url only) is the classic behaviour: the browser loads the endpoint's response as a new page, and
 there are no messages or success/error events.
 

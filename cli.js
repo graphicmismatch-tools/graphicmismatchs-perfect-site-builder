@@ -344,6 +344,7 @@ export async function build(root, out = path.join(root, 'dist')) {
     for (const [n] of walk(tree)) if (n._missing) warnings.push(`pages/${name}.json: ${n.name} uses ${n._missing === 'cycle' ? 'a prefab that contains itself' : 'a missing prefab'} (${n.prefab})`);
   }
   const audit = auditOf(P); // reported, never fatal
+  for (const f of audit.filter(f => f.rule === 'form-unconnected')) warnings.push(`pages/${f.page}.json › ${f.name}: the form isn't connected (Form › Form Id is empty), so it sends nothing`);
   await clearOut(out, keep); // the previous build
   await fsp.mkdir(path.join(out, 'gpsb'), { recursive: true });
   await fsp.copyFile(path.join(TOOL, 'lib', 'base.css'), path.join(out, 'gpsb', 'base.css'));

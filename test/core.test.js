@@ -297,6 +297,10 @@ assert.match(always, /"prefix":"\.\.\/"/);
     assert.match(d.html, /data-gpsb-form="\{&#34;provider&#34;:&#34;formspree&#34;,&#34;action&#34;:&#34;&#34;,&#34;method&#34;:&#34;post&#34;,&#34;formId&#34;:&#34;abc&#34;/);
     assert.match(d.html, /name="email" data-error="Your email, please"/);
     assert.deepEqual(d.modules, ['forms']);
+    // a menu: menu.js (closing on a link, Escape, outside click); unconnected forms: an audit error (see audit tests)
+    const m = canvasNode(); m.children.push(newNode('Menu', [{ type: 'NavigationMenu', props: {} }]));
+    const md = renderDocument(m, makeCtx({}));
+    assert.deepEqual(md.modules, ['menu']); assert.match(md.html, /<script type="module" src="gpsb\/menu\.js"><\/script>/);
     const full = renderDocument(r, makeCtx({ runtime: 'always' }));
     assert.doesNotMatch(full.html, /data-gpsb-form|data-error|gpsb\/forms\.js"><\/script>/); // the runtime's Form reads the tree
     assert.ok(full.modules.includes('runtime') && full.modules.includes('forms'));
@@ -571,9 +575,9 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   const T = (type, props = {}) => ({ id: type + Math.random().toString(36).slice(2, 6), name: type, active: true, rect: defaultRect(), components: type ? [{ type, props }] : [], children: [] });
   const pageOf = (...kids) => ({ ...T('Canvas'), children: kids });
   assert.deepEqual(modulesOf(pageOf(T('Text'), T('Button'))), []);
-  assert.deepEqual(modulesOf(pageOf(T('Carousel'))), ['markdown', 'widgets']);
+  assert.deepEqual(modulesOf(pageOf(T('Carousel'))), ['markdown', 'menu', 'widgets']);
   assert.deepEqual(modulesOf(pageOf(T('Markdown'), T('Shape'), T('Animator'))), ['anim', 'animator', 'markdown', 'shapes']);
-  assert.deepEqual(modulesOf(pageOf(T('Image', { lightbox: true }))), ['markdown', 'widgets']);
+  assert.deepEqual(modulesOf(pageOf(T('Image', { lightbox: true }))), ['markdown', 'menu', 'widgets']);
   const html = renderDocument(pageOf(T('Text'), T('Shape')), makeCtx({ pages: ['index'], runtime: 'always' })).html;
   assert.match(html, /id="gpsb-data" data-modules="shapes">/);
   assert.deepEqual([...html.matchAll(/modulepreload" href="gpsb\/(\w+)\.js/g)].map(m => m[1]).sort(), [...RUNTIME_CORE, 'shapes'].sort());

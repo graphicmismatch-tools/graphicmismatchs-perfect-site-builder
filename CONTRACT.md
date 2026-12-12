@@ -126,6 +126,9 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   inject/HTML/PageMeta text with `<script` or `GPSB`, and breakpoint overrides that change a node's tag, attrs or inner.
 - `ctx.currentPage` (build: the output's name; editor: S.page; shipped in #gpsb-data): NavigationMenu writes
   aria-current="page" on that page's link. Its burger is `<details class="gpsb-menu"><summary class="gpsb-burger">`.
+- `unconnected(p)` (forms.js): a service or mailto provider with an empty formId. sendForm then sends nothing (state
+  error, NOT_SET_UP message, gpsb:error); audit error `form-unconnected`; the build adds a warning. menu.js
+  (`wireMenu`, standalone of NavigationMenu, imported by widgets.js; auto-wires only without #gpsb-data).
 - Audit `field-unnamed`: an InputField/Toggle/Dropdown/Slider inside a Form without a name (a Toggle with a group is
   named by it).
 - `boundFields` -> [{ name, list }]: also inner Repeat paths `item.x` and | join/first/last/length (list: tags type).

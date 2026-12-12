@@ -35,6 +35,7 @@ const page = n('Canvas', [{ type: 'Canvas', props: { title: '', background: '#ff
   n('Bound', [{ type: 'Link', props: { href: 'post/{{item.slug}}' } }], [text('Label', '{{item.title}}')]), // unknown: not reported
   n('Empty button', [{ type: 'Button', props: {} }]),
   n('Field', [{ type: 'InputField', props: {} }]),
+  n('Unset', [{ type: 'Form', props: { provider: 'formspree' } }]), n('Set', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc' } }]),
   n('Signup', [{ type: 'Form', props: {} }], [n('Unnamed', [{ type: 'InputField', props: { placeholder: 'Email' } }]), n('Named', [{ type: 'InputField', props: { placeholder: 'Name', name: 'name' } }]), n('Radio', [{ type: 'Toggle', props: { group: 'g' } }])]),
   n('Frame', [{ type: 'IFrame', props: { src: 'https://example.com' } }]),
   n('Prices', [{ type: 'Element', props: { id: 'pricing' } }]),
@@ -66,6 +67,7 @@ assert.equal(on('broken-link').map(x => x.name).join(), 'Broken', 'a file name a
 assert.equal(on('missing-anchor').map(x => x.name).join(), 'Anchor', 'about#team exists; #prices does not');
 assert.equal(on('button-name').map(x => x.name).join(), 'Empty button');
 assert.equal(on('field-label').map(x => x.name).join(), 'Field');
+assert.equal(on('form-unconnected').map(x => x.name).join(), 'Unset');
 assert.equal(on('field-unnamed').map(x => x.name).join(), 'Unnamed'); // only inside a Form; a radio's group names it
 assert.equal(on('iframe-title').map(x => x.name).join(), 'Frame');
 assert.equal(on('duplicate-title').map(x => x.page).sort().join(), 'about,about2');
@@ -125,7 +127,7 @@ const hidden = n('Canvas', [{ type: 'Canvas', props: { title: 'H', description: 
   n('Hero', [{ type: 'Image', props: { sprite: 'img/photo.jpg' } }], [text('Over photo', 'Pale', { color: '#eeeeee' })])]);
 assert.equal(auditSite({ pages: { hidden }, ctx: makeCtx({ pages: ['hidden'] }), assets }).filter(x => x.rule === 'contrast').length, 0);
 
-// ---------- the starter templates pass their own audit in every theme (placeholder pictures aside) ----------
+// ---------- the starter templates pass their own audit in every theme (placeholder pictures and the forms' service aside) ----------
 for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
   const files = templateFiles(t, 'Site', th), P = { pages: {}, json: {}, assets: [] };
   for (const [file, body] of Object.entries(files)) {
@@ -137,7 +139,7 @@ for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
   const project = JSON.parse(files['project.json']);
   const cols = Object.keys(P.pages).filter(p => P.pages[p].components.find(c => c.type === 'Canvas')?.props?.collection);
   const found = auditSite({ pages: P.pages, ctx: makeCtx({ pages: Object.keys(P.pages), collections: cols, json: P.json, tokens: project.tokens }), assets: P.assets, project })
-    .filter(x => x.rule !== 'img-alt');
+    .filter(x => x.rule !== 'img-alt' && x.rule !== 'form-unconnected'); // forms start unconnected: the owner picks the service
   assert.deepEqual(found.map(x => `${x.page} › ${x.name}: ${x.message}`), [], `template ${t} / theme ${th}`);
 }
 

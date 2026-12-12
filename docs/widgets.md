@@ -49,8 +49,8 @@ follow. Labels come from page names (`work-with-us` → "Work with us"). The 404
 `post`) are left out. Mix it with other lines: `*` then `Shop | https://shop.example.com`.
 
 Below **Collapse Below** pixels of screen width, the links fold into a ☰ button that opens them as a drop-down. Set it
-to 0 to keep them showing. The ☰ button is a `<details>`, so it works without any script; with the runtime on the
-page, Escape, a click elsewhere or a click on a link also closes the menu. The open menu's `<nav>` has `data-open`.
+to 0 to keep them showing. The ☰ button is a `<details>`, so it opens and closes without any script; a small
+`gpsb/menu.js` (or the runtime, when the page has it) also closes it on a link click, Escape or a click elsewhere. The open menu's `<nav>` has `data-open`.
 The current page's link is marked when the site is built.
 
 Calls: **NavigationMenu.open**, **.close**, **.toggle**.
