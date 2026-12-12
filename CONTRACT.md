@@ -126,6 +126,8 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   inject/HTML/PageMeta text with `<script` or `GPSB`, and breakpoint overrides that change a node's tag, attrs or inner.
 - `ctx.currentPage` (build: the output's name; editor: S.page; shipped in #gpsb-data): NavigationMenu writes
   aria-current="page" on that page's link. Its burger is `<details class="gpsb-menu"><summary class="gpsb-burger">`.
+- `formIdOf(p)` / `serviceUrl(p)` (forms.js): a pasted address of the service's own form gives its id; used by the
+  Form's action and formRequest. Audit warning `form-id`: a service Form Id still containing `/`, `:` or a space.
 - `unconnected(p)` (forms.js): a service or mailto provider with an empty formId. sendForm then sends nothing (state
   error, NOT_SET_UP message, gpsb:error); audit error `form-unconnected`; the build adds a warning. menu.js
   (`wireMenu`, standalone of NavigationMenu, imported by widgets.js; auto-wires only without #gpsb-data).

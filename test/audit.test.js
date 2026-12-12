@@ -35,7 +35,7 @@ const page = n('Canvas', [{ type: 'Canvas', props: { title: '', background: '#ff
   n('Bound', [{ type: 'Link', props: { href: 'post/{{item.slug}}' } }], [text('Label', '{{item.title}}')]), // unknown: not reported
   n('Empty button', [{ type: 'Button', props: {} }]),
   n('Field', [{ type: 'InputField', props: {} }]),
-  n('Unset', [{ type: 'Form', props: { provider: 'formspree' } }]), n('Set', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc' } }]),
+  n('Unset', [{ type: 'Form', props: { provider: 'formspree' } }]), n('Pasted', [{ type: 'Form', props: { provider: 'formspree', formId: 'https://formspree.io/f/xyzabcd' } }]), n('Url id', [{ type: 'Form', props: { provider: 'basin', formId: 'https://example.com/f/x' } }]), n('Set', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc' } }]),
   n('Signup', [{ type: 'Form', props: {} }], [n('Unnamed', [{ type: 'InputField', props: { placeholder: 'Email' } }]), n('Named', [{ type: 'InputField', props: { placeholder: 'Name', name: 'name' } }]), n('Radio', [{ type: 'Toggle', props: { group: 'g' } }])]),
   n('Frame', [{ type: 'IFrame', props: { src: 'https://example.com' } }]),
   n('Prices', [{ type: 'Element', props: { id: 'pricing' } }]),
@@ -68,6 +68,7 @@ assert.equal(on('missing-anchor').map(x => x.name).join(), 'Anchor', 'about#team
 assert.equal(on('button-name').map(x => x.name).join(), 'Empty button');
 assert.equal(on('field-label').map(x => x.name).join(), 'Field');
 assert.equal(on('form-unconnected').map(x => x.name).join(), 'Unset');
+assert.equal(on('form-id').map(x => x.name).join(), 'Url id'); // a pasted address of the service's own form is fine
 assert.equal(on('field-unnamed').map(x => x.name).join(), 'Unnamed'); // only inside a Form; a radio's group names it
 assert.equal(on('iframe-title').map(x => x.name).join(), 'Frame');
 assert.equal(on('duplicate-title').map(x => x.page).sort().join(), 'about,about2');

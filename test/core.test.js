@@ -297,6 +297,14 @@ assert.match(always, /"prefix":"\.\.\/"/);
     assert.match(d.html, /data-gpsb-form="\{&#34;provider&#34;:&#34;formspree&#34;,&#34;action&#34;:&#34;&#34;,&#34;method&#34;:&#34;post&#34;,&#34;formId&#34;:&#34;abc&#34;/);
     assert.match(d.html, /name="email" data-error="Your email, please"/);
     assert.deepEqual(d.modules, ['forms']);
+    // a pasted form address gives its id (the build's action and forms.js's request use the same formIdOf)
+    const { formIdOf, serviceUrl } = await import('../lib/forms.js');
+    for (const v of ['xyzabcd', 'https://formspree.io/f/xyzabcd', 'formspree.io/f/xyzabcd/', 'https://www.formspree.io/f/xyzabcd?ref=x']) assert.equal(serviceUrl({ provider: 'formspree', formId: v }), 'https://formspree.io/f/xyzabcd', v);
+    assert.equal(formIdOf({ provider: 'getform', formId: 'https://getform.io/f/abc' }), 'abc');
+    assert.equal(formIdOf({ provider: 'basin', formId: 'https://formspree.io/f/abc' }), 'https://formspree.io/f/abc', "another service's address is left as it is");
+    f.components[0].props.formId = 'https://formspree.io/f/xyzabcd';
+    assert.match(renderDocument(r, makeCtx({})).html, /<form [^>]*action="https:\/\/formspree\.io\/f\/xyzabcd"/);
+    f.components[0].props.formId = 'abc';
     // a menu: menu.js (closing on a link, Escape, outside click); unconnected forms: an audit error (see audit tests)
     const m = canvasNode(); m.children.push(newNode('Menu', [{ type: 'NavigationMenu', props: {} }]));
     const md = renderDocument(m, makeCtx({}));
