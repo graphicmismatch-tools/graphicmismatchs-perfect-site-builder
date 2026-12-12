@@ -767,8 +767,18 @@ export function setPlaying(on, { keep = false } = {}) {
     const files = new Set(undoStack.slice(playMark).filter(e => e.content).flatMap(e => e.content));
     const kept = [...files].map(f => [f, JSON.stringify(S.P.json[f] ?? null)]);
     while (undoStack.length > playMark) undo();
-    for (const [f, v] of kept) if (JSON.stringify(S.P.json[f] ?? null) !== v) { S.P.json[f] = JSON.parse(v); S.dirty.add(dataKey(f)); }
-    if (kept.length) emit('content', 'undo');
+    // put the kept data back as one undo step of its own (Undo takes it back out), and into the Redo snapshots, so
+    // redoing the page edits doesn't bring back the data as it was before
+    const back = kept.filter(([f, v]) => JSON.stringify(S.P.json[f] ?? null) !== v);
+    if (back.length) {
+      undoStack.push({ label: 'Keep Content edits from Play', snap: snap(), content: back.map(([f]) => f) });
+      for (const [f, v] of back) { S.P.json[f] = JSON.parse(v); S.dirty.add(dataKey(f)); }
+      for (const e of redoStack) {
+        const o = JSON.parse(e.snap);
+        if (o.json && back.some(([f]) => f in o.json)) { for (const [f, v] of back) if (f in o.json) o.json[f] = JSON.parse(v); e.snap = JSON.stringify(o); }
+      }
+      emit('content', 'undo');
+    }
   }
   S.playing = on;
   if (n) log(`Stopped: ${n} edit${n > 1 ? 's' : ''} made in Play mode undone. Edit › Redo brings ${n > 1 ? 'them' : 'it'} back; Stop & Keep Edits keeps them next time.`);

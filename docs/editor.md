@@ -81,7 +81,8 @@ does while it runs (scripts changing things, spawned objects) is never saved. Ed
 (Inspector, Hierarchy, Scene) are tried out live: **Stop** undoes them, as in Unity (Edit › Redo brings them back), and
 **Stop & Keep Edits**, the button next to Pause while playing (Ctrl+Alt+Shift+P), stops and keeps them as ordinary
 unsaved edits. The button shows how many there are. Stop puts the page back as it was when you pressed Play, even if
-you used Undo while playing. Content window edits (posts, data files) are kept either way, as Unity keeps asset edits.
+you used Undo while playing. Content window edits (posts, data files) are kept either way, as Unity keeps asset edits;
+after Stop they are one undo step of their own ("Keep Content edits from Play").
 
 ### Inspector
 

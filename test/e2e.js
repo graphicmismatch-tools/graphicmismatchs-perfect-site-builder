@@ -1018,6 +1018,18 @@ async function markdownSection(page) {
   })()`);
   const kept = fs.readFileSync(path.join(MD, 'content/notes/second.md'), 'utf8');
   check('editor: Stop undoes page edits made in Play but keeps Content window edits', mdPlay === JSON.stringify({ count: 1, page: true, title: 'In Play' }) && /title: "?In Play"?/.test(kept), JSON.stringify({ mdPlay, kept }));
+  // ...and Undo / Redo after Stop don't bring back the data as it was before Play
+  const mdHist = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), pg = () => S.S.P.pages[S.S.page];
+    const title = () => S.S.P.json['content/notes'].find(i => i.slug === 'second').title, at = () => pg().name + '|' + title();
+    const setTitle = t => S.editContent('content/notes', 'edit ' + t, items => { items.find(i => i.slug === 'second').title = t; });
+    const ren = n => S.edit('Rename ' + n, () => { pg().name = n; });
+    setTitle('PRE'); ren('PrePlay'); S.setPlaying(true); ren('InPlay'); setTitle('PLAY'); S.setPlaying(false);
+    const out = [at()];
+    S.redo(); out.push(at()); S.undo(); out.push(at()); S.undo(); out.push(at()); S.redo(); out.push(at());
+    return JSON.stringify(out);
+  })()`);
+  check('editor: after Stop keeps a Content edit, Redo brings back the page edit with it, Undo takes it out as its own step', mdHist === JSON.stringify(['PrePlay|PLAY', 'InPlay|PLAY', 'PrePlay|PLAY', 'PrePlay|PRE', 'PrePlay|PLAY']), mdHist);
   check('editor: markdown zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
