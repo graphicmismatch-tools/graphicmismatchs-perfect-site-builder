@@ -29,7 +29,7 @@ Any property path, which covers almost everything in the Inspector:
 
 Numbers, vectors and colours are interpolated. Text, booleans, choices and assets change in steps. Colours blend
 whatever their form: hex colours directly (`#fff` too), named and `rgb()` / `hsl()` colours, colour tokens (`$brand`) through their values, and gradients stop by stop
-(colour, position and angle; `to right` counts as 90°) when both keys have the same kind and number of stops; a plain colour blends into every
+(colour, position and angle; `to right` counts as 90°; a corner such as `to top right` counts as 45°, which matches the corner only on a square box, so a blend between a corner and an angle can turn slightly differently on wide or tall objects) when both keys have the same kind and number of stops; a plain colour blends into every
 stop of a gradient. Two gradients that differ in kind or stop count change in a step. Tweens in scripts blend colours
 the same way.
 

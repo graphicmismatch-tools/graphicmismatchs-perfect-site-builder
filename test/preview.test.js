@@ -19,6 +19,7 @@ assert.equal(cmdArg('x&y', true), '^^^"x^^^&y^^^"');
     assert.equal(whichWin('code', { env: env(''), project: proj }), null, 'not the current folder');
     assert.equal(whichWin('code', { env: env(['.', proj, path.join(proj, 'tools')].join(path.delimiter)), project: proj }), null, 'nothing in the project');
     assert.equal(whichWin('code', { env: env([proj, bin].join(path.delimiter)), project: proj }), path.join(bin, 'code.cmd'), 'PATH outside the project');
+    assert.equal(whichWin('code', { env: env(`"${bin}"`), project: proj }), path.join(bin, 'code.cmd'), 'a PATH entry in quotes');
     assert.equal(whichWin(path.join(proj, 'code.cmd'), { env: env(bin), project: proj }), null, 'not a full path into the project either');
   } finally { process.chdir(cwd); fs.rmSync(tmp, { recursive: true, force: true }); }
 }

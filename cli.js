@@ -715,7 +715,7 @@ export function whichWin(cmd, { env = process.env, project = root } = {}) {
   if (/[\\/]/.test(cmd)) return path.isAbsolute(cmd) && fs.existsSync(cmd) && !inProject(cmd) ? cmd : null; // a full path you gave
   const exts = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
   const names = exts.some(x => cmd.toLowerCase().endsWith(x.toLowerCase())) ? [cmd] : [...new Set(exts.flatMap(x => [cmd + x.toLowerCase(), cmd + x]))];
-  for (const dir of (env.PATH ?? env.Path ?? '').split(path.delimiter))
+  for (const dir of (env.PATH ?? env.Path ?? '').split(path.delimiter).map(d => d.trim().replace(/^"(.*)"$/, '$1'))) // cmd accepts "C:\Tools"
     if (dir && path.isAbsolute(dir) && !inProject(dir)) for (const n of names) { const f = path.join(dir, n); if (fs.existsSync(f)) return f; }
   return null;
 }
