@@ -11,8 +11,8 @@ gpsb build my-site --out ../public # somewhere else
 
 The command line builds what's saved on disk. The editor's Build Site button saves first, then builds.
 
-Each page becomes `<page>.html` and `<page>.css`. Assets, components, behaviours, extensions and the small gpsb
-runtime (`gpsb/`) are copied alongside. The output is plain HTML and CSS with unbundled ES modules: no server code and
+Each page becomes `<page>.html` and `<page>.css`. Assets, components, behaviours, extensions and the parts of the
+small gpsb runtime the pages use (`gpsb/`) are copied alongside. The output is plain HTML and CSS with unbundled ES modules: no server code and
 no build step on the host.
 
 The build refuses to write into a folder that holds the project or its sources, or into a non-empty folder that isn't
@@ -98,7 +98,8 @@ widgets, consent banners). For one page only, use the Canvas's **Page Meta** com
   that go round in a loop or point at a page or item the site doesn't have, and a chain (a → b → c) goes straight
   to its end.
 - **Scripts only where needed:** a page with nothing interactive is published as plain HTML and CSS, without the
-  runtime. `"runtime": "always"` in `project.json` keeps it on every page (see [Runtime API](runtime-api.md)).
+  runtime (menus and accordions included); a page whose only script is a Form loads just `gpsb/forms.js`. `gpsb/`
+  holds only the files some page loads, plus `engine.js`, `component.js` and `anim.js` when the runtime is there. `"runtime": "always"` in `project.json` keeps it on every page (see [Runtime API](runtime-api.md)).
 - **`packages/`:** [npm packages](packages.md). The build copies the ones the site uses to `dist/packages/` (without
   typings), and first downloads any the lock lists that are missing, e.g. in a fresh clone.
 

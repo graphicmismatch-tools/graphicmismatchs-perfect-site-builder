@@ -20,7 +20,7 @@ import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import * as nodeModule from 'node:module';
-import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount } from './lib/render.js';
+import { renderDocument, makeCtx, pageUrl, itemUrl, collectionItems, collectionScope, pageCount, RUNTIME_OPTIONAL } from './lib/render.js';
 import { publishedJSON, schemaOf, feedFields, rssFeed, sortItems, markdownCollections, resolveRedirects } from './lib/content.js';
 import { registerComponent, unregisterComponent, extensionNames, builtins } from './lib/components.js';
 import { parseComponent, compileComponent, isTS, compileTS, withMap, quiet } from './lib/compile.js';
@@ -303,12 +303,28 @@ async function checkOut(root, out, keep) {
   for (const d of ['pages', 'assets', 'components', 'behaviours', 'animations', 'packages', 'content'])
     if (inside(out, path.join(root, d))) throw new Error(`refusing to build into ${out}: it is inside the project's ${d}/ folder`);
   const ents = (await fsp.readdir(out, { withFileTypes: true }).catch(() => [])).filter(e => !isKept(keep, e.name, e.isDirectory()) && !(e.isDirectory() && holdsKept(keep, e.name)));
-  if (ents.length && !['gpsb', 'psb'].some(d => fs.existsSync(path.join(out, d, 'runtime.js')))) // psb/: built before the rename
+  if (ents.length && !['gpsb', 'psb'].some(d => ['runtime.js', 'base.css'].some(f => fs.existsSync(path.join(out, d, f))))) // psb/: built before the rename
     throw new Error(`refusing to build into ${out}: it is not empty and does not look like a previous build`);
 }
 
-// lib/ files the published runtime never loads (Node-only, or editor and project creation only)
-const NOT_SHIPPED = new Set(['compile.js', 'sections.js']);
+// lib/ modules user code imports from gpsb/ (behaviours, extensions, compiled components)
+const PUBLIC_API = ['engine', 'component', 'anim'];
+// module names -> the lib/ files to ship: them and every module they import, statically or on demand (icons.js);
+// the optional modules (markdown, widgets, shapes, animator…) only when a page's list has them
+async function shippedModules(names) {
+  const optional = new Set(RUNTIME_OPTIONAL.map(m => m + '.js'));
+  const files = new Set(), todo = [...names].map(n => n + '.js');
+  while (todo.length) {
+    const f = todo.pop();
+    if (files.has(f)) continue;
+    files.add(f);
+    const src = await fsp.readFile(path.join(TOOL, 'lib', f), 'utf8');
+    for (const m of src.matchAll(/^\s*(?:import|export)\b[^'"`;]*?from\s*'\.\/([\w-]+\.js)'/gm)) todo.push(m[1]);
+    for (const m of src.matchAll(/\bimport\(\s*'\.\/([\w-]+\.js)'\s*\)/g)) if (!optional.has(m[1])) todo.push(m[1]);
+  }
+  if (files.has('icons.js')) files.add('icons.LICENSE.txt'); // the icons' licence goes with them
+  return [...files].sort();
+}
 export async function build(root, out = path.join(root, 'dist')) {
   root = path.resolve(root); out = path.resolve(out);
   const restored = await pm.install(root); // packages the lock lists but packages/ lacks (a fresh clone): downloaded
@@ -330,7 +346,7 @@ export async function build(root, out = path.join(root, 'dist')) {
   const audit = auditOf(P); // reported, never fatal
   await clearOut(out, keep); // the previous build
   await fsp.mkdir(path.join(out, 'gpsb'), { recursive: true });
-  for (const f of await fsp.readdir(path.join(TOOL, 'lib'))) if (!NOT_SHIPPED.has(f) && !f.endsWith('.d.ts')) await fsp.copyFile(path.join(TOOL, 'lib', f), path.join(out, 'gpsb', f));
+  await fsp.copyFile(path.join(TOOL, 'lib', 'base.css'), path.join(out, 'gpsb', 'base.css'));
   if (fs.existsSync(path.join(root, 'assets'))) await fsp.cp(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
   for (const d of ['behaviours', 'extensions']) if (fs.existsSync(path.join(root, d))) await copyScripts(path.join(root, d), path.join(out, d));
   await copyPackages(root, out);
@@ -340,7 +356,7 @@ export async function build(root, out = path.join(root, 'dist')) {
     const src = await fsp.readFile(path.join(root, 'components', name + '.html'), 'utf8');
     for (const [f, code] of Object.entries(compileComponent(name, src))) await fsp.writeFile(path.join(out, 'components', f), code);
   }
-  const site = siteUrl(P.project), clean = !!P.project.cleanUrls, files = [];
+  const site = siteUrl(P.project), clean = !!P.project.cleanUrls, files = [], used = new Set();
   const opts = { assetVersions: await hashVersions(root, P), extensionVersions, cleanUrls: clean, minify: !!P.project.minify };
   const base = ctxFor(P, opts), outputs = outputsOf(P, extra => ctxFor(P, { ...opts, ...extra }), clean, site), collections = collectionsOf(P);
   // RSS feeds: collection pages with Canvas.feed (absolute links: needs the site URL)
@@ -354,13 +370,18 @@ export async function build(root, out = path.join(root, 'dist')) {
     feeds.push({ title: f.title, href: f.href });
   }
   for (const o of outputs) {
-    let r = renderDocument(o.tree, ctxFor(P, { ...opts, collections, feeds, prefix: o.prefix, ...o.extra }), { name: o.name.split('/').pop(), cssHref: o.cssHref, scope: o.scope });
+    let r = renderDocument(o.tree, ctxFor(P, { ...opts, collections, feeds, prefix: o.prefix, currentPage: o.name, ...o.extra }), { name: o.name.split('/').pop(), cssHref: o.cssHref, scope: o.scope });
     if (hooks.transformPage) r = { ...r, ...(await hooks.transformPage({ name: o.name, html: r.html, css: r.css, project: P.project, item: o.scope?.item }) ?? {}) };
     await fsp.mkdir(path.join(out, path.dirname(o.file)), { recursive: true });
     await fsp.writeFile(path.join(out, o.file), r.html);
     await fsp.writeFile(path.join(out, path.dirname(o.file), o.cssFile), r.css);
     files.push(o.file);
+    for (const m of r.modules ?? []) used.add(m);
   }
+  // gpsb/: only the modules some page loads, with what they import; with the runtime also the scripting API that
+  // behaviours, extensions and components import (engine.js, component.js, anim.js)
+  if (used.has('runtime')) for (const m of PUBLIC_API) used.add(m);
+  for (const f of await shippedModules(used)) await fsp.copyFile(path.join(TOOL, 'lib', f), path.join(out, 'gpsb', f));
   // project.json redirects { "old": "new" } (page names, page/<slug>): the old address of a renamed page or item
   // forwards visitors and search engines to the new one
   const builtNames = new Set(outputs.map(o => o.name)), redir = resolveRedirects(P.project.redirects, n => builtNames.has(n));

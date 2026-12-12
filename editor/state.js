@@ -741,8 +741,8 @@ export const pageItems = () => (S.P && root() ? collectionItems(root(), ctx()) :
 const previewScope = () => { const it = pageItems(); return it?.length ? collectionScope(it, Math.min(S.collectionItem, it.length - 1), S.page) : null; };
 export function setCollectionItem(i) { S.collectionItem = i; emit('structure'); }
 export const previewHTML = (editor = !S.playing) =>
-  renderDocument(root(), ctx({ editor, base: location.origin + '/project/', ...languageOptions(S.P.project, S.P.json, editLanguage() || undefined) }), { name: S.page, cssHref: null, scope: previewScope() }).html;
-export const generatedCode = () => renderDocument(root(), ctx(), { name: S.page, scope: previewScope() }); // { html, css } as built (the build versions assets by content hash)
+  renderDocument(root(), ctx({ editor, base: location.origin + '/project/', currentPage: S.page, ...languageOptions(S.P.project, S.P.json, editLanguage() || undefined) }), { name: S.page, cssHref: null, scope: previewScope() }).html;
+export const generatedCode = () => renderDocument(root(), ctx({ currentPage: S.page }), { name: S.page, scope: previewScope() }); // { html, css } as built (the build versions assets by content hash)
 
 export function setPlaying(on) { S.playing = on; emit('play'); }
 

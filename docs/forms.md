@@ -26,6 +26,11 @@ address of your own, or open the visitor's email app.
 | **url** | Your own endpoint: **Action** is the address, **Method** post or get. It receives the fields as form data and should answer with a 2xx status (a JSON body is passed to your events). It must allow cross-origin requests (CORS) if it's on another domain. |
 | **mailto** | Opens the visitor's email app with the fields filled in. **Form Id** is your address. Nothing is sent by the site itself. |
 
+The form's `action` is the service's address (or `mailto:`), so it still posts if scripts don't run. On a page with
+nothing else interactive, the form is sent by `gpsb/forms.js` alone, without the rest of the runtime: same checks,
+messages and `gpsb:submit` / `gpsb:success` / `gpsb:error` DOM events. Give every field a **Name**: a field without
+one isn't sent (the Audit lists it).
+
 **Send = page** (url only) is the classic behaviour: the browser loads the endpoint's response as a new page, and
 there are no messages or success/error events.
 

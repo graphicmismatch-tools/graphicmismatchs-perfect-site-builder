@@ -63,7 +63,7 @@ export const renamePageDialog = (name = S.S.page) => { const n = S.retargetPageL
 export function itemSlugDialog({ page, from, to, used, title, published = true }, onOk) {
   const n = page ? S.retargetPageLinks(`${page}/${from}`, '', { dry: true }).length : 0;
   return pageDialog({ title: `Change the address of "${title}"`, value: to, ok: 'Change', label: 'Slug', redirect: !!page && published,
-    help: page ? `The item is published at <code>${esc(page)}/&lt;slug&gt;</code>, now <code>${esc(page)}/${esc(from)}</code>.` : 'Lower-case letters, digits and -.',
+    help: page ? (published ? `The item is published at <code>${esc(page)}/&lt;slug&gt;</code>, now <code>${esc(page)}/${esc(from)}</code>.` : `Its address will be <code>${esc(page)}/&lt;slug&gt;</code>; now <code>${esc(page)}/${esc(from)}</code>.`) : 'Lower-case letters, digits and -.',
     validate: v => (v !== S.slugify(v) ? `Use lower-case letters, digits and - (${S.slugify(v)})` : v !== from && used.has(v) ? `Another item has the slug ${v}.` : ''),
     note: page ? `${n ? `The ${n} link${n > 1 ? 's' : ''} to it ${n > 1 ? 'are' : 'is'} updated.` : 'No links point to it.'}${published ? '' : ' It is not on the published site yet, so its old address needs no redirect.'}` : '' }, (v, _, o) => (v === from ? true : onOk(v, o)));
 }

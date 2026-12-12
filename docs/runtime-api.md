@@ -1,9 +1,10 @@
 # Runtime API (`window.GPSB`)
 
 Built pages load a small runtime, `gpsb/runtime.js`. It positions the page, applies breakpoints, starts
-Animators and behaviours, and exposes `window.GPSB`. A page that is plain HTML and CSS gets no script at all: nothing
-interactive (menus, forms, sliders, carousels, events), no behaviours or live data, and nothing that changes at a
-breakpoint except its styles. Custom code with a `<script>` or a mention of `GPSB` keeps the runtime. If your own
+Animators and behaviours, and exposes `window.GPSB`. A page that is plain HTML and CSS gets no script at all: no
+carousels, tabs, modals, sliders or events, no behaviours or live data, and nothing that changes at a breakpoint except
+its styles. Navigation menus, accordions, checkboxes, fields and language links work without it, and a Form alone
+loads only `gpsb/forms.js` (a few KB) to send its fields. Custom code with a `<script>` or a mention of `GPSB` keeps the runtime. If your own
 scripts use `GPSB` some other way (a file in `public/`, a server that takes the site over), set `"runtime": "always"`
 in `project.json` so every page loads it. Behaviours get it as `this.GPSB`, extension `init` hooks get it as
 an argument, and any other script on the page can use `window.GPSB` once `gpsb:ready` has fired:
