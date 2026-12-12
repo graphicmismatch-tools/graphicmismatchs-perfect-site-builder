@@ -35,6 +35,7 @@ const page = n('Canvas', [{ type: 'Canvas', props: { title: '', background: '#ff
   n('Bound', [{ type: 'Link', props: { href: 'post/{{item.slug}}' } }], [text('Label', '{{item.title}}')]), // unknown: not reported
   n('Empty button', [{ type: 'Button', props: {} }]),
   n('Field', [{ type: 'InputField', props: {} }]),
+  n('Signup', [{ type: 'Form', props: {} }], [n('Unnamed', [{ type: 'InputField', props: { placeholder: 'Email' } }]), n('Named', [{ type: 'InputField', props: { placeholder: 'Name', name: 'name' } }]), n('Radio', [{ type: 'Toggle', props: { group: 'g' } }])]),
   n('Frame', [{ type: 'IFrame', props: { src: 'https://example.com' } }]),
   n('Prices', [{ type: 'Element', props: { id: 'pricing' } }]),
 ]);
@@ -65,6 +66,7 @@ assert.equal(on('broken-link').map(x => x.name).join(), 'Broken', 'a file name a
 assert.equal(on('missing-anchor').map(x => x.name).join(), 'Anchor', 'about#team exists; #prices does not');
 assert.equal(on('button-name').map(x => x.name).join(), 'Empty button');
 assert.equal(on('field-label').map(x => x.name).join(), 'Field');
+assert.equal(on('field-unnamed').map(x => x.name).join(), 'Unnamed'); // only inside a Form; a radio's group names it
 assert.equal(on('iframe-title').map(x => x.name).join(), 'Frame');
 assert.equal(on('duplicate-title').map(x => x.page).sort().join(), 'about,about2');
 assert.ok(f.every(x => RULES[x.rule] && x.level === RULES[x.rule].level && x.page && x.id && x.message), 'every finding is complete');

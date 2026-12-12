@@ -115,10 +115,19 @@ generated CSS; text content, raw HTML/Style code and JS modules are never rewrit
   and unbuilt targets (`built(name)`: outputs' names) reported; the build writes only `map` (warnings for problems),
   audit rule `redirect-broken` (page 'project.json'; editor opens the file). The item slug dialog offers a redirect
   only when `statusOf(item) === 'published'`.
-- `needsRuntime(root, ctx)` (render.js): false -> renderDocument omits #gpsb-data, runtime.js and modulepreload.
-  True for ctx.runtime 'always' (project.json runtime), behaviour:/component:/extension types, defs with init (Image
-  only with lightbox), state or methods, non-empty event props, Repeat.url, Animator, CanvasScaler scale-with-screen,
+- `needsRuntime(root, ctx)` (render.js): false -> renderDocument omits #gpsb-data, runtime.js and modulepreload,
+  renders with ctx.noRuntime, and loads each used def's `standalone` module instead (Form: forms.js, reading
+  `data-gpsb-form` = STATIC_PROPS and fields' `data-error`, written only with noRuntime). renderDocument returns
+  `modules` (the gpsb/ modules the page loads); the build ships their import closure (plus engine/component/anim with
+  the runtime). True for ctx.runtime 'always' (project.json runtime), behaviour:/component:/extension types, defs with
+  init unless `def.script(props)` is false (Image without lightbox, Toggle without group, LanguageSwitcher links,
+  NavigationMenu, Accordion) or `def.standalone` (state/methods alone don't count: only events, behaviours and
+  scripts reach them), non-empty event props, Repeat.url, Animator, CanvasScaler scale-with-screen,
   inject/HTML/PageMeta text with `<script` or `GPSB`, and breakpoint overrides that change a node's tag, attrs or inner.
+- `ctx.currentPage` (build: the output's name; editor: S.page; shipped in #gpsb-data): NavigationMenu writes
+  aria-current="page" on that page's link. Its burger is `<details class="gpsb-menu"><summary class="gpsb-burger">`.
+- Audit `field-unnamed`: an InputField/Toggle/Dropdown/Slider inside a Form without a name (a Toggle with a group is
+  named by it).
 - `boundFields` -> [{ name, list }]: also inner Repeat paths `item.x` and | join/first/last/length (list: tags type).
 - Markdown saves: `toMarkdownFile(item, fileSlug, original)` patches the original's front matter per top-level key
   (`fmBlocks`): unchanged keys keep their lines, comments and blank lines stay, removed keys go, new ones are appended,

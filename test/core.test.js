@@ -277,10 +277,30 @@ assert.match(always, /"prefix":"\.\.\/"/);
   assert.equal(needsRuntime(one({ type: 'Text', props: { text: 'hi' } }, { type: 'Image', props: {} }), ctx0), false);
   for (const [why, r] of [
     ['an event', one({ type: 'Button', props: { onClick: [{ target: 'x', call: 'setActive' }] } })],
-    ['a carousel', one({ type: 'Carousel', props: {} })], ['a toggle', one({ type: 'Toggle', props: {} })],
+    ['a carousel', one({ type: 'Carousel', props: {} })], ['a radio toggle', one({ type: 'Toggle', props: { group: 'g' } })],
+    ['a language dropdown', one({ type: 'LanguageSwitcher', props: { display: 'dropdown' } })],
     ['a lightbox', one({ type: 'Image', props: { lightbox: true, sprite: 'a.png' } })], ['live data', one({ type: 'Repeat', props: { url: 'api/x.json' } })],
     ['a behaviour', one({ type: 'behaviour:Spin', props: {} })], ['an Animator', one({ type: 'Animator', props: {} })],
   ]) assert.equal(needsRuntime(r, ctx0), true, why);
+  // native HTML: a menu (<details> burger), an accordion, a checkbox, fields, language links need no runtime
+  assert.equal(needsRuntime(one({ type: 'NavigationMenu', props: {} }, { type: 'Accordion', props: {} }, { type: 'Toggle', props: {} }, { type: 'InputField', props: {} }, { type: 'LanguageSwitcher', props: {} }), ctx0), false);
+  assert.equal(needsRuntime(one({ type: 'NavigationMenu', props: { onClick: [] } }), ctx0), false);
+  {
+    // a Form on a static page: forms.js alone, its settings in data-gpsb-form, field messages in data-error
+    const r = canvasNode(), f = newNode('Signup', [{ type: 'Form', props: { provider: 'formspree', formId: 'abc', message: 'msg' } }]);
+    f.children.push(newNode('Email', [{ type: 'InputField', props: { name: 'email', contentType: 'email', required: true, errorMessage: 'Your email, please' } }]));
+    r.children.push(f);
+    assert.equal(needsRuntime(r, ctx0), false, 'a Form has a script of its own');
+    const d = renderDocument(r, makeCtx({}));
+    assert.doesNotMatch(d.html, /runtime\.js|gpsb-data/);
+    assert.match(d.html, /<script type="module" src="gpsb\/forms\.js"><\/script>/);
+    assert.match(d.html, /data-gpsb-form="\{&#34;provider&#34;:&#34;formspree&#34;,&#34;action&#34;:&#34;&#34;,&#34;method&#34;:&#34;post&#34;,&#34;formId&#34;:&#34;abc&#34;/);
+    assert.match(d.html, /name="email" data-error="Your email, please"/);
+    assert.deepEqual(d.modules, ['forms']);
+    const full = renderDocument(r, makeCtx({ runtime: 'always' }));
+    assert.doesNotMatch(full.html, /data-gpsb-form|data-error|gpsb\/forms\.js"><\/script>/); // the runtime's Form reads the tree
+    assert.ok(full.modules.includes('runtime') && full.modules.includes('forms'));
+  }
   const txt = one({ type: 'Text', props: { text: 'Wide' } });
   txt.children[0].overrides = { Phone: { 'Text.size': 12 } };
   assert.equal(needsRuntime(txt, ctx0), false, 'a style-only breakpoint change is CSS');
@@ -400,6 +420,15 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   await build(dir, out);
   assert.deepEqual(['x.html', 'y.html', 'secret.html', 'chain.html', 'blog/old.html'].map(has), [false, false, false, true, true]);
   assert.match(fs.readFileSync(o('chain.html'), 'utf8'), /url=index\.html"/, 'a chain goes straight to the end');
+  // gpsb/: only what the pages load (a static page: base.css), with the runtime also the scripting API; never
+  // the editor's and Node's modules
+  const gp = () => fs.readdirSync(o('gpsb')).sort();
+  if (!/runtime\.js/.test(fs.readFileSync(o('index.html'), 'utf8'))) assert.deepEqual(gp(), ['base.css']);
+  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ name: 'k', keep: ['.git/'], runtime: 'always' }));
+  await build(dir, out); // a previous build that has no runtime.js is still recognised
+  const g = gp();
+  for (const f of ['runtime.js', 'render.js', 'components.js', 'forms.js', 'behaviours.js', 'engine.js', 'component.js', 'anim.js']) assert.ok(g.includes(f), f);
+  for (const f of ['audit.js', 'content.js', 'i18n.js', 'sections.js', 'compile.js', 'engine.d.ts']) assert.ok(!g.includes(f), f);
   const { auditSite } = await import('../lib/audit.js');
   const ra = auditSite({ pages: { index: newNode('Canvas', [{ type: 'Canvas', props: { title: 'T', description: 'D' } }]) }, ctx: makeCtx({ pages: ['index'] }), project: { redirects: { x: 'y', y: 'x', secret: 'post/s', ok: 'index' } } }).filter(f => f.rule === 'redirect-broken');
   assert.deepEqual(ra.map(f => f.page + ' ' + f.message.split(' ').slice(0, 5).join(' ')), ['project.json The redirect from x goes', 'project.json The redirect from y goes', 'project.json The redirect from secret points']);
@@ -475,7 +504,9 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   assert.match(b, /href="https:\/\/www.instagram.com\/me" aria-label="Instagram" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"/);
   assert.match(b, /href="mailto:a@b.c" aria-label="Email"><svg class="gpsb-icon" data-icon="mail"/);
   assert.match(b, /aria-label="example.org"[^>]*><svg class="gpsb-icon" data-icon="globe"/);
-  assert.match(b, /<nav class="nav"[^>]*aria-label="Main"><button type="button" class="gpsb-burger"[^]*<a href="index.html">Home<\/a><\/li><li><a href="about.html">About<\/a><\/li><li><a href="#top">Top</);
+  assert.match(b, /<nav class="nav"[^>]*aria-label="Main"><details class="gpsb-menu"><summary class="gpsb-burger" aria-label="Menu">[^]*<a href="index.html">Home<\/a><\/li><li><a href="about.html">About<\/a><\/li><li><a href="#top">Top</);
+  // the build marks the current page's link (no script needed)
+  assert.match(renderPage(pg, makeCtx({ pages: ['index', 'about'], currentPage: 'about' })).body, /<a href="index.html">Home<\/a><\/li><li><a href="about.html" aria-current="page">About<\/a>/);
   assert.match(b, /<a class="gpsb-vid" href="https:\/\/youtu.be\/aqz-KE-bpKQ"[^>]*><img src="https:\/\/i.ytimg.com\/vi\/aqz-KE-bpKQ\/hqdefault.jpg"/);
   assert.ok(!b.includes('<iframe src="https://www.youtube'), 'no player before a click');
   assert.match(b, /openstreetmap.org\/export\/embed.html\?bbox=19\.82422,9\.89613,20\.17578,10\.10387&#38;layer=mapnik&#38;marker=10\.00000,20\.00000/);

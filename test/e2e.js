@@ -383,10 +383,10 @@ async function widgetsSection(page) {
   const nav = page.eval.bind(page);
   const n0 = { burger: await nav(`getComputedStyle(GPSB.el('nav').querySelector('.gpsb-burger')).display`), list: await nav(`getComputedStyle(GPSB.el('nav').querySelector('.gpsb-nav-list')).display`), cur: await nav(`GPSB.el('nav').querySelector('[aria-current=page]')?.textContent`) };
   await nav(`GPSB.el('nav').querySelector('.gpsb-burger').click()`);
-  const n1 = { list: await nav(`getComputedStyle(GPSB.el('nav').querySelector('.gpsb-nav-list')).display`), exp: await nav(`GPSB.el('nav').querySelector('.gpsb-burger').getAttribute('aria-expanded')`) };
+  const n1 = { list: await nav(`getComputedStyle(GPSB.el('nav').querySelector('.gpsb-nav-list')).display`), exp: await nav(`GPSB.el('nav').querySelector('.gpsb-menu').open && GPSB.el('nav').hasAttribute('data-open')`) };
   await nav(`GPSB.el('nav').querySelectorAll('a')[1].click()`);
   const n2 = await nav(`GPSB.el('nav').hasAttribute('data-open')`);
-  check('widgets: NavigationMenu burger opens the links, a link click closes it, current page marked', n0.burger === 'flex' && n0.list === 'none' && n0.cur === 'Home' && n1.list === 'flex' && n1.exp === 'true' && !n2, JSON.stringify({ n0, n1, n2 }));
+  check('widgets: NavigationMenu burger opens the links, a link click closes it, current page marked', n0.burger === 'flex' && n0.list === 'none' && n0.cur === 'Home' && n1.list === 'flex' && n1.exp === true && !n2, JSON.stringify({ n0, n1, n2 }));
 
   // accordion: one open at a time
   await nav(`GPSB.el('acc').querySelectorAll('summary')[0].click()`);
