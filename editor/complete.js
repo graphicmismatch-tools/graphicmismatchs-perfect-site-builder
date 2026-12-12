@@ -60,9 +60,12 @@ const dtsLoad = fetch('/lib/engine.d.ts').then(r => r.text()).then(t => { dts = 
 
 // ---------- what a scope offers ----------
 // scope: { type, statics, own, only } (a d.ts or DOM type) | { obj } (a real object) | { names } (a fixed list)
+// deprecated methods browsers still carry (String's HTML wrappers, substr; Date's two-digit years)
+const OLD = new Map([[String.prototype, new Set('anchor big blink bold fixed fontcolor fontsize italics link small strike sub sup substr'.split(' '))],
+  [Date.prototype, new Set(['getYear', 'setYear', 'toGMTString'])]]);
 const protoNames = (o, out, lvl = 1) => { // names up the prototype chain; descriptors only, never getters
   for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p), lvl++)
-    for (const n of Object.getOwnPropertyNames(p)) if (n !== 'constructor' && !/^_|^\d/.test(n) && !out.has(n)) out.set(n, { kind: typeof Object.getOwnPropertyDescriptor(p, n).value === 'function' ? 'method' : 'prop', lvl });
+    for (const n of Object.getOwnPropertyNames(p)) if (n !== 'constructor' && !/^_|^\d/.test(n) && !out.has(n) && !OLD.get(p)?.has(n)) out.set(n, { kind: typeof Object.getOwnPropertyDescriptor(p, n).value === 'function' ? 'method' : 'prop', lvl });
   return out;
 };
 function membersOf(sc) {
@@ -84,7 +87,7 @@ function step(sc, seg) {
   if (sc.props && n === 'props' && !call) return { names: sc.props };
   if (sc.own?.has(n)) return null; // the file's own members: type unknown
   if (sc.obj != null) {
-    if (call) return null; // never run code to find out
+    if (call) return PRIM_RET[typeof sc.obj]?.[n] != null ? { obj: PRIM_RET[typeof sc.obj][n] } : null; // never run code to find out; a few known results
     try { const v = sc.obj[n]; return v != null && ['object', 'function', 'number', 'string', 'boolean'].includes(typeof v) ? { obj: v } : null; } catch { return null; }
   }
   const m = membersOf(sc).get(n);
@@ -147,6 +150,14 @@ function exprScope(expr, text, path, at, seen) {
   if (m[1]) { if (segs.length > 1 || segs[0].endsWith('()')) segs[0] = segs[0].replace('()', '') + '()'; else segs[0] += '()'; } // new X -> X()
   return resolveChain(segs, text, path, at, seen);
 }
+// what number / string methods return: n.toFixed(2). is a string
+const PRIM_RET = {
+  number: Object.fromEntries('toFixed toPrecision toExponential toString toLocaleString'.split(' ').map(n => [n, ''])),
+  string: { ...Object.fromEntries(('slice substring toUpperCase toLowerCase toLocaleUpperCase toLocaleLowerCase trim trimStart trimEnd padStart padEnd ' +
+    'repeat replace replaceAll at charAt concat normalize toString').split(' ').map(n => [n, ''])), split: [], ...Object.fromEntries('includes startsWith endsWith'.split(' ').map(n => [n, false])),
+    ...Object.fromEntries('indexOf lastIndexOf charCodeAt codePointAt search localeCompare'.split(' ').map(n => [n, 0])) },
+  boolean: { toString: '' },
+};
 // number / string / boolean: their methods (toFixed, slice, includes…) from a value of that kind
 const PRIM = { number: 0, string: '', boolean: false };
 const typeScope = t => (t in PRIM ? { obj: PRIM[t] } : dts.types[t] || (typeof window[t] === 'function' && window[t].prototype) ? { type: t } : null);

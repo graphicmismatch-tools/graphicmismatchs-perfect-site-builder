@@ -126,6 +126,13 @@ assert.equal(snapTime(0.512, 30), 0.5);
     'linear-gradient(90deg, #800000, color-mix(in srgb, var(--gpsb-color-brand) 50%, #000000) 100%)', 'gradient tokens through their stops');
   assert.equal(lerpValue('linear-gradient(red, blue)', 'radial-gradient(red, blue)', 0.4), 'linear-gradient(red, blue)', 'different kinds step');
   assert.equal(lerpValue('$heading', '$body', 0.5), '$heading', 'not colour tokens: step');
+  assert.equal(lerpValue('linear-gradient(to right, #000000, #ffffff)', 'linear-gradient(to left, #000000, #ffffff)', 0.5), 'linear-gradient(180deg, #000000, #ffffff)', 'keyword directions as angles');
+  assert.equal(lerpValue('linear-gradient(#000000, #ffffff)', 'linear-gradient(to top right, #000000, #ffffff)', 0.5), 'linear-gradient(112.5deg, #000000, #ffffff)');
+  assert.equal(lerpValue('#fff', '#000', 0.5), '#808080', 'short hex');
+  globalThis.CSS = { supports: (p, v) => ['red', 'blue', 'rgb(0, 0, 0)'].includes(v) }; // a browser's own check
+  assert.equal(lerpValue('red', 'blue', 0.5), 'color-mix(in srgb, red 50%, blue)', 'named colours');
+  assert.equal(lerpValue('left', 'right', 0.5), 'left', 'words that aren\'t colours step');
+  delete globalThis.CSS;
   setColorTokens(null);
 }
 console.log('anim tests passed');

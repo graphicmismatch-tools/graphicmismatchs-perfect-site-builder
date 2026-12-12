@@ -3,11 +3,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { create, preview, cmdArg } from '../cli.js';
+import { create, preview, cmdArg, whichWin } from '../cli.js';
 
 // Windows Open Externally: arguments quoted, cmd metacharacters escaped (twice for a .cmd shim)
 assert.equal(cmdArg('C:\\a b\\100%.js'), '^"C:\\a^ b\\100^%.js^"');
 assert.equal(cmdArg('x&y', true), '^^^"x^^^&y^^^"');
+// ... and the editor command is only looked for on PATH, never in the current folder or the project
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gpsb-which-')), proj = path.join(tmp, 'site'), bin = path.join(tmp, 'bin');
+  fs.mkdirSync(path.join(proj, 'tools'), { recursive: true }); fs.mkdirSync(bin);
+  for (const d of [proj, path.join(proj, 'tools'), bin]) fs.writeFileSync(path.join(d, 'code.cmd'), '@echo off\n');
+  const env = PATH => ({ PATH, PATHEXT: '.COM;.EXE;.BAT;.CMD' }), cwd = process.cwd();
+  process.chdir(proj);
+  try {
+    assert.equal(whichWin('code', { env: env(''), project: proj }), null, 'not the current folder');
+    assert.equal(whichWin('code', { env: env(['.', proj, path.join(proj, 'tools')].join(path.delimiter)), project: proj }), null, 'nothing in the project');
+    assert.equal(whichWin('code', { env: env([proj, bin].join(path.delimiter)), project: proj }), path.join(bin, 'code.cmd'), 'PATH outside the project');
+    assert.equal(whichWin(path.join(proj, 'code.cmd'), { env: env(bin), project: proj }), null, 'not a full path into the project either');
+  } finally { process.chdir(cwd); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpsb-preview-'));
 await create(dir, 'business', 'clean');

@@ -180,13 +180,15 @@ async function main() {
       has(at('    let a = b, b = a;\\n    a.'), 'ease~'), // a cycle ends
       prim("    const s = 'x';\\n    s.", 'slice', 'includes', 'length'),
       prim('    const k = 5;\\n    k.', 'toFixed'),
+      prim('    const k = 5;\\n    k.toFixed(2).', 'padStart'), // what a number method returns
+      !at("    const s = 'x';\\n    s.").some(n => ['anchor', 'bold', 'substr', 'fontcolor'].includes(n)), // deprecated ones left out
       prim('    this.count.', 'toFixed'),
       prim('    this.speed.', 'toFixed'), // a typed prop (prop.number)
       prim('    this.rectTransform.rotation.', 'toFixed'),
       ctxAt('    const w = tween(this, "y", 2);\\n    w.').items.find(([n]) => n === 'ease')?.[1].type === 'Tween', // not "Self"
     ].map(Number).join('');
   })`);
-  check('editor: suggestions: follow variables, fields, annotations, new and tween chains; number / string methods; Self is the receiver', follow === '11111111111111111', follow);
+  check('editor: suggestions: follow variables, fields, annotations, new and tween chains; number / string methods; Self is the receiver', follow === '1111111111111111111', follow);
   // Enter between braces: the closer on its own line, the caret indented on the line between
   const brace = await page.eval(`import('/editor/fields.js').then(f => { const t = document.createElement('textarea'); document.body.append(t);
     t.value = '  start() {}'; t.focus(); t.setSelectionRange(11, 11); f.codeKeys(new KeyboardEvent('keydown', { key: 'Enter' }), t);
@@ -1494,12 +1496,14 @@ async function uxSection(page) {
     const removed = window.__gval();
     document.querySelector('.g-dirs button[title=Diagonal]').click(); await w(50); const diag = window.__gval();
     document.querySelector('.g-dirs button[title=Radial]').click(); await w(50); const radial = window.__gval();
+    S.undo(); await w(250); // the editor stays open (or comes back) on the same field, showing the undone value
+    const pop = document.querySelector('.g-pop'), afterUndo = { open: !!pop, type: pop?.querySelector('.g-head select')?.value, angle: pop?.querySelector('.g-head .num')?.value, value: window.__gval() };
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelector('.g-pop')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     for (let i = 0; i < 8 && window.__gval() !== ${JSON.stringify(gr0.before)}; i++) { S.undo(); await w(80); }
-    return JSON.stringify({ removed, diag, radial, restored: window.__gval() === ${JSON.stringify(gr0.before)} });
+    return JSON.stringify({ removed, diag, radial, afterUndo, restored: window.__gval() === ${JSON.stringify(gr0.before)} });
   })()`));
   const stops = v => v.slice(v.indexOf('(') + 1, -1).split(', ').slice(1).map(x => x.split(' ')[0]); // the stops' colours (no commas inside them here)
-  check('ux: gradient editor: a colour becomes two distinct stops, "Gradient · 2 stops"; the bar adds (blended colour), moves and removes stops; Diagonal / Radial presets',
+  check('ux: gradient editor: a colour becomes two distinct stops, "Gradient · 2 stops"; the bar adds (blended colour), moves and removes stops; Diagonal / Radial presets; undo keeps it open, up to date',
     gr0.handles === 2 && stops(gr0.after).length === 2 && stops(gr0.after)[0] !== stops(gr0.after)[1] && gr0.label === 'Gradient · 2 stops'
       && stops(added).length === 3 && !stops(gr0.after).includes(stops(added)[1]) && / 50%/.test(added) && / (6\d|7\d)%/.test(moved)
       && stops(gr.removed).length === 2 && /^linear-gradient\(135deg/.test(gr.diag) && /^radial-gradient\(circle/.test(gr.radial) && gr.restored,

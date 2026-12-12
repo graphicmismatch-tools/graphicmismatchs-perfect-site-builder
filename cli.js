@@ -705,35 +705,38 @@ async function packagesApi(req, res, p, q) {
 // Open a project file in the user's code editor. The command comes from the environment only, never from the page or
 // prefs: project scripts run in the editor page, so anything it can write must not choose a program to run.
 // No OS default opener: on Windows that runs .js files (Windows Script Host). Terminal editors ($EDITOR) need a TTY.
-// Windows: find a command on PATH the way cmd does (PATHEXT), so an .exe runs without a shell; a .cmd/.bat shim (VS Code's
-// `code`) needs cmd.exe, with every argument quoted and its metacharacters (% & | …) escaped, twice: cmd reads the line,
-// then the batch file reads it again (as the cross-spawn package does)
-function whichWin(cmd) {
-  if (/[\\/]/.test(cmd)) return fs.existsSync(cmd) ? cmd : null;
-  const exts = ['', ...(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)];
-  for (const dir of [process.cwd(), ...(process.env.PATH || '').split(path.delimiter)].filter(Boolean))
-    for (const x of exts) { const f = path.join(dir, cmd + x); if (x && fs.existsSync(f)) return f; }
+// Windows: find a command on PATH (with PATHEXT), so an .exe runs without a shell; a .cmd/.bat shim (VS Code's `code`)
+// needs cmd.exe, with every argument quoted and its metacharacters (% & | …) escaped, twice: cmd reads the line, then
+// the batch file reads it again (as the cross-spawn package does). Only PATH is searched, never the current folder,
+// and nothing inside the open project counts: a code.cmd there (downloaded, or written through the editor) must not
+// stand in for your editor.
+export function whichWin(cmd, { env = process.env, project = root } = {}) {
+  const inProject = f => project && !path.relative(path.resolve(project), path.resolve(f)).startsWith('..') && !path.isAbsolute(path.relative(path.resolve(project), path.resolve(f)));
+  if (/[\\/]/.test(cmd)) return path.isAbsolute(cmd) && fs.existsSync(cmd) && !inProject(cmd) ? cmd : null; // a full path you gave
+  const exts = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const names = exts.some(x => cmd.toLowerCase().endsWith(x.toLowerCase())) ? [cmd] : [...new Set(exts.flatMap(x => [cmd + x.toLowerCase(), cmd + x]))];
+  for (const dir of (env.PATH ?? env.Path ?? '').split(path.delimiter))
+    if (dir && path.isAbsolute(dir) && !inProject(dir)) for (const n of names) { const f = path.join(dir, n); if (fs.existsSync(f)) return f; }
   return null;
 }
 const cmdMeta = s => s.replace(/([()\][%!^"`<>&|;, *?])/g, '^$1');
 export const cmdArg = (a, shim) => { const q = cmdMeta(`"${String(a).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1')}"`); return shim ? cmdMeta(q) : q; };
+const notFound = cmd => `"${cmd}" not found. Install VS Code's \`code\` command, or start gpsb with GPSB_EDITOR set to your editor (e.g. GPSB_EDITOR=subl)`;
 function openExternal(file) {
   const [cmd, ...args] = (process.env.GPSB_EDITOR?.trim() || 'code').match(/"[^"]*"|\S+/g).map(a => a.replace(/^"(.*)"$/, '$1'));
   let bin = cmd, argv = [...args, file], opts = {};
   if (process.platform === 'win32') {
-    const found = whichWin(cmd) ?? cmd;
-    if (!/\.(exe|com)$/i.test(found)) { // a shim (or unknown: let cmd look for it)
-      const shim = /\.(cmd|bat)$/i.test(found);
-      argv = ['/d', '/s', '/c', `"${[cmdMeta(found), ...argv.map(a => cmdArg(a, shim))].join(' ')}"`];
-      bin = process.env.comspec || 'cmd.exe'; opts = { windowsVerbatimArguments: true, windowsHide: true };
+    const found = whichWin(cmd);
+    if (!found) return Promise.reject(Object.assign(new Error(notFound(cmd)), { code: 400 })); // never let cmd search the project
+    if (/\.(cmd|bat)$/i.test(found)) {
+      argv = ['/d', '/s', '/c', `"${[cmdArg(found), ...argv.map(a => cmdArg(a, true))].join(' ')}"`];
+      bin = process.env.comspec || 'cmd.exe'; opts = { windowsVerbatimArguments: true, windowsHide: true, env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } };
     } else bin = found;
   }
   return new Promise((ok, err) => {
     const c = spawn(bin, argv, { cwd: root, detached: true, stdio: 'ignore', ...opts });
     c.on('spawn', () => { c.unref(); ok(); });
-    c.on('error', e => err(Object.assign(new Error(e.code === 'ENOENT'
-      ? `"${cmd}" not found. Install VS Code's \`code\` command, or start gpsb with GPSB_EDITOR set to your editor (e.g. GPSB_EDITOR=subl)`
-      : `${cmd}: ${e.message}`), { code: 400 })));
+    c.on('error', e => err(Object.assign(new Error(e.code === 'ENOENT' ? notFound(cmd) : `${cmd}: ${e.message}`), { code: 400 })));
   });
 }
 

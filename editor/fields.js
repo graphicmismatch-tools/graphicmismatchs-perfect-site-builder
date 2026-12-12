@@ -310,10 +310,12 @@ function colorW(b, { stop = false, paints = true } = {}) {
   hex.onkeydown = e => { if (e.key === 'Enter') hex.blur(); };
   hex.onfocus = () => { if (hex.value !== (b.get() ?? '')) { hex.value = b.get() ?? ''; hex.select(); } }; // the gradient's CSS while you edit it
   hex.onblur = () => setTimeout(() => w.update());
-  swatch.onclick = e => { if (isGradient(shown())) { e.preventDefault(); gradientPopup(b, w.el); } };
+  let gp = null; // the open gradient editor
+  const openGrad = cur => { gp = gradientPopup(b, w.el, cur); };
+  swatch.onclick = e => { if (isGradient(shown())) { e.preventDefault(); openGrad(); } };
   const grad = !stop && h('button', { class: 'f-grad', title: paints ? 'Gradient' : 'Gradient (this property shows its first colour)', onclick: () => {
     if (!isGradient(shown())) b.set(`linear-gradient(90deg, ${b.get() || '#000000'}, ${secondStop(shown() || '#000000')})`);
-    gradientPopup(b, w.el);
+    openGrad();
   } });
   const tok = tokenSelect('colors', b);
   const w = {
@@ -326,9 +328,11 @@ function colorW(b, { stop = false, paints = true } = {}) {
       if (grad) grad.classList.toggle('on', g);
       if (!focused(w.el)) { pick.value = rgb; alpha.value = a; }
       if (document.activeElement !== hex) hex.value = g && !isToken(v) ? gradLabel(v) : v ?? '';
+      if (gp?.open()) gp.sync();
       tint(swatch, b); tint(hex, b);
     },
   };
+  if (!stop) Object.assign(w.el, { gpsbGradient: openGrad, gpsbShown: shown });
   return w;
 }
 // "Gradient · 3 stops" (the hex box while it isn't being edited)
@@ -351,10 +355,11 @@ const stopPos = (stops, i) => {
   const a = Number.isFinite(at(lo)) ? at(lo) : 0, z = Number.isFinite(at(hi)) ? at(hi) : 100, fa = lo === i ? 0 : lo, fz = hi === i ? stops.length - 1 : hi;
   return fz === fa ? a : a + ((z - a) * (i - fa)) / (fz - fa);
 };
-function gradientPopup(b, anchor) {
-  const v = b.get(), g = parseGradient(isToken(v) ? tokensOf('colors')[v.slice(1)] : v);
-  if (!g) return;
-  let cur = 0; // the selected stop
+function gradientPopup(b, anchor, sel = 0) {
+  const read = () => { const v = b.get(); return parseGradient(isToken(v) ? tokensOf('colors')[v.slice(1)] : v); };
+  const g = read();
+  if (!g) return null;
+  let cur = Math.min(sel, g.stops.length - 1); // the selected stop
   const commit = () => { b.set(gradientCss(g)); paintBar(); };
   const type = h('select', { title: 'Gradient type' }, ['linear', 'radial', 'conic'].map(t => h('option', { value: t }, nice(t))));
   const angle = h('input', { class: 'num', spellcheck: 'false', title: 'Angle (degrees)', placeholder: '180' });
@@ -434,6 +439,23 @@ function gradientPopup(b, anchor) {
   const add = h('button', { onclick: () => { g.stops.push({ color: g.stops.at(-1).color, pos: '' }); cur = g.stops.length - 1; commit(); rows(); } }, '+ Stop');
   const solidB = h('button', { title: 'Back to a single colour (the first stop)', onclick: () => { b.set(solid(gradientCss(g))); p.close(); } }, 'Solid');
   const p = popup(h('div', { class: 'g-edit' }, h('div', { class: 'g-head' }, dirs, type, angle), h('div', { class: 'g-track' }, bar, handles), stops, h('div', { class: 'g-foot' }, add, solidB)), { anchor, cls: 'g-pop' });
+  // the Inspector rebuilt (undo, redo): reopen on the same field, same stop (inspector.js)
+  p.el.gpsbReopen = { key: anchor.closest('[data-k]')?.dataset.k, sel: JSON.stringify(S.S.selection), cur: () => cur };
+  return {
+    open: () => p.el.isConnected,
+    // the value changed from outside (undo, redo, a token edit): show it, or close if it's no longer a gradient
+    sync() {
+      if (b.get() === gradientCss(g)) return;
+      const n = read();
+      if (!n) return p.close();
+      Object.assign(g, n); cur = Math.min(cur, g.stops.length - 1); rows(); head();
+    },
+  };
+}
+// Reopen the gradient editor of the field under `root` keyed `key` (after the Inspector was rebuilt), on stop `cur`
+export function reopenGradient(root, key, cur) {
+  const f = root.querySelector(`[data-k="${CSS.escape(key)}"] .f-color.with-grad`);
+  if (f?.gpsbGradient && isGradient(f.gpsbShown())) f.gpsbGradient(cur);
 }
 // the second stop a new gradient starts with: the colour, clearly darker (or lighter when it's already dark)
 function secondStop(c) {

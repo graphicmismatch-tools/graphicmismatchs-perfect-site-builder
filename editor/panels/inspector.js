@@ -4,7 +4,7 @@ import { reanchor } from '/lib/rect.js';
 import { drivenBy } from '/lib/render.js';
 import { withDefaults } from '/lib/components.js';
 import { componentPath, clearOverride } from '/lib/node.js';
-import { h, nice, fmt, fmtSize, field, numInput, scrub, menu, popup, listNav, closePopup, accept, hidden, ask } from '../fields.js';
+import { h, nice, fmt, fmtSize, field, numInput, scrub, menu, popup, listNav, closePopup, accept, hidden, ask, reopenGradient } from '../fields.js';
 import { icon, compIcon } from '../icons.js';
 import { openCode, createScript, createComponent, validName, defaultLang } from '../files.js';
 import { openCropper } from '../crop.js';
@@ -62,6 +62,7 @@ function nodeSig() {
 }
 
 function render() {
+  const gr = document.querySelector('.g-pop')?.gpsbReopen, grCur = gr?.cur(); // an open gradient editor comes back (undo)
   closePopup();
   const top = el.scrollTop, fk = document.activeElement?.closest?.('[data-k]')?.dataset.k;
   live = [];
@@ -72,6 +73,7 @@ function render() {
   refresh();
   el.scrollTop = top;
   if (fk) el.querySelector(`[data-k="${CSS.escape(fk)}"] input:not([type=checkbox]), [data-k="${CSS.escape(fk)}"] textarea`)?.focus();
+  if (gr?.key && !assetPath && gr.sel === JSON.stringify(S.S.selection) && el.contains(document.querySelector(`[data-k="${CSS.escape(gr.key)}"]`))) reopenGradient(el, gr.key, grCur);
 }
 
 // ---------- bindings ----------
