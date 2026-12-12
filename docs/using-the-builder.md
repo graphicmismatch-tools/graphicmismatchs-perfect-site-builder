@@ -73,9 +73,9 @@ A prefab is a reusable object such as a header, a card or a call-to-action, save
 1. Right-click an object in the Hierarchy ▸ **Create Prefab…**. It becomes an *instance* (shown in blue).
 2. Place more copies by dragging the prefab from the Project window, or with WebObject ▸ Add Prefab.
 3. Change a field inside one instance to make an **override** (bold in the Inspector; right-click ▸ Revert to Prefab).
-4. With an instance selected, the Inspector's prefab bar can **Open** the prefab to edit every copy, list its **Overrides (n)** to Apply or
-   Revert each change (Apply is one undo step), **Apply** an
-   instance's overrides to the prefab, **Revert** them, or **Unpack** the instance into plain objects.
+4. With an instance selected, the Inspector's prefab bar can **Open** the prefab to edit every copy, list its
+   **Overrides (n)** to **Apply** or **Revert** each change or all of them (Apply is one undo step), or **Unpack** the
+   instance into plain objects.
 
 **Spawning:** while the page runs, a **Prefab.Instantiate** event or `GPSB.instantiate(prefab, options)` adds a copy
 of a prefab, and **Node.Destroy** or `GPSB.destroy(target)` removes it. A page carries the prefabs its events and
@@ -146,8 +146,8 @@ reorder, **Preview** and **⤢ Maximize**, for writing in a tall Body field. Thi
 - Once an item is saved, its slug is its address. Only editing the **Slug** field changes it. That asks first: links
   to the item follow, and it can add a redirect from the old address.
 - **Draft** and **Publish At** keep an item off the published site (pages, lists, tag pages, feed) until it's ready.
-  The editor still shows it, with a
-  **DRAFT** or **SCHEDULED** badge in the Scene. A `draft:` value that isn't clearly false keeps the item a draft, and the Audit flags it.
+  The editor still shows it, with a **DRAFT** or **SCHEDULED** badge in the Scene. A `draft:` value that isn't clearly
+  false keeps the item a draft, and the Audit flags it.
 - Saving Markdown items rewrites only the changed files, and only the changed fields in them, so your comments and
   formatting stay.
 
