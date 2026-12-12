@@ -802,7 +802,7 @@ async function spawnSection(page) {
   await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('list')`, 8000);
   await page.eval(`import('/editor/state.js').then(S => S.select('add'))`);
   await page.until(`document.querySelector('.ev-call')`, 5000);
-  const ui = await page.eval(`JSON.stringify({ calls: [...document.querySelector('.ev-call').options].map(o => o.textContent), value: document.querySelector('.ev-call').value, prefabs: [...document.querySelectorAll('.ev-arg select option')].map(o => o.value), arg: document.querySelector('.ev-arg select')?.value })`);
+  const ui = await page.eval(`JSON.stringify({ calls: [...document.querySelector('.ev-call').options].map(o => o.textContent), value: document.querySelector('.ev-call').value, prefabs: [...(document.querySelector('.ev-arg select')?.options ?? [])].map(o => o.value), arg: document.querySelector('.ev-arg select')?.value })`);
   const u = JSON.parse(ui);
   check('spawn: editor event list has Node.Destroy and Prefab.Instantiate with a prefab picker', u.calls.includes('Node.Destroy') && u.calls.includes('Prefab.Instantiate') && u.value === 'instantiate' && u.prefabs.join() === ',Card,Toast,Unused' && u.arg === 'Card', ui);
   await page.eval(`import('/editor/state.js').then(S => S.setPlaying(true))`);
