@@ -30,8 +30,25 @@ export function mount(root) {
 
 const refresh = () => {
   live.forEach(u => u());
-  for (const s of el.querySelectorAll('.sec')) s.classList.toggle('has-ovr', !!s.querySelector('.sec-b .ovr'));
+  for (const s of el.querySelectorAll('.sec')) { s.classList.toggle('has-ovr', !!s.querySelector('.sec-b .ovr')); groupDriven(s); }
 };
+// Several fields of a section driven by the same thing: one line at the top of the section names them (with a link
+// to the parent's layout), instead of the same note under each
+function groupDriven(s) {
+  const body = s.querySelector(':scope > .sec-b'), groups = new Map();
+  for (const n of body.querySelectorAll('.in-driven')) { if (!groups.has(n.dataset.by)) groups.set(n.dataset.by, []); groups.get(n.dataset.by).push(n); }
+  const old = [...body.querySelectorAll(':scope > .in-drvsum')], lines = [];
+  for (const [by, notes] of groups) {
+    if (notes.length < 2) { notes[0].hidden = false; continue; }
+    for (const n of notes) n.hidden = true;
+    const labs = notes.map(n => n.parentElement.querySelector('.f-lab, .rt-lab, .v-lab')?.textContent.trim()).filter(Boolean), pid = notes[0].dataset.parent;
+    const line = h('div', { class: 'in-drvsum' }, `${labs.join(', ')}: set by ${by}`);
+    if (pid) line.append(' · ', h('a', { onclick: () => S.select(pid) }, 'Edit layout'));
+    lines.push(line);
+  }
+  const key = lines.map(l => l.textContent).join('|');
+  if (old.map(l => l.textContent).join('|') !== key) { old.forEach(l => l.remove()); body.prepend(...lines); }
+}
 
 // Rebuild only when what we show changes shape; otherwise values update in place.
 function nodeSig() {
@@ -102,7 +119,11 @@ function driven(row, id, path) {
     row.classList.toggle('driven', !!by);
     // a driven size: what it is on the page now (the field keeps the stored value, which the fitter or layout replaces)
     const el = by && /^rect\.size\./.test(path) && S.S.previewWin?.GPSB?.el(id), now = el && Math.round(/\.(x|0)$/.test(path) ? el.offsetWidth : el.offsetHeight);
-    if (by) { note.textContent = `(affected by ${by.map(drivenName).join(', ')}${now ? `: ${now} px now` : ''})`; if (!note.isConnected) row.append(note); } else note.remove();
+    if (by) {
+      note.dataset.by = by.map(drivenName).join(', '); note.dataset.parent = by.some(o => o.parent) ? S.parentOf(id)?.id ?? '' : '';
+      note.textContent = `(affected by ${note.dataset.by}${now ? `: ${now} px now` : ''})`; row.title = now ? `${now} px on the page now` : '';
+      if (!note.isConnected) row.append(note);
+    } else { note.remove(); row.title = ''; }
     for (const i of row.querySelectorAll('input, select, textarea, button')) { // only re-enable what this disabled
       if (by && !i.disabled) { i.disabled = true; i.dataset.driven = '1'; } else if (!by && i.dataset.driven) { i.disabled = false; delete i.dataset.driven; }
     }
@@ -173,15 +194,45 @@ function renderNode() {
   if (S.S.breakpoint) el.append(overridesRow(n.id));
   if (ids.length > 1) el.append(h('div', { class: 'in-multi' }, `${ids.length} objects selected · showing ${n.name}. RectTransform edits apply to all.`));
 
+  if (ids.length === 1) { const q = quickSection(n); if (q) el.append(q); }
   el.append(isRoot
     ? section('rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'in-note' }, 'Some values driven by Canvas.'))
     : rectSection(ids, n));
 
-  n.components.forEach((c, ci) => el.append(compSection(n, c, ci)));
+  // layout plumbing (layout groups, fitters, Style) starts folded on objects that are more than a layout: the fields
+  // people change are in the other sections. Opening one keeps it open.
+  const main = n.components.some(c => !PLUMBING.has(c.type));
+  n.components.forEach((c, ci) => {
+    const s = compSection(n, c, ci);
+    if (main && PLUMBING.has(c.type) && fold[c.type] === undefined) s.classList.remove('open');
+    el.append(s);
+  });
 
   const addBtn = h('button', { class: 'btn in-add' }, 'Add Component');
   addBtn.onclick = () => addComponentPopup(n, addBtn);
   el.append(h('div', { class: 'in-addwrap' }, addBtn));
+}
+
+const PLUMBING = new Set(['HorizontalLayoutGroup', 'VerticalLayoutGroup', 'GridLayoutGroup', 'ContentSizeFitter', 'LayoutElement', 'Style', 'AspectRatioFitter']);
+// What people change most on a button or link made of parts (an Image, a Link or Button, a label child): its label,
+// where it goes and its colour, in one place at the top
+function quickSection(n) {
+  const link = S.getComponent(n, 'Link'), btn = S.getComponent(n, 'Button');
+  if (!link && !btn) return null;
+  const own = S.getComponent(n, 'Text') ? n : null, kid = own ?? n.children?.find(c => S.getComponent(c, 'Text'));
+  const wrap = h('div'), at = (node, type, k, label) => {
+    const ci = node.components.findIndex(c => c.type === type), sc = S.def(type)?.props?.[k];
+    if (ci < 0 || !sc) return;
+    const b = pb([node.id], `${componentPath(node, ci)}.${k}`, sc.default);
+    add(wrap, field(sc, b, label), `q.${node.id}.${type}.${k}`, b);
+  };
+  if (kid) at(kid, 'Text', 'text', 'Label');
+  if (link) { at(n, 'Link', 'href', 'Href'); at(n, 'Link', 'newTab', 'New Tab'); }
+  if (S.getComponent(n, 'Image')) at(n, 'Image', 'color', 'Colour');
+  if (kid) at(kid, 'Text', 'color', 'Label Colour');
+  at(n, link ? 'Link' : 'Button', 'onClick', 'On Click');
+  const kind = btn || (kid && kid !== n && S.getComponent(n, 'Image')) ? 'Button' : 'Link'; // a link drawn as a button is one to the eye
+  return wrap.childElementCount ? section('quick', kind, compIcon(kind, S.def(kind)), null, wrap) : null;
 }
 
 function section(key, title, ic, onMenu, ...body) {
@@ -264,7 +315,9 @@ function rectSection(ids, n) {
   v2('Scale', 'rect.scale', 'rt-sc', sc01);
   fb(sub, { type: 'int', step: 1, help: 'Stacking order among siblings; higher draws on top. 0 = hierarchy order.' }, pb(ids, 'rect.zIndex', 0), 'Z Index', 'rt-z');
 
-  return section('rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'rt-top' }, btn, top), sub);
+  // in a layout group the layout places it: the section starts folded (opening it once keeps it open)
+  const lay = S.parentOf(id) && S.view(S.parentOf(id).id).components.some(c => S.def(c.type)?.childStyle) && !S.getComponent(S.view(id), 'LayoutElement')?.props?.ignoreLayout;
+  return section(lay ? 'rect-lay' : 'rect', 'Rect Transform', icon('rect'), null, h('div', { class: 'rt-top' }, btn, top), sub);
 }
 
 // mini diagram: ax/ay = preset index per axis (-1 custom)

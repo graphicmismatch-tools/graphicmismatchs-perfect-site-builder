@@ -543,16 +543,53 @@ const LEAF = new Set(['Text', 'Button', 'Link', 'InputField', 'Dropdown', 'Toggl
 export const isLeaf = n => !!n?.components?.some(c => LEAF.has(c.type));
 const hasLayout = n => !!n?.components?.some(c => def(c.type)?.childStyle);
 // preset: a PRESETS name or a node. parentId: where it was asked for (usually the selection).
+// A page of stacked sections (a laid-out canvas): with nothing selected, a new object goes into the section in view
+// (not the header, nav or footer; else the last section before the footer) instead of after the footer.
+const BAR = /^(header|footer|nav)$/;
+const isBar = n => BAR.test(getComponent(n, 'Element')?.props?.tag ?? '') || /^(header|footer|nav(igation)?( bar)?|top bar|site header|site footer)$/i.test(n.name ?? '');
+function placeFor() {
+  const r = root(), kids = r.children;
+  if (stageRoot() || !hasLayout(r) || !kids.length) return null;
+  const seen = node(S.hooks.inView?.()), foot = kids.findIndex(c => isBar(c) && /footer/i.test((getComponent(c, 'Element')?.props?.tag ?? '') + c.name));
+  if (seen && !isBar(seen) && !isLeaf(seen)) return { parent: seen.id };
+  const body = kids.slice(0, foot < 0 ? kids.length : foot).filter(c => !isBar(c) && !isLeaf(c)).at(-1);
+  return body ? { parent: body.id } : foot >= 0 ? { parent: r.id, at: foot } : null;
+}
+// the theme's colours and text styles for new objects, and the look of a sibling made the same way
+function themed(n, p) {
+  const t = S.P.project.tokens ?? {}, col = k => (t.colors?.[k] ? '$' + k : null), ts = k => (t.textStyles?.[k] ? k : null);
+  const text = getComponent(n, 'Text')?.props, img = n.components?.[0]?.type === 'Image' && n.components[0].props;
+  if (text && n.components[0].type === 'Text' && !n.children?.length) {
+    if (ts('body') && !text.textStyle) { text.textStyle = 'body'; delete text.size; delete text.lineHeight; }
+    if (col('text') && !text.color) text.color = col('text');
+  }
+  if (img && n.name === 'Panel' && col('surface')) img.color = col('surface');
+  // a sibling made of the same components: copy its look (colours, text style, font, size, corners)
+  const kinds = x => (x.components ?? []).map(c => c.type).join();
+  const twin = p?.children?.findLast?.(c => c !== n && kinds(c) === kinds(n));
+  if (twin) {
+    const LOOK = ['color', 'textStyle', 'font', 'size', 'weight', 'lineHeight', 'letterSpacing', 'radius', 'align'];
+    n.components.forEach((c, i) => { const o = twin.components[i]?.props ?? {}; for (const k of LOOK) if (o[k] !== undefined) c.props[k] = clone(o[k]); });
+    const lab = n.children?.[0], tl = twin.children?.[0];
+    if (lab && tl && kinds(lab) === kinds(tl)) lab.components.forEach((c, i) => { const o = tl.components[i]?.props ?? {}; for (const k of LOOK) if (o[k] !== undefined) c.props[k] = clone(o[k]); });
+  }
+  return n;
+}
 export function create(preset, parentId, { nest = false } = {}) {
   const n = typeof preset === 'string' ? PRESETS[preset]() : preset;
   let p = node(parentId) ?? root(), at;
+  const auto = parentId == null && !nest && placeFor();
+  if (auto) { p = node(auto.parent); at = auto.at; }
   if (!nest) while (p !== root() && isLeaf(p) && parentOf(p.id)) { const q = parentOf(p.id); at = q.children.indexOf(p) + 1; p = q; }
   // in a free (non-layout) parent, don't stack on top of a sibling at the same spot: step down and right
   if (!hasLayout(p) && n.rect) {
     const same = r => r && JSON.stringify([r.anchorMin, r.anchorMax, r.pos]) === JSON.stringify([n.rect.anchorMin, n.rect.anchorMax, n.rect.pos]);
     for (let i = 0; i < 50 && p.children.some(c => same(c.rect)); i++) n.rect.pos = [n.rect.pos[0] + 24, n.rect.pos[1] + 24];
   }
-  return addNode(n, p.id, at);
+  if (typeof preset === 'string') themed(n, p);
+  const made = addNode(n, p.id, at);
+  if (made) emit('reveal', made.id);
+  return made;
 }
 
 export function deleteNodes(ids = S.selection) {
@@ -610,7 +647,9 @@ export function addComponent(id, type) {
   const n = node(id);
   if (structureLocked(id, true)) return;
   if (getComponent(n, type) && !type.startsWith('behaviour:')) return log(`${n.name} already has ${type}`, 'warn');
-  edit('Add ' + type, () => n.components.push({ type, props: withDefaults(d, {}) }));
+  // a Button on an object with nothing to show gets a label, as WebObject > UI > Button has
+  const label = type === 'Button' && !n.children.length && !getComponent(n, 'Text') && PRESETS.Button().children[0];
+  edit('Add ' + type, () => { n.components.push({ type, props: withDefaults(d, {}) }); if (label) n.children.push(label); });
 }
 export function removeComponent(id, i) { if (structureLocked(id, true)) return; changeComponents(id, 'Remove component', c => c.splice(i, 1)); }
 export function moveComponent(id, i, to) { if (structureLocked(id, true)) return; changeComponents(id, 'Move component', c => c.splice(to, 0, c.splice(i, 1)[0])); }

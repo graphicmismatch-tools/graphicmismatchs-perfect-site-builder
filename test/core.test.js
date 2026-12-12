@@ -633,4 +633,17 @@ assert.equal(collectionItems(canvasNode(), cctx), null);
   const narrow = { ...prefabs.Toast, id: 'toast-2', components: [{ type: 'Image', props: { color: '#ff0000' } }], overrides: { Phone: { 'Image.color': '#0000ff' } } };
   assert.match(rp(narrow, makeCtx({ breakpoints: [{ name: 'Phone', maxWidth: 600 }] }), null, { parent }).css, /@media \(max-width: 600px\) \{\s*\.toast-toast-2 \{[^}]*#0000ff/, 'its breakpoint overrides as @media CSS');
 }
+// Link: an On Click list runs before the link is followed; with events and no Href it is a <button>
+{
+  const { needsRuntime } = await import('../lib/render.js');
+  const pg = (props) => { const r = canvasNode(); r.children.push({ ...newNode('Go', [{ type: 'Link', props }]), id: 'go' }); return r; };
+  const ev = [{ target: 'm', call: 'open', arg: '' }];
+  assert.match(renderDocument(pg({ href: 'about' }), makeCtx({})).html, /<a [^>]*href="about"/);
+  assert.equal(needsRuntime(pg({ href: 'about' }), makeCtx({})), false, 'a plain link stays script-free');
+  assert.match(renderDocument(pg({ href: 'about', onClick: ev }), makeCtx({})).html, /<a [^>]*href="about"/);
+  assert.equal(needsRuntime(pg({ href: 'about', onClick: ev }), makeCtx({})), true);
+  const b = renderDocument(pg({ onClick: ev }), makeCtx({})).html;
+  assert.match(b, /<button [^>]*type="button"[^>]*data-gpsb="go"|<button [^>]*data-gpsb="go"[^>]*type="button"/);
+  assert.doesNotMatch(b, /<a [^>]*data-gpsb="go"/);
+}
 console.log('core ok');

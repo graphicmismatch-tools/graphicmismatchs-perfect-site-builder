@@ -75,7 +75,10 @@ plain picture (cached once, not styleable), use an Image with the file as its Sp
 ## Links and buttons
 
 - **Link** turns an object into an `<a>`. Its Href takes a page name (`about`), a URL, or `#anchor`. To make an
-  anchor target, give an object an **Element** component with an Id.
+  anchor target, give an object an **Element** component with an Id. It has an **On Click ()** event list too: the
+  events run on click, then the link is followed. With events and no Href it becomes a button that only runs them, so
+  the buttons in templates and sections (an Image with a Link and a label) can open a menu, show a toast or spawn a
+  prefab without changing kind.
 - **Button** has colour or sprite transitions for hover and press, and an **On Click ()** event list.
 
 ## Forms

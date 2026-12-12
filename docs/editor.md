@@ -30,7 +30,12 @@ the Hierarchy draws on top.
     Layout, Media, Forms, Data, Shapes, Widgets, and your custom components; Align / Distribute; prefabs. A new object
     goes into the selected object, but a Text, Image, Button and other objects that hold no children get it as the next
     sibling instead (Create Empty Child always nests). In a free-placed parent each new object is offset from the last so
-    they don't pile up at one spot.
+    they don't pile up at one spot. With nothing selected, on a page of stacked sections, it goes into the section
+    you're looking at (never the header or footer; else the last section before the footer), and the Scene brings it
+    into view and flashes it. New objects use the theme: Text and Text Block the `body` text style and `$text`, a
+    Button `$primary` with an `$onPrimary` label, a Panel `$surface`; next to an object made the same way, a new one
+    copies its colours, text style, font, size and corners. Adding a Button component to an empty object gives it a
+    label.
   - **Component:** add a component to the selected object.
   - **Window:** the [Package Manager](packages.md) (npm packages), reopen closed panels, switch or save layouts.
 - **Tools:** View (Q), Move (W), Rotate (E), Scale (R), Rect (T).
@@ -62,6 +67,8 @@ object inactive, or make a prefab. Prefab instances are shown in blue.
 
 The real page, rendered live as it will be built.
 - Drag objects to move them, or use the handles of the current tool. The Rect tool (T) resizes from edges and corners.
+- An object a **layout group** places (most of a template's content) can't be moved freely: dragging it reorders it.
+  A line shows where it will go; drop it on another layout group to move it there. Its corners still resize it.
 - Text that doesn't fit its box gets a **dashed red outline** (Scene view only). Make the box bigger, or give it a
   Content Size Fitter so it grows with its text, as new Text objects have.
 - The **anchor gizmo** (four small triangles) shows where the selected object is anchored. Drag it to re-anchor.
@@ -87,6 +94,10 @@ after Stop they are one undo step of their own ("Keep Content edits from Play").
 ### Inspector
 
 Shows the selected object's RectTransform and components.
+- A **button or link** made of parts (an Image with a Link or Button and a label) starts with a Button section: its
+  label, Href, colour, label colour and On Click in one place.
+- Layout plumbing (layout groups, Content Size Fitter, Layout Element, Style) starts folded on objects that are more
+  than a layout. Unfold one and it stays unfolded.
 - Drag a field's label left and right to scrub a number.
 - **Anchor presets:** click the square at the top of the RectTransform. Shift also sets the pivot, Alt also moves the
   object.
@@ -102,7 +113,9 @@ Shows the selected object's RectTransform and components.
 - A field that another component fixes is greyed out and can't be edited, with the reason under it: Height with a
   Content Size Fitter shows *(affected by Content Size Fitter)*, Width and Pos inside a layout group show *(affected by
   parent's Vertical Layout Group)*, Text Size with a `font-size` in Style shows *(affected by Style)*. Change or remove
-  what drives it to edit the field again.
+  what drives it to edit the field again. When several fields of a section are set by the same thing, one line at the
+  top says so (*Pos X, Pos Y, Width: set by parent's Vertical Layout Group · Edit layout*); Edit layout selects the
+  parent. A text style greys every field it sets, Font and Weight included.
 
 When several objects are selected, the Inspector shows the first one, and RectTransform edits apply to all of them.
 

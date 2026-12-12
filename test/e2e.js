@@ -235,6 +235,7 @@ async function main() {
   await markdownSection(page);
   await liveSection(page);
   await pagesSection(page);
+  await uxSection(page);
   await spawnSection(page);
 }
 
@@ -1161,6 +1162,8 @@ async function chrome(W = 1440, H = 900) {
     await send('Page.navigate', { url });
     await Promise.race([loaded, sleep(10000)]);
   };
+  // a real mouse (pointer events with trusted coordinates): type mousePressed | mouseMoved | mouseReleased
+  page.mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   page.resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   page.until = async (expr, ms = 8000) => {
     for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) { const v = await page.eval(expr).catch(() => null); if (v) return v; }
@@ -1169,8 +1172,82 @@ async function chrome(W = 1440, H = 900) {
   return page;
 }
 
+// ease of use in the editor, on the landing template: where Add puts things and how they look, reordering laid-out
+// objects in the Scene, the Inspector's shortcuts for buttons, folded layout plumbing and grouped "set by" notes
+async function uxSection(page) {
+  const UX = path.join(ROOT, '.tmp/e2e-ux'), ED = 4239, cfg = path.join(ROOT, '.tmp', 'e2e-config-ux');
+  fs.rmSync(UX, { recursive: true, force: true });
+  spawnSync(process.execPath, ['cli.js', 'new', UX, '--template', 'landing'], { cwd: ROOT });
+  const ed = spawn(process.execPath, ['cli.js', 'serve', UX, '--port', String(ED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => ed.kill());
+  await new Promise((ok, err) => { ed.stdout.on('data', d => /editor:/.test(d) && ok()); ed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Footer')`, 8000);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000);
+  await sleep(500);
+  page.errors.length = 0;
+  // Add with nothing selected: into the section in view (the Hero), never after the Footer; themed; shown
+  const add = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let revealed = null; S.on('reveal', id => { revealed = id; });
+    S.select([]); const t = S.create('Text');
+    S.select([]); const b = S.create('Button');
+    S.select([]); const p = S.create('Panel');
+    await w(600);
+    const last = S.root().children.at(-1).name;
+    return JSON.stringify({ tp: S.parentOf(t.id).name, bp: S.parentOf(b.id).name, last, text: t.components[0].props, label: b.children[0]?.components[0].props.text,
+      panel: p.components[0].props.color, revealed: revealed === p.id, shown: S.S.previewWin.GPSB.el(b.id)?.textContent.trim() });
+  })()`));
+  check('ux: Add with nothing selected goes into the section in view (not after the Footer), is themed (body style, $text, $surface) and revealed',
+    add.tp === 'Hero' && add.bp === 'Hero' && add.last === 'Footer' && add.text.textStyle === 'body' && add.text.color === '$text' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
+  // a sibling made the same way lends its look; Add Component > Button on an empty object brings a label
+  const twin = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js');
+    const g = S.root().children.find(c => c.name === 'Hero'), a = S.create('Text', g.id, { nest: true });
+    S.setProp(a.id, 'Text.color', '#ff0000');
+    const b = S.create('Text', g.id, { nest: true });
+    const e = S.create('Create Empty', g.id, { nest: true }); S.addComponent(e.id, 'Button');
+    return JSON.stringify({ color: b.components[0].props.color, label: S.node(e.id).children.map(c => c.components[0]?.props.text) });
+  })()`));
+  check('ux: a new object copies a same-kind sibling\'s look; Add Component > Button on an empty object adds a label', twin.color === '#ff0000' && JSON.stringify(twin.label) === '["Button"]', JSON.stringify(twin));
+  // drag a laid-out object in the Scene: it reorders (an insertion line shows where), in place of moving
+  await page.eval(`import('/editor/state.js').then(S => { S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); S.undo(); })`);
+  await sleep(800);
+  const ids = JSON.parse(await page.eval(`(async () => { const S = await import('/editor/state.js'); let g; for (const [n] of S.walk(S.root())) if (!g && n.name === 'Intro') g = n; S.select(g.id); S.emit('frame'); S.select(g.children[0].id); return JSON.stringify({ g: g.id, kids: g.children.map(c => c.id) }); })()`));
+  await sleep(300);
+  const box = id => page.eval(`(async () => { const S = await import('/editor/state.js'), f = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === S.S.previewWin), fr = f.getBoundingClientRect(), k = fr.width / f.offsetWidth, r = f.contentWindow.GPSB.el(${JSON.stringify(id)}).getBoundingClientRect(); return [fr.left + (r.left + r.width / 2) * k, fr.top + r.top * k, r.height * k]; })()`);
+  const [ax, ay, ah] = await box(ids.kids[0]), [, cy, ch] = await box(ids.kids[2]);
+  await page.mouse('mousePressed', ax, ay + ah / 2);
+  for (let i = 1; i <= 8; i++) await page.mouse('mouseMoved', ax, ay + ah / 2 + (cy + ch * 0.8 - ay - ah / 2) * i / 8);
+  await sleep(150);
+  const line = await page.eval(`!!document.querySelector('.sc-ov .ins') && !!document.querySelector('.sc-ov .drop')`);
+  await page.mouse('mouseReleased', ax, cy + ch * 0.8);
+  await sleep(300);
+  const order = await page.eval(`import('/editor/state.js').then(S => JSON.stringify(S.node(${JSON.stringify(ids.g)}).children.map(c => c.id)))`);
+  const want = JSON.stringify([ids.kids[1], ids.kids[2], ids.kids[0], ...ids.kids.slice(3)]);
+  check('ux: dragging an object a layout group places reorders it in the Scene (insertion line and group outline while dragging)', line && order === want, JSON.stringify({ line, order, want }));
+  // the Inspector: a button made of parts shows Label / Href / Colour / On Click first; layout plumbing starts folded;
+  // the notes of fields a parent layout or a text style sets are one line per section; Weight is greyed by a text style
+  const insp = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let b, t; for (const [n] of S.walk(S.root())) { if (!b && n.name === 'Get started') b = n; if (!t && n.name === 'Eyebrow') t = n; }
+    S.select(b.id); await w(400);
+    const I = document.querySelector('[data-panel=inspector]'), secs = () => [...I.querySelectorAll('.sec')].map(s => s.querySelector('.sec-t').textContent + (s.classList.contains('open') ? '+' : '-'));
+    const q0 = [...I.querySelectorAll('.sec')][0], first = { secs: secs(), quick: [...q0.querySelectorAll('.f-lab, .ev-head')].map(l => l.textContent.trim()) };
+    S.select(t.id); await w(400);
+    const sums = [...I.querySelectorAll('.in-drvsum')].map(x => x.textContent), notes = I.querySelectorAll('.in-driven:not([hidden])').length;
+    const weight = [...I.querySelectorAll('.f-lab')].find(l => l.textContent.trim() === 'Weight')?.parentElement.classList.contains('driven');
+    return JSON.stringify({ ...first, sums, notes, weight });
+  })()`));
+  check('ux: Inspector: a button\'s Label / Href / Colour / On Click first, layout plumbing folded, one "set by" line per section, Weight greyed by its text style',
+    insp.secs[0] === 'Button+' && ['Label', 'Href', 'Colour', 'On Click'].every(l => insp.quick.some(q => q.startsWith(l)))
+      && insp.secs.includes('Horizontal Layout Group-') && insp.secs.includes('Content Size Fitter-') && insp.secs.includes('Image+')
+      && insp.sums.some(x => /set by parent's Vertical Layout Group/.test(x)) && insp.sums.some(x => /Weight.*set by text style/.test(x)) && insp.weight === true, JSON.stringify(insp));
+  check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
+}
+
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)
-const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p), spawn: p => spawnSection(p) }[process.env.E2E_ONLY];
+const ONLY = { forms: p => formsSection(p), widgets: p => widgetsSection(p), content: p => contentSection(p), sections: p => sectionsSection(p), canvas: p => canvasSection(p), languages: p => languagesSection(p), shapes: p => shapesSection(p), audit: p => auditSection(p), markdown: p => markdownSection(p), live: p => liveSection(p), pages: p => pagesSection(p), spawn: p => spawnSection(p), ux: p => uxSection(p) }[process.env.E2E_ONLY];
 try { if (ONLY) await ONLY(await chrome()); else await main(); } catch (e) { failed++; console.log('FAIL', e.stack ?? e); } finally { for (const f of cleanups.reverse()) try { f(); } catch {} }
 console.log(failed ? `\n${failed} assertion(s) failed` : '\nall e2e assertions passed');
 process.exit(failed ? 1 : 0);
