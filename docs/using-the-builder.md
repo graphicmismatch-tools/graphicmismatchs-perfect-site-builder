@@ -71,7 +71,7 @@ edits from Play". See [The editor ▸ Scene](editor.md#scene--web).
 A prefab is a reusable object such as a header, a card or a call-to-action, saved as `prefabs/<Name>.prefab.json`.
 
 1. Right-click an object in the Hierarchy ▸ **Create Prefab…**. It becomes an *instance* (shown in blue).
-2. Place more copies by dragging the prefab from the Project window, or with WebObject ▸ Add Prefab.
+2. Place more copies by dragging the prefab from the Project window, or with Object ▸ Add Prefab.
 3. Change a field inside one instance to make an **override** (bold in the Inspector; right-click ▸ Revert to Prefab).
 4. With an instance selected, the Inspector's prefab bar can **Open** the prefab to edit every copy, list its
    **Overrides (n)** to **Apply** or **Revert** each change or all of them (Apply is one undo step), or **Unpack** the
@@ -101,7 +101,7 @@ Bindings are filled in at build time, so the built HTML holds the real text. Fil
 script) unless you end the binding with `| html` for content you trust. **Show If** shows an object only when a value
 is set, or equal to a value.
 
-A **Repeat** (WebObject ▸ Repeat) makes one copy of its children per item in an array:
+A **Repeat** (Object ▸ Repeat) makes one copy of its children per item in an array:
 
 1. Set **Source** to a JSON file (or a `content/<name>` folder) and **Path** to the array inside it.
 2. Design the `Item` child once with `{{item.…}}` and `{{index}}`.
