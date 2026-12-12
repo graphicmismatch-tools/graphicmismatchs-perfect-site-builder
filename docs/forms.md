@@ -20,7 +20,7 @@ address of your own, or open the visitor's email app.
 
 | Provider | Set up |
 |---|---|
-| **formspree** | Create a form at formspree.io and paste its id (the part after `/f/`, e.g. `xyzabcd`) into **Form Id**. The whole address (`https://formspree.io/f/xyzabcd`) works too; anything else with `/` or `:` gets an Audit warning. |
+| **formspree** | Create a form at formspree.io and paste its id (the part after `/f/`, e.g. `xyzabcd`) into **Form Id**. The whole address (`https://formspree.io/f/xyzabcd`) works too; the address with no id counts as not connected, and anything else with `/` or `:` gets an Audit warning (another service's address: set Provider to it). |
 | **netlify** | For sites hosted on Netlify. Put a name in **Form Id** (default `contact`); Netlify finds the form when you deploy. |
 | **basin**, **getform** | Create a form there and paste its id into **Form Id**. |
 | **url** | Your own endpoint: **Action** is the address, **Method** post or get. It receives the fields as form data and should answer with a 2xx status (a JSON body is passed to your events). It must allow cross-origin requests (CORS) if it's on another domain. |
