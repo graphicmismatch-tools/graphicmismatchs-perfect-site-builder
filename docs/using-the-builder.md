@@ -12,7 +12,7 @@ that any static host serves.
 
 ```sh
 gpsb                         # the Project Hub at http://127.0.0.1:4000
-gpsb new my-site --template blog --theme editorial
+gpsb new my-site --template blog --theme editorial   # or New Project in the Hub, which shows each template
 gpsb serve my-site           # open it in the editor
 ```
 
@@ -40,14 +40,31 @@ home page and `404` is the page shown for missing addresses.
 
 ## Building a page
 
-Add objects from the **WebObject** menu (Text, Image, Button, Panel, layout groups, forms, widgets, shapes, data
+Add objects from the **Object** menu (Text, Image, Button, Panel, layout groups, forms, widgets, shapes, data
 objects) or from **Section from Library…** for ready-made sections. Select an object to edit it in the Inspector, or
 double-click a text to type into it in the Scene. Lay things out with anchors, layout groups and Content Size Fitters
 ([Layout](layout.md)); the breakpoint buttons in the Scene toolbar make an edit apply only at tablet or phone widths.
 Project-wide colours, fonts and text styles are design tokens ([Prefabs and design tokens](prefabs-and-tokens.md)).
 
-**Play** runs the page in the Web view with its scripts, animations and links working. Nothing done in Play mode is
-saved.
+A new object lands where you're looking: with nothing selected it goes into the section in view (never the header
+or footer), under the section's text, and a new Button or Link joins the button row already there. It takes the
+theme's colours and text styles, or copies a similar object next to it. Objects placed by a layout group are
+reordered, not moved, when you drag them in the Scene. A click on a button selects the whole button; click again for
+the part under the pointer. The Inspector starts a button with one Button section (label, Href, colours, On Click)
+and folds layout components. A field another component sets is greyed and shows the value that applies and where it
+comes from, such as *40 (text style h2)*. Hover it to see the stored value. Links and Buttons both have **On Click**
+events. Edit has Cut, Copy and Paste. The Hierarchy folds long pages, and the Scene opens at Fit Width and remembers
+its zoom for each breakpoint. See [The editor](editor.md).
+
+To animate an object, pick a ready-made effect in the Animation tab: **Fade in**, **Slide up**, **Zoom in** (these play
+when the object scrolls into view) or **Pulse** (plays on hover). Each is an ordinary clip you can edit; see
+[Animation](animation.md). npm libraries come from the Package Manager, which starts with a Featured list; see
+[Packages](packages.md).
+
+**Play** runs the page in the Web view with its scripts, animations and links working. What the running page does is
+never saved. Edits you make yourself while playing are live tryouts: **Stop** undoes them, and **Stop & Keep Edits**
+keeps them as unsaved edits. Content window edits (posts, data) are kept either way, as one undo step, "Keep Content
+edits from Play". See [The editor ▸ Scene](editor.md#scene--web).
 
 ## Prefabs
 
@@ -56,8 +73,15 @@ A prefab is a reusable object such as a header, a card or a call-to-action, save
 1. Right-click an object in the Hierarchy ▸ **Create Prefab…**. It becomes an *instance* (shown in blue).
 2. Place more copies by dragging the prefab from the Project window, or with WebObject ▸ Add Prefab.
 3. Change a field inside one instance to make an **override** (bold in the Inspector; right-click ▸ Revert to Prefab).
-4. With an instance selected, the Inspector's prefab bar can **Open** the prefab to edit every copy, **Apply** an
+4. With an instance selected, the Inspector's prefab bar can **Open** the prefab to edit every copy, list its **Overrides (n)** to Apply or
+   Revert each change (Apply is one undo step), **Apply** an
    instance's overrides to the prefab, **Revert** them, or **Unpack** the instance into plain objects.
+
+**Spawning:** while the page runs, a **Prefab.Instantiate** event or `GPSB.instantiate(prefab, options)` adds a copy
+of a prefab, and **Node.Destroy** or `GPSB.destroy(target)` removes it. A page carries the prefabs its events and
+scripts name. Prefabs that only your code names need **Can be spawned from scripts** ticked in the Inspector, which adds
+them to `"spawnable"` in `project.json`. That list brings the runtime to every page. Spawned copies are never saved. See
+[Spawning prefabs](runtime-api.md#spawning-prefabs).
 
 Prefabs named `Header` and `Footer` are placed at the top and bottom of every new flowing page. Prefabs can nest, and
 the build expands them, so the output has no trace of them. More in
@@ -115,14 +139,15 @@ A file that can't be read, or two files that give the same address, stop the bui
 
 **The Content window** (Window ▸ Content) edits any collection, JSON or Markdown, like a CMS. It has an item list, a
 form for each item (field types come from the values or from a `<file>.schema.json`), **+ New**, Duplicate, Delete,
-reorder, and **Preview**. Things to know:
+reorder, **Preview** and **⤢ Maximize**, for writing in a tall Body field. Things to know:
 
 - New items start as **drafts**, with the fields your pages bind already in the form. An unsaved item's slug follows
   its title.
 - Once an item is saved, its slug is its address. Only editing the **Slug** field changes it. That asks first: links
   to the item follow, and it can add a redirect from the old address.
 - **Draft** and **Publish At** keep an item off the published site (pages, lists, tag pages, feed) until it's ready.
-  The editor still shows it. A `draft:` value that isn't clearly false keeps the item a draft, and the Audit flags it.
+  The editor still shows it, with a
+  **DRAFT** or **SCHEDULED** badge in the Scene. A `draft:` value that isn't clearly false keeps the item a draft, and the Audit flags it.
 - Saving Markdown items rewrites only the changed files, and only the changed fields in them, so your comments and
   formatting stay.
 
@@ -168,7 +193,11 @@ findings that only appear there ("Phone: …").
 - **In the editor:** Window ▸ Audit lists errors, warnings and notes and updates as you edit. Click one to select the
   object and see the field to fix.
 - **On the command line:** `gpsb audit my-site` prints every finding and exits with code 1 if any is an error, for CI.
-- **In the build:** every build prints the errors and a summary. Unreadable Markdown files and duplicate addresses stop the build. Every other finding only warns.
+- **In the build:** every build prints the errors and a summary. Unreadable Markdown files and duplicate addresses
+  stop the build. Every other finding only warns.
+
+The templates audit clean. A template's form that isn't connected yet, and a feed without a Site URL, are notes, not
+errors.
 
 See [The editor ▸ Audit](editor.md#audit) and [Checking your site](publishing.md#checking-your-site).
 
@@ -181,7 +210,8 @@ gpsb preview my-site               # http://127.0.0.1:4100, served like a host; 
 gpsb preview my-site --lan         # also on your network; open the printed link (it holds an access key) on a phone
 ```
 
-In the editor, File ▸ **Open Built Site** builds the site and opens it at `/preview/`.
+In the editor, **Build Site** saves and builds, and the status bar then offers **Open site** and **Show folder**.
+File ▸ **Open Built Site** builds the site and opens it at `/preview/`.
 
 The build writes `<page>.html` and `<page>.css` for each page, plus collection, tag, paginated and redirect pages, the
 sitemap and feeds. It also copies assets, scripts, the used npm packages and the gpsb runtime (`gpsb/`), and copies
