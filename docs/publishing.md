@@ -109,7 +109,7 @@ Upload the build folder to any static host:
 
 | Host | How |
 |---|---|
-| GitHub Pages | Push `dist/` to a `gh-pages` branch, or build in a GitHub Action and deploy the folder. For a project site at `user.github.io/repo/`, set Site URL to that address. Add `public/CNAME` for a custom domain. |
+| GitHub Pages | Push `dist/` to a `gh-pages` branch, or build in a GitHub Action and deploy the folder (this repository's [pages.yml](../.github/workflows/pages.yml) does that for `example/`: copy it and change `example` to your project's folder, then set Settings › Pages › Source to GitHub Actions). For a project site at `user.github.io/repo/`, set Site URL to that address. Add `public/CNAME` for a custom domain. |
 | Netlify, Cloudflare Pages | Drag the built folder into their dashboard, or have their build install gpsb and run `gpsb build .`, with `dist` as the output folder. |
 | Any web server | Copy `dist/` to the web root. |
 

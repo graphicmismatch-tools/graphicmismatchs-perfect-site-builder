@@ -17,6 +17,9 @@ node cli.js types my-site          # TypeScript typings + tsconfig.json for the 
 node cli.js add dayjs --dir my-site   # npm packages: add, remove, update, install, packages, search
 ```
 
+The demo project is built and published by [.github/workflows/pages.yml](.github/workflows/pages.yml) on every push to
+`main`: **https://graphicmismatch-tools.github.io/graphicmismatchs-perfect-site-builder/**.
+
 After `npm link` (or a global install) the same commands are available as `gpsb`, e.g. `gpsb serve example`.
 
 ## Documentation
