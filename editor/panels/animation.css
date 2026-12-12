@@ -70,3 +70,5 @@
 .an-tleaf.off { color: var(--text-dim); }
 /* light theme: the dopesheet/curves canvases are drawn with dark-theme colors (animation.js); invert them to match */
 :root[data-theme=light] .anim canvas { filter: invert(1) hue-rotate(180deg); }
+.an-fx-l { margin: 14px 0 6px; }
+.an-fx { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }

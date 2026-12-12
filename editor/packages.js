@@ -1,10 +1,22 @@
 // Package Manager window (Window > Package Manager…), like Unity's: the project's npm packages and the npm registry.
 // Lists, versions and changes go through the dev server (/api/packages*, pm.js); the files land in packages/.
 import * as S from './state.js';
-import { h } from './fields.js';
+import { h, ask } from './fields.js';
 
 const get = (p, q = {}) => fetch(`${p}?${new URLSearchParams(q)}`).then(r => (r.ok ? r.json() : r.text().then(t => Promise.reject(new Error(t)))));
 let win = null;
+// Shown on the npm Registry tab before a search: libraries that work in the browser with no build step, and what
+// each adds to a site (packages are for your behaviours and extensions to import; they add no components on their own)
+export const FEATURED = [
+  { name: 'canvas-confetti', adds: 'Effect', desc: 'Confetti bursts: on a button click, a sent form, a launch.' },
+  { name: 'gsap', adds: 'Animation', desc: 'Scroll and timeline animation beyond the Animation window.' },
+  { name: 'dayjs', adds: 'Dates', desc: 'Format and count dates: "3 days ago", countdowns, opening hours.' },
+  { name: 'chart.js', adds: 'Charts', desc: 'Bar, line and pie charts from your Content data.' },
+  { name: 'three', adds: '3D', desc: '3D scenes and models in a Raw Image or HTML object.' },
+  { name: 'lottie-web', adds: 'Animation', desc: 'Play After Effects (Lottie) animations.' },
+  { name: 'fuse.js', adds: 'Search', desc: 'Fuzzy search over your posts or products.' },
+  { name: 'qrcode', adds: 'Media', desc: 'Make QR codes in the page.' },
+];
 
 export function openPackageManager(tab = 'project') {
   win?.close();
@@ -20,6 +32,8 @@ export function openPackageManager(tab = 'project') {
     h('div', { class: 'prefs-win pm-win', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Package Manager' },
       h('header', {}, h('b', {}, 'Package Manager'), h('button', { class: 'prefs-x', title: 'Close (Esc)', onclick: () => close() }, '✕')),
       h('div', { class: 'pm-bar' }, tabs, q, h('span', { class: 'pm-grow' }), add, h('button', { class: 'btn', onclick: () => addSpec() }, 'Add')),
+      h('p', { class: 'pm-what' }, 'Packages are JavaScript libraries from npm (confetti, charts, dates, 3D…) for your behaviours and extensions to ',
+        h('code', {}, 'import'), '. They are copied into the project, so the published site needs nothing else. They add no components by themselves: a script uses them.'),
       h('div', { class: 'pm-main' }, list, detail),
       h('footer', { class: 'pm-foot' }, status, reload)));
   document.body.append(ov);
@@ -93,15 +107,22 @@ export function openPackageManager(tab = 'project') {
     if (t === 'registry') q.focus();
   }
   const badge = (text, cls = '') => h('span', { class: `pm-badge ${cls}` }, text);
-  function row(name, version, tags = [], desc = '') {
-    return h('div', { class: `pm-row${st.sel === name ? ' on' : ''}`, onclick: () => select(name), title: desc },
-      h('span', { class: 'pm-name' }, name), ...tags, h('span', { class: 'pm-ver' }, version ?? ''));
+  function row(name, version, tags = [], desc = '', sub = '') {
+    return h('div', { class: `pm-row${st.sel === name ? ' on' : ''}${sub ? ' sub' : ''}`, onclick: () => select(name), title: desc },
+      h('span', { class: 'pm-name' }, name), ...tags, h('span', { class: 'pm-ver' }, version ?? ''), sub ? h('span', { class: 'pm-sub' }, sub) : null);
   }
+  // what an installed package brings: how it loads, and whether imports are typed
+  const adds = p => [badge({ esm: 'ES module', cjs: 'bundled', none: 'files' }[p.format] ?? p.format, 'adds'), ...(p.types ? [badge('types', 'adds')] : [])];
   function drawList() {
     const f = q.value.trim().toLowerCase();
     if (st.tab === 'registry') {
-      list.replaceChildren(...st.results.map(r => row(r.name, r.version, installed(r.name) ? [badge('✓ in project', 'ok')] : [], r.description)));
-      if (!st.results.length) list.append(h('p', { class: 'pm-empty' }, q.value.trim() ? '' : 'Type to search the npm registry.'));
+      if (!q.value.trim()) { // nothing searched yet: the featured list
+        list.replaceChildren(h('div', { class: 'pm-group' }, 'Featured: work in the browser as they are'),
+          ...FEATURED.map(f => row(f.name, '', [badge(f.adds, 'adds'), ...(installed(f.name) ? [badge('✓ in project', 'ok')] : [])], f.desc, f.desc)),
+          h('p', { class: 'pm-empty' }, 'Or type to search all of npm.'));
+        return;
+      }
+      list.replaceChildren(...st.results.map(r => row(r.name, r.version, installed(r.name) ? [badge('✓ in project', 'ok')] : [], r.description, r.description)));
       return;
     }
     if (!st.list) return list.replaceChildren(h('p', { class: 'pm-empty' }, 'Loading…'));
@@ -109,7 +130,7 @@ export function openPackageManager(tab = 'project') {
     const direct = pk.filter(p => p.direct), deps = pk.filter(p => !p.direct && !p.typesOnly), types = pk.filter(p => p.typesOnly);
     const up = p => { const o = st.outdated[p.name]; return o?.latest && o.latest !== p.version ? [badge(`↑ ${o.latest}`, 'up')] : []; };
     const group = (title, items, tags) => items.length ? [h('div', { class: 'pm-group' }, title), ...items.map(p => row(p.name, p.version, [...tags(p), ...(p.installed ? [] : [badge('missing', 'err')])], p.description))] : [];
-    list.replaceChildren(...group('Packages', direct, up), ...group('Dependencies', deps, () => []), ...group('Types', types, () => []));
+    list.replaceChildren(...group('Packages', direct, p => [...adds(p), ...up(p)]), ...group('Dependencies', deps, () => []), ...group('Types', types, () => []));
     if (!direct.length) list.append(h('p', { class: 'pm-empty' }, f ? 'No match.' : 'No packages yet. Search the npm Registry tab, or type a name above and press Add.'));
   }
   function usage(p) {
@@ -134,7 +155,7 @@ export function openPackageManager(tab = 'project') {
       pickV.onchange = sync; sync();
       const latest = st.outdated[name]?.latest;
       if (latest && latest !== p.version) actions.push(h('button', { class: 'btn', disabled: st.busy, onclick: () => change('add', { specs: [name] }, `Updating ${name} to ${latest}`) }, `Update to ${latest}`));
-      actions.push(upd, h('button', { class: 'btn', disabled: st.busy, onclick: () => confirm(`Remove ${name} from the project?`) && change('remove', { names: [name] }, `Removing ${name}`) }, 'Remove'));
+      actions.push(upd, h('button', { class: 'btn', disabled: st.busy, onclick: async () => (await ask('Remove package', `Remove ${name} from the project? Scripts that import it stop working.`, { ok: 'Remove', danger: true })) && change('remove', { names: [name] }, `Removing ${name}`) }, 'Remove'));
     }
     const dependents = st.list?.packages.filter(x => x.dependencies?.[name]).map(x => x.name) ?? [];
     detail.replaceChildren(...[

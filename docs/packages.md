@@ -27,7 +27,11 @@ so the browser knows where `'dayjs'` lives. Packages never run install scripts.
 
 - **In Project** lists your packages, with a ↑ badge when a newer version is out. It also lists the packages they
   depend on, and type packages (`@types/…`, used only for TypeScript).
-- **npm Registry** searches npm. Select a package to see its description, license, homepage and versions.
+- **npm Registry** starts with a **Featured** list: libraries that work in the browser as they are (confetti, GSAP,
+  Day.js, Chart.js, three.js, Lottie, Fuse.js, QR codes), each with what it adds. Type to search all of npm. Select a
+  package to see its description, license, homepage and versions.
+- Badges say how an installed package loads (ES module, bundled from CommonJS, or files only) and whether it has
+  types. Packages add no components by themselves: your behaviours and extensions import them.
 - **Install**, **Update to …**, **Remove**, or pick a version from the list to switch to it. Type `name` or
   `name@version` next to **Add** to install by name.
 - The details show how to import the package, and whether it's an ES module, a converted CommonJS package, or only

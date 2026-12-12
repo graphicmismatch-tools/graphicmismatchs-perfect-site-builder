@@ -627,3 +627,23 @@ export function codeKeys(e, ta) {
     insert(ta, '\n' + /^[ \t]*/.exec(v.slice(s))[0] + (/[{[(]$/.test(v.slice(s, a).trimEnd()) ? '  ' : ''));
   }
 }
+
+// The editor's own confirm(): a small modal. Resolves true for OK, false for Cancel / Esc / a click outside.
+// msg: text (or a node). Enter confirms.
+export function ask(title, msg, { ok = 'OK', danger = false } = {}) {
+  return new Promise(res => {
+    const okBtn = h('button', { class: 'btn primary ask-ok' + (danger ? ' danger' : '') }, ok), cancel = h('button', { class: 'btn ask-cancel' }, 'Cancel');
+    const x = h('button', { class: 'prefs-x', title: 'Close (Esc)' }, '✕');
+    const ov = h('div', { class: 'prefs-overlay ask' },
+      h('div', { class: 'prefs-win pg-win', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', {}, h('b', {}, title), x),
+        h('section', { class: 'prefs-body' }, typeof msg === 'string' ? h('p', { class: 'ask-msg' }, msg) : msg, h('div', { class: 'pg-foot' }, cancel, okBtn))));
+    const done = v => { removeEventListener('keydown', onKey, true); ov.remove(); res(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } e.stopPropagation(); };
+    addEventListener('keydown', onKey, true);
+    okBtn.onclick = () => done(true); cancel.onclick = x.onclick = () => done(false);
+    ov.onpointerdown = e => { if (e.target === ov) done(false); };
+    document.body.append(ov);
+    okBtn.focus();
+  });
+}

@@ -9,6 +9,7 @@ import { openPackageManager } from '../packages.js';
 import { openSectionPicker } from '../sectionpicker.js';
 import { openFind } from '../find.js';
 import { pageActions } from '../pages.js';
+import { ask } from '../fields.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d ? `<path d="${d}"/>` : ''}${extra}</svg>`;
@@ -119,7 +120,7 @@ export function prefabItems(a) {
       { label: `Open "${inst.prefab}"`, action: () => S.openPrefab(inst.prefab), disabled: !!inst._missing },
       { label: 'Select Instance Root', action: () => S.select(inst.id), disabled: inst === a },
       '-',
-      { label: 'Apply Overrides to Prefab', action: () => confirm(`Apply this instance's changes to "${inst.prefab}"? Every instance updates (this can't be undone).`) && S.applyInstance(inst.id), disabled: !inst.prefabOverrides || !Object.keys(inst.prefabOverrides).length },
+      { label: 'Apply Overrides to Prefab', action: async () => { const k = Object.keys(inst.prefabOverrides).length; if (await ask('Apply to prefab', `Apply ${k} change${k > 1 ? 's' : ''} of "${inst.name}" to the prefab "${inst.prefab}"?\nEvery instance of it updates. Undo (Ctrl+Z) takes it back.`, { ok: 'Apply All' })) S.applyInstance(inst.id); }, disabled: !inst.prefabOverrides || !Object.keys(inst.prefabOverrides).length },
       { label: 'Revert Overrides', action: () => S.revertInstance(inst.id), disabled: !inst.prefabOverrides || !Object.keys(inst.prefabOverrides).length },
       '-',
       { label: 'Unpack', action: () => S.unpack(inst.id) },

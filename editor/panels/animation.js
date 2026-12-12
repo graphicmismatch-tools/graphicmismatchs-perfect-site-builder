@@ -192,8 +192,10 @@ function renderEmpty(an) {
   ui = null; mode = 'empty'; emptySig = sig;
   el.className = 'panel anim-empty';
   if (!n) { el.innerHTML = `<div class="an-msg">No animatable object selected.</div>`; return; }
-  el.innerHTML = `<div class="an-msg"><p>To begin animating <b>${esc(n.name)}</b>, create ${an ? '' : 'an Animator and '}an Animation Clip.</p><button class="btn">Create</button></div>`;
-  el.querySelector('button').onclick = e => popover(e, 'Create New Animation', [{ label: 'Name', value: n.name }], ([name]) => createClip(name, n.id));
+  el.innerHTML = `<div class="an-msg"><p>To begin animating <b>${esc(n.name)}</b>, create ${an ? '' : 'an Animator and '}an Animation Clip.</p><button class="btn an-create">Create</button>
+    <p class="an-fx-l">or add a ready-made effect:</p><div class="an-fx">${Object.keys(S.EFFECTS).map(k => `<button class="btn" data-fx="${esc(k)}" title="${esc(S.EFFECTS[k].playOn === 'hover' ? 'Plays when the pointer is over it' : 'Plays once when it scrolls into view')}">${esc(k)}</button>`).join('')}</div></div>`;
+  el.querySelector('.an-create').onclick = e => popover(e, 'Create New Animation', [{ label: 'Name', value: n.name }], ([name]) => createClip(name, n.id));
+  for (const b of el.querySelectorAll('[data-fx]')) b.onclick = () => { if (S.addEffect(n.id, b.dataset.fx)) { sel.clear(); fitted = null; } };
 }
 
 function createClip(name, nodeId) {
@@ -257,6 +259,7 @@ function ensureMain() {
     const v = ui.clip.value;
     ui.clip.value = A().clip ?? '';
     if (v === '__new__') return popover(ui.clip, 'Create New Clip', [{ label: 'Name', value: 'New Animation' }], ([name]) => createClip(name, A().animatorId));
+    if (v.startsWith('__fx:')) { if (S.addEffect(A().animatorId, v.slice(5))) { sel.clear(); fitted = null; } return; }
     A().clip = v; sel.clear(); selEv.clear(); fitted = null; S.emit('anim');
   };
   ui.len.onchange = () => { const v = +ui.len.value; if (v > 0) editClip('Clip Length', () => { clip().length = r6(v); }); };
@@ -317,7 +320,7 @@ function syncToolbar() {
   ui.play.textContent = a.playing ? '❚❚' : '▶';
   if (document.activeElement !== ui.frame) ui.frame.value = Math.round(a.time * fps());
   const names = clipsOf(animator()).filter(n => S.S.P.clips[n]);
-  const opts = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + '<option disabled>──────</option><option value="__new__">Create New Clip…</option>';
+  const opts = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + '<option disabled>──────</option><option value="__new__">Create New Clip…</option>' + Object.keys(S.EFFECTS).map(k => `<option value="__fx:${esc(k)}">Add Effect: ${esc(k)}</option>`).join('');
   if (ui.clip.dataset.o !== opts) { ui.clip.innerHTML = opts; ui.clip.dataset.o = opts; }
   ui.clip.value = a.clip;
   if (document.activeElement !== ui.len) ui.len.value = c.length;

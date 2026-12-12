@@ -292,17 +292,18 @@ function frameRect(x0, y0, x1, y1, maxZ = 8) {
   pan = { x: W / 2 - (x0 + x1) / 2 * zoom, y: H / 2 - (y0 + y1) / 2 * zoom };
   applyView();
 }
-const frameCanvas = () => frameRect(0, 0, ...S.S.resolution);
-// the page's width fills the view, its top at the top: how a page is read
+const frameCanvas = () => frameRect(0, 0, ...S.S.resolution, 1); // never past 100%: a phone page isn't blown up
+// the page's width fills the view, its top at the top: how a page is read. Up to 100%: a phone or tablet page narrower
+// than the view stays at its real size, centred
 function fitWidth() {
   const W = view.clientWidth, pad = 30;
   if (!W) return;
-  zoom = clamp((W - 2 * pad) / S.S.resolution[0], 0.02, 4);
+  zoom = clamp((W - 2 * pad) / S.S.resolution[0], 0.02, 1);
   pan = { x: (W - S.S.resolution[0] * zoom) / 2, y: pad };
   applyView();
 }
-// zoom and pan are remembered per project (and resolution), so reopening shows the page as you left it
-const viewKey = () => S.S.P?.root && `gpsbView:${S.S.P.root}:${S.S.resolution.join('x')}`;
+// zoom and pan are remembered per project (and resolution, and breakpoint being edited), so reopening shows the page as you left it
+const viewKey = () => S.S.P?.root && `gpsbView:${S.S.P.root}:${S.S.resolution.join('x')}${S.S.breakpoint ? ':' + S.S.breakpoint : ''}`; // per breakpoint too
 let viewSaveT = 0;
 const saveView = () => { clearTimeout(viewSaveT); viewSaveT = setTimeout(() => { const k = viewKey(); try { if (k) localStorage[k] = JSON.stringify({ zoom, pan }); } catch {} }, 300); };
 function restoreView() {
@@ -408,11 +409,25 @@ function picks(v) {
   return ids;
 }
 const vpt = e => { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+// a click on a button's label or icon picks the whole button (the outermost Button / Link around it), like a group in a
+// drawing app; once the button (or something in it) is selected, a click goes to the part under the pointer
+const isWhole = id => S.node(id)?.components?.some(c => c.type === 'Button' || c.type === 'Link');
+export function wholeOf(id) {
+  let g = null;
+  for (let n = S.node(id); n && n !== S.root(); n = S.parentOf(n.id)) if (isWhole(n.id)) g = n.id;
+  return g;
+}
+function clickPicks(v) {
+  const ids = picks(v), g = ids[0] && wholeOf(ids[0]);
+  if (!g || g === ids[0]) return ids;
+  const inside = S.S.selection.some(s => s === g || isAnc(g, s));
+  return inside ? ids : [g, ...ids.filter(x => x !== g)];
+}
 
 function hoverAt(v) {
   const hand = spaceDown || S.S.tool === 'hand', h = hand ? null : hit(v);
   hotKey = h?.key ?? null;
-  hover = hand || h ? null : picks(v)[0] ?? null;
+  hover = hand || h ? null : clickPicks(v)[0] ?? null;
   let c = hand ? 'grab' : h ? (h.k.endsWith('resize') ? h.cur : h.k === 'rotate' ? ROT : h.k === 'move' ? 'move' : 'pointer') : '';
   if (!c && S.S.tool === 'rect') { const g = geo(); if (g && inside(v, g.i.q)) c = g.lay ? 'grab' : 'move'; }
   view.style.cursor = c;
@@ -436,7 +451,7 @@ function down(e) {
       if (h.k === 'rotate' || h.k === 'scale' || h.k === 'mresize') drag.targets = tops().map(snap0).filter(Boolean);
       if (h.k === 'move') drag.targets = movable().map(snap0).filter(Boolean);
     } else {
-      const ids = picks(v), add = e.shiftKey || e.ctrlKey || e.metaKey, onSel = ids.some(id => S.S.selection.includes(id));
+      const ids = clickPicks(v), add = e.shiftKey || e.ctrlKey || e.metaKey, onSel = ids.some(id => S.S.selection.includes(id));
       if (ids.length && !add && !onSel) S.select(ids[0]);
       drag = { k: 'pending', v, ids, add, fresh: !onSel, move: tool === 'rect' && ids.length && (onSel || !add) };
     }
@@ -471,6 +486,7 @@ function up(e) {
   if (d.k === 'pending') {
     if (!d.ids.length) { if (!d.add) S.select([]); }
     else if (d.add) S.select(d.ids[0], true);
+    else if (!d.fresh && S.S.selection.at(-1) === wholeOf(d.ids[0]) && d.ids[0] !== S.S.selection.at(-1)) S.select(d.ids[0]); // into the button: its part
     else if (!d.fresh) { // click again on the same spot cycles through stacked nodes
       const cur = d.ids.indexOf(S.S.selection.at(-1)), same = lastClick && dist(lastClick, d.v) < 4;
       S.select(same && cur >= 0 ? d.ids[(cur + 1) % d.ids.length] : d.ids[0]);
@@ -854,7 +870,10 @@ export function mount(root) {
     const b = e.target.closest('button');
     if (b) 'bpEdit' in b.dataset ? editBps(b) : S.setBreakpoint(b.dataset.bp || null);
   };
-  S.on('breakpoint', () => { fitRes(); bpUI(); });
+  S.on('breakpoint', () => {
+    fitRes(); bpUI();
+    try { const v = JSON.parse(localStorage[viewKey()] ?? 'null'); if (v?.zoom > 0) { zoom = v.zoom; pan = v.pan; applyView(); } } catch {} // that breakpoint's zoom
+  });
   S.on('load', bpUI);
   el.querySelector('.sc-modes').onclick = e => e.target.dataset.modeTab && setMode(e.target.dataset.modeTab);
   togUI(); scaleUI(); resUI(); bpUI();

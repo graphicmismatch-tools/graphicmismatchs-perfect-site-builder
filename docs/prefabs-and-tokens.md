@@ -24,8 +24,9 @@ flowing page starts with them at its top and bottom. Edit the prefab once and ev
 ### Overrides
 
 Each instance can differ from its prefab: a different heading, colour or image. Change a field inside an instance
-and it becomes an **override** for that instance only. Overridden fields are bold in the Inspector. Right-click one ▸
-**Revert to Prefab** to undo it.
+and it becomes an **override** for that instance only. Overridden fields are bold in the Inspector, and the
+Hierarchy puts a blue bar on the instance and on each object in it you changed. Right-click a field ▸
+**Revert to Prefab** to undo it, or use the prefab bar's **Overrides (n)** list.
 
 Each instance's position, size, name and active state always belong to the instance.
 
@@ -34,8 +35,9 @@ Each instance's position, size, name and active state always belong to the insta
 When an instance is selected, the Inspector shows a prefab bar:
 - **Open** edits the prefab itself (the Hierarchy's ◀ goes back to the page). Every instance updates and keeps its
   overrides.
-- **Apply** writes this instance's overrides into the prefab, so every instance gets them. This can't be undone.
-- **Revert** drops this instance's overrides.
+- **Overrides (n)** lists what this instance changes (object › field and the value). Each has **Apply**, which writes
+  that one change into the prefab so every instance gets it, and **Revert**, which drops it. **Apply All** and
+  **Revert All** do every change. Applying asks first, and is one undo step: Undo puts the prefab back.
 - **Unpack** turns the instance back into ordinary objects that are no longer linked to the prefab.
 
 Adding or removing children or components inside an instance isn't allowed, as in Unity: open the prefab, or unpack

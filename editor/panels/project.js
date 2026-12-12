@@ -4,7 +4,7 @@
 // Pages: the site's pages (folders from names like blog/news); open, rename, duplicate, set as home, delete, and drag
 // one onto a folder to move it there (links follow).
 import * as S from '../state.js';
-import { h, menu, fmtSize, hidden, setDragAsset } from '../fields.js';
+import { h, menu, fmtSize, hidden, setDragAsset, ask } from '../fields.js';
 import { icon } from '../icons.js';
 import { collectionItems } from '/lib/render.js';
 import { newPageDialog, renamePageDialog, duplicatePageDialog, setHomePage, deletePage } from '../pages.js';
@@ -283,11 +283,11 @@ async function remove(it) {
   if (it.folder?.startsWith('pages/')) return S.log('A page folder goes away with its last page: move or delete its pages.', 'warn');
   if (it.kind === 'prefab') {
     const uses = S.prefabUses(it.name);
-    if (confirm(`Delete prefab ${it.name}?${uses ? `\n${uses} instance(s) will show as missing (Unpack them first to keep their objects).` : ''}\nThe file is removed on the next save.`)) S.deletePrefab(it.name);
+    if (await ask('Delete prefab', `Delete prefab ${it.name}?${uses ? `\n${uses} instance(s) will show as missing (Unpack them first to keep their objects).` : ''}\nThe file is removed on the next save.`, { ok: 'Delete', danger: true })) S.deletePrefab(it.name);
     return;
   }
   const n = it.kind === 'folder' ? M.items.filter(x => x.kind !== 'folder' && x.path.startsWith(it.path)).length : 0;
-  if (!confirm(`Delete ${it.path}${n ? ` and the ${n} file(s) inside` : ''}?\nThis cannot be undone.`)) return;
+  if (!await ask('Delete', `Delete ${it.path}${n ? ` and the ${n} file(s) inside` : ''}?\nThis cannot be undone.`, { ok: 'Delete', danger: true })) return;
   try {
     await deletePath(it.path.replace(/\/$/, ''), it.ren === 'anim' ? 'anim' : 'file');
     if (selPath === it.path) selPath = null;

@@ -93,10 +93,18 @@ body.hub { display: flex; flex-direction: column; overflow: hidden; user-select:
 .hb-tpl:has(input:checked) { border-color: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent-hi); }
 .hb-tpl:has(input:focus-visible) { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 .hb-tpl > span { color: var(--text-dim); line-height: 1.4; }
-.hb-art { height: 72px; border-radius: 4px; margin-bottom: 4px; position: relative; overflow: hidden; background: var(--panel-2); }
+.hb-art { height: 110px; border-radius: 4px; margin-bottom: 4px; position: relative; overflow: hidden; background: var(--panel-2); }
 .hb-art.empty { background: var(--panel); border: 1px dashed var(--text-dim); }
 .hb-art.empty i { display: none; }
-.hb-art.showcase { background: linear-gradient(135deg, var(--accent-hi), hsl(280 45% 40%)); }
+/* Showcase: a drawing of the demo itself (dark page, violet / mint / pink glows, the spinning ring, a nav and a heading) */
+.hb-art.showcase { height: 110px; background: radial-gradient(circle at 18% 30%, #7c5cff66, transparent 38%), radial-gradient(circle at 80% 70%, #3ee6c455, transparent 34%),
+  radial-gradient(circle at 62% 18%, #ff5c8a44, transparent 30%), linear-gradient(#ffffff10 0 9px, transparent 9px), #0b0c16; }
+.hb-art.showcase i:nth-child(1) { left: 8%; top: 34%; width: 42%; height: 11px; background: #eef0fa; }
+.hb-art.showcase i:nth-child(2) { left: 8%; top: 52%; width: 30%; height: 5px; background: #9aa0b8; opacity: 1; box-shadow: 0 16px 0 -0.5px #7c5cff, 22px 16px 0 -0.5px #3ee6c4; }
+.hb-art.showcase i:nth-child(3) { right: 10%; top: 22%; width: 62px; height: 62px; background: none; border: 2px dashed #3ee6c4; border-color: #7c5cff #3ee6c4 #ff5c8a #3ee6c4; opacity: 1;
+  animation: hb-spin 12s linear infinite; }
+@keyframes hb-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .hb-art.showcase i:nth-child(3) { animation: none; } }
 .hb-art.landing { background: linear-gradient(135deg, #c7d2fe, #3b5bfd); }
 .hb-art.business { background: linear-gradient(135deg, #f2ece2, #b4441c); }
 .hb-art.portfolio { background: linear-gradient(135deg, #181b1f, #a3e635); }

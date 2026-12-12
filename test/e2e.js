@@ -1205,6 +1205,8 @@ async function uxSection(page) {
     const f = [...document.querySelectorAll('iframe[title=Preview]')].find(f => f.contentWindow === S.S.previewWin), v = document.querySelector('.sc-view').getBoundingClientRect(), r = f.getBoundingClientRect();
     return JSON.stringify({ res: S.S.resolution, sections: ['Header', 'Hero', 'Pricing', 'Footer'].every(n => H.includes(n)), folded: !H.includes('Eyebrow'), fill: r.width / v.width, top: r.top - v.top, zoom: document.querySelector('.sc-zoom').options[0].text });
   })()`));
+  const actsShown = await page.eval(`getComputedStyle(document.querySelector('#status .acts')).display`);
+  check('ux: the status bar has no Open site / Show folder before a build', actsShown === 'none', actsShown);
   check('ux: a project opens calmly: sections folded in the Hierarchy, 1440x900 (1280x720 on a small screen), the page width fitting the Scene', ['[1440,900]', '[1280,720]'].includes(JSON.stringify(opening.res)) && opening.sections && opening.folded && opening.fill > 0.85 && opening.fill <= 1 && opening.top < 60, JSON.stringify(opening));
   await page.eval(`(document.querySelector('.sc-zoom').value = '1', document.querySelector('.sc-zoom').dispatchEvent(new Event('change')), 0)`);
   await sleep(500);
@@ -1253,8 +1255,8 @@ async function uxSection(page) {
     return JSON.stringify({ tp: S.parentOf(t.id).name, bp: S.parentOf(b.id).name, last, text: t.components[0].props, label: b.children[0]?.components[0].props.text,
       panel: p.components[0].props.color, revealed: revealed === p.id, shown: S.S.previewWin.GPSB.el(b.id)?.textContent.trim() });
   })()`));
-  check('ux: Add with nothing selected goes into the section in view (not after the Footer), is themed (body style, $text, $surface) and revealed',
-    add.tp === 'Hero' && add.bp === 'Hero' && add.last === 'Footer' && add.text.textStyle === 'body' && add.text.color === '$text' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
+  check('ux: Add with nothing selected goes into the section in view (its text column in a hand-placed hero; not after the Footer), is themed (the Lead next to it lends its look; $surface) and revealed',
+    add.tp === 'Intro' && add.bp === 'Intro' && add.last === 'Footer' && add.text.textStyle === 'lead' && add.text.color === '$muted' && add.label === 'Button' && add.shown === 'Button' && add.panel === '$surface' && add.revealed, JSON.stringify(add));
   // a sibling made the same way lends its look; Add Component > Button on an empty object brings a label
   const twin = JSON.parse(await page.eval(`(async () => {
     const S = await import('/editor/state.js');
@@ -1298,6 +1300,108 @@ async function uxSection(page) {
     insp.secs[0] === 'Button+' && ['Label', 'Href', 'Colour', 'On Click'].every(l => insp.quick.some(q => q.startsWith(l)))
       && insp.secs.includes('Horizontal Layout Group-') && insp.secs.includes('Content Size Fitter-') && insp.secs.includes('Image+')
       && insp.sums.some(x => /set by parent's Vertical Layout Group/.test(x)) && insp.sums.some(x => /Weight.*set by text style/.test(x)) && insp.weight === true, JSON.stringify(insp));
+  // round 2: the Link a quick section edits is one folded line ("edited above")
+  const linkFold = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n;
+    S.select(b.id); await w(300);
+    const s = [...document.querySelectorAll('[data-panel=inspector] .sec')].find(x => x.querySelector('.sec-t').textContent === 'Link');
+    return s ? (s.classList.contains('open') ? 'open' : 'folded') + '|' + (s.querySelector('.sec-hint')?.textContent ?? '') : 'none';
+  })()`);
+  check('ux: a button\'s Link component starts folded, marked "edited above" (no duplicate On Click)', linkFold === 'folded|edited above', linkFold);
+
+  // a click on a button's label selects the button; a second click gets the label; the Inspector says whose part it is
+  await page.eval(`import('/editor/state.js').then(S => { let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n; S.select([]); S.emit('reveal', b.id); })`);
+  await sleep(900);
+  const lab = JSON.parse(await page.eval(`(async () => { const S = await import('/editor/state.js'); let b; for (const [n] of S.walk(S.root())) if (!b && n.name === 'Get started') b = n; const l = b.children[0]; const f = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === S.S.previewWin), fr = f.getBoundingClientRect(), k = fr.width / f.offsetWidth, r = f.contentWindow.GPSB.el(l.id).getBoundingClientRect(); S.select([]); return JSON.stringify({ b: b.id, l: l.id, x: fr.left + (r.left + r.width / 2) * k, y: fr.top + (r.top + r.height / 2) * k }); })()`));
+  const click = async () => { await page.mouse('mousePressed', lab.x, lab.y); await page.mouse('mouseReleased', lab.x, lab.y); await sleep(250); };
+  await click();
+  const first = await page.eval(`import('/editor/state.js').then(S => S.S.selection.join())`);
+  await sleep(400);
+  await click();
+  const second = await page.eval(`import('/editor/state.js').then(S => S.S.selection.join())`);
+  await sleep(300);
+  const part = await page.eval(`document.querySelector('[data-panel=inspector] .in-part')?.textContent ?? ''`);
+  check('ux: a click on a button\'s label selects the whole button; clicking again selects the label ("Part of button … Select")',
+    first === lab.b && second === lab.l && /Part of button Get started/.test(part), JSON.stringify({ first, second, want: [lab.b, lab.l], part }));
+
+  // prefab overrides: a blue bar in the Hierarchy, an Overrides (n) list with Apply / Revert per change, Apply undoable,
+  // the editor's own dialog (never the browser's confirm)
+  const pf = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    window.confirm = () => { throw new Error('native confirm'); };
+    const hdr = S.root().children.find(c => c.prefab === 'Header'); let logo, label;
+    for (const [n] of S.walk(hdr)) { if (n.name === 'Logo') logo = n; if (n.name === 'Label') label = n; }
+    S.setProp(logo.id, 'Text.text', 'Acme'); S.setProp(label.id, 'Text.text', 'Join');
+    S.select(logo.id); await w(300);
+    const bar = !!document.querySelector('.hier-tree .row.pfo[data-id="' + hdr.id + '"]');
+    const btn = [...document.querySelectorAll('.in-prefab .btn')].find(b => b.textContent.startsWith('Overrides')), btnText = btn?.textContent;
+    btn.click(); await w(150);
+    const items = [...document.querySelectorAll('.pf-ovr-it')].map(x => x.querySelector('.pf-ovr-n').textContent);
+    document.querySelector('.pf-ovr-it[data-key$="|Text.text"] .pf-ovr-app').click(); await w(200); // the first: Logo
+    const applied = JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"'), left = Object.keys(S.root().children.find(c => c.prefab === 'Header').prefabOverrides ?? {}).length;
+    S.undo(); await w(200);
+    const undone = !JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"') && Object.keys(S.root().children.find(c => c.prefab === 'Header').prefabOverrides ?? {}).length === 2;
+    S.redo(); await w(200);
+    const redone = JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"');
+    // Apply All through the editor's dialog
+    S.select(logo.id); await w(200);
+    [...document.querySelectorAll('.in-prefab .btn')].find(b => b.textContent.startsWith('Overrides')).click(); await w(150);
+    [...document.querySelectorAll('.pf-ovr-f .btn')].find(b => b.textContent === 'Apply All').click(); await w(150);
+    const dlg = document.querySelector('.prefs-overlay.ask')?.textContent ?? '';
+    document.querySelector('.ask-ok').click(); await w(200);
+    const all = JSON.stringify(S.S.P.prefabs.Header).includes('"Join"') && !S.root().children.find(c => c.prefab === 'Header').prefabOverrides;
+    const barGone = !document.querySelector('.hier-tree .row.pfo');
+    S.undo(); S.undo(); S.undo(); S.undo(); await w(200);
+    const clean = !JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"') && !JSON.stringify(S.S.P.prefabs.Header).includes('"Join"');
+    return JSON.stringify({ bar, btnText, items, applied, left, undone, redone, dlg: /Apply 1 change/.test(dlg), all, barGone, clean });
+  })()`));
+  check('ux: prefab overrides: blue bar on the instance, Overrides (2) with per-change Apply, Apply is undoable, Apply All asks in the editor\'s own dialog',
+    pf.bar && pf.btnText?.startsWith('Overrides (2)') && pf.items.length === 2 && pf.items.some(i => /Logo › Text.text "Acme"/.test(i)) && pf.applied && pf.left === 1
+      && pf.undone && pf.redone && pf.dlg && pf.all && pf.barGone && pf.clean, JSON.stringify(pf));
+
+  // a phone breakpoint: the page is not blown up past 100%; a greyed field shows the value that applies
+  const phone = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.setBreakpoint('Phone'); await w(1200);
+    const zoom = document.querySelector('.sc-zoom').options[0].text, res = S.S.resolution.join('x');
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Eyebrow') t = n;
+    S.select(t.id); await w(400);
+    const size = [...document.querySelectorAll('[data-panel=inspector] .f-lab')].find(l => l.textContent.trim() === 'Size')?.parentElement;
+    const eff = size?.querySelector('.in-eff')?.textContent, title = size?.title;
+    S.setBreakpoint(null); await w(800);
+    return JSON.stringify({ zoom, res, eff, title });
+  })()`));
+  check('ux: phone view fits at no more than 100%; a greyed Size shows the text style\'s value (→ 13)',
+    parseInt(phone.zoom) <= 100 && /^\d+x/.test(phone.res) && +phone.res.split('x')[0] <= 600 && phone.eff === '→ 13' && /13 from text style eyebrow/.test(phone.title), JSON.stringify(phone));
+
+  // one-click animation effects: clip + keys + Animator (+ Canvas Group), one undo step
+  const fx = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Headline') t = n;
+    S.select(t.id); S.emit('show-tab', 'animation'); await w(300);
+    const btns = [...document.querySelectorAll('[data-fx]')].map(b => b.dataset.fx);
+    document.querySelector('[data-fx="Slide up"]').click(); await w(300);
+    const n = S.node(t.id), a = n.components.find(c => c.type === 'Animator')?.props, clip = S.S.P.clips[a?.clips?.[0]];
+    const out = { btns, playOn: a?.playOn, loop: clip?.loop, tracks: clip?.tracks.map(x => x.prop), cg: n.components.some(c => c.type === 'CanvasGroup'), panel: !!document.querySelector('.panel.anim [data-a=clip]') };
+    S.undo(); await w(200);
+    out.undone = !S.node(t.id).components.some(c => c.type === 'Animator' || c.type === 'CanvasGroup') && !Object.keys(S.S.P.clips).some(k => k.includes('Slide up'));
+    S.emit('show-tab', 'project');
+    return JSON.stringify(out);
+  })()`));
+  check('ux: Animation › Slide up makes the clip (alpha + position keys, no loop), a Canvas Group and an Animator that plays when visible, in one undo step',
+    fx.btns.join() === 'Fade in,Slide up,Zoom in,Pulse' && fx.playOn === 'visible' && fx.loop === false && fx.tracks.join() === 'CanvasGroup.alpha,rect.pos' && fx.cg && fx.panel && fx.undone, JSON.stringify(fx));
+
+  // Package Manager: what packages are, and a Featured list before searching
+  const pm = JSON.parse(await page.eval(`(async () => {
+    const P = await import('/editor/packages.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    P.openPackageManager('registry'); await w(200);
+    const out = { what: document.querySelector('.pm-what')?.textContent ?? '', featured: [...document.querySelectorAll('.pm-row .pm-name')].map(e => e.textContent), adds: document.querySelectorAll('.pm-row .pm-badge.adds').length };
+    document.querySelector('.pm-win .prefs-x').click();
+    return JSON.stringify(out);
+  })()`));
+  check('ux: Package Manager explains what packages are and starts the registry tab with a Featured list (with what each adds)',
+    /JavaScript libraries/.test(pm.what) && pm.featured.includes('canvas-confetti') && pm.featured.length >= 6 && pm.adds >= 6, JSON.stringify(pm));
   check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
 
   // writing posts (blog template): + New puts the cursor in Title; Maximize gives room; drafts are badged in the Scene

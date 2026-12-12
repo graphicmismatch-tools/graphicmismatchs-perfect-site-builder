@@ -71,7 +71,9 @@ function render() {
     const [kind, ic] = icon(n), kids = n.children?.length > 0, open = !collapsed.has(n.id);
     const ov = bp ? Object.keys(n.overrides?.[bp] ?? {}) : [];
     const pf = n._missing ? ' pf-missing' : n.prefab ? ' pf pf-root' : n._inst ? ' pf' : '';
-    out.push(`<div class="row${sel.has(n.id) ? ' sel' : ''}${n.id === act ? ' act' : ''}${dim.get(n.id) ? ' dim' : ''}${ov.length ? ' ovr' : ''}${pf}" data-id="${n.id}" draggable="true" style="--d:${d}"` +
+    // Unity's blue bar: this object changes its prefab (an instance root, or a folded row: anything in it)
+    const pfo = (n.prefab || n._inst) && S.hasOverrides(n.id, !!n.prefab || (kids && !open)) ? ' pfo' : ''; // a folded row: anything under it
+    out.push(`<div class="row${sel.has(n.id) ? ' sel' : ''}${n.id === act ? ' act' : ''}${dim.get(n.id) ? ' dim' : ''}${ov.length ? ' ovr' : ''}${pf}${pfo}" data-id="${n.id}" draggable="true" style="--d:${d}"` +
       `${n._missing ? ` title="${esc(n._missing === 'cycle' ? `Prefab ${n.prefab} contains itself` : `Missing prefab ${n.prefab}`)}"` : ''}` +
       `${ov.length ? ` title="${esc(`${bp} overrides:\n${ov.join('\n')}`)}"` : ''}>` +
       `<span class="arrow${kids && !q ? (open ? ' open' : ' shut') : ''}"></span><span class="ico ico-${kind}">${ic}</span><span class="name">${esc(n.name)}</span></div>`);

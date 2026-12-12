@@ -33,7 +33,8 @@ the Hierarchy draws on top.
     sibling instead (Create Empty Child always nests). In a free-placed parent each new object is offset from the last so
     they don't pile up at one spot. With nothing selected, on a page of stacked sections, it goes into the section
     you're looking at (never the header or footer; else the last section before the footer), and the Scene brings it
-    into view and flashes it. New objects use the theme: Text and Text Block the `body` text style and `$text`, a
+    into view and flashes it. In a section placed by hand (a hero), it goes under the last line of the section's text
+    column (the layout group in it with the most texts and images) instead of at a fixed spot. New objects use the theme: Text and Text Block the `body` text style and `$text`, a
     Button `$primary` with an `$onPrimary` label, a Panel `$surface`; next to an object made the same way, a new one
     copies its colours, text style, font, size and corners. Adding a Button component to an empty object gives it a
     label.
@@ -62,12 +63,16 @@ description, address and how many links point to it in the Inspector.
 
 The page tree. Click to select, Ctrl/Shift-click to select several, drag to reparent or reorder, F2 to rename.
 Right-click to create objects, copy, paste (also as a child), rename, duplicate, delete, select children or set an
-object inactive, or make a prefab. Prefab instances are shown in blue.
+object inactive, or make a prefab. Prefab instances are shown in blue; an instance that differs from its prefab has a
+blue bar on its row, and so does each object in it that you changed.
 
 ### Scene / Web
 
 The real page, rendered live as it will be built.
 - Drag objects to move them, or use the handles of the current tool. The Rect tool (T) resizes from edges and corners.
+- A click on a button's label or icon selects the **whole button** (the outermost Button or Link around it), so a drag
+  moves the button. Click again to get to the part under the pointer, or double-click its label to type. The Inspector
+  of a part says *Part of button X* with a **Select** to go back to the button.
 - An object a **layout group** places (most of a template's content) can't be moved freely: dragging it reorders it.
   A line shows where it will go; drop it on another layout group to move it there. Its corners still resize it.
 - Text that doesn't fit its box gets a **dashed red outline** (Scene view only). Make the box bigger, or give it a
@@ -77,7 +82,8 @@ The real page, rendered live as it will be built.
 - **Smart guides** snap moved objects to their neighbours' edges and centres. Hold Alt to ignore them.
 - The **resolution** dropdown previews the page at desktop, tablet and phone sizes, or a custom size. A project opens
   at 1440×900 (1280×720 on a smaller screen), zoomed so the page's width fills the view (zoom › Fit Width); after
-  that, each project reopens at the zoom and position you left it.
+  that, each project reopens at the zoom and position you left it, per resolution and per breakpoint. Fit and Fit
+  Width never zoom past 100%: a phone or tablet page narrower than the view is shown at its real size.
 - A long page opens in the Hierarchy with its sections folded; selecting an object unfolds the way to it.
 - The **breakpoint** buttons choose which breakpoint your edits apply to (see [Layout](layout.md#responsive-breakpoints)).
 - Scroll to zoom. Pan by dragging with the View tool (Q), the middle mouse button, or Space held down. F frames the
@@ -102,7 +108,8 @@ after Stop they are one undo step of their own ("Keep Content edits from Play").
 
 Shows the selected object's RectTransform and components.
 - A **button or link** made of parts (an Image with a Link or Button and a label) starts with a Button section: its
-  label, Href, colour, label colour and On Click in one place.
+  label, Href, colour, label colour and On Click in one place. Its Link (or Button) component below starts folded,
+  marked *edited above*, so the same fields don't show twice.
 - Layout plumbing (layout groups, Content Size Fitter, Layout Element, Style) starts folded on objects that are more
   than a layout. Unfold one and it stays unfolded.
 - Drag a field's label left and right to scrub a number.
@@ -115,14 +122,18 @@ Shows the selected object's RectTransform and components.
 - **Add Component** at the bottom lists every component by category, with a search box. It can also create a new
   behaviour or custom component and attach it in one step.
 - Each component's menu can reset it, remove it, or move it up or down.
+- On a prefab instance (or an object in one) the prefab bar has **Overrides (n)**: the list of what this instance
+  changes, each with **Apply** (into the prefab) and **Revert**, and **Apply All** / **Revert All**. Applying is one
+  undo step.
 - Right-click a field to revert a breakpoint or prefab override. Overridden fields are marked (a blue bar for
   breakpoints, bold for prefab overrides). In record mode, keyed fields are tinted red.
-- A field that another component fixes is greyed out and can't be edited, with the reason under it: Height with a
-  Content Size Fitter shows *(affected by Content Size Fitter)*, Width and Pos inside a layout group show *(affected by
-  parent's Vertical Layout Group)*, Text Size with a `font-size` in Style shows *(affected by Style)*. Change or remove
-  what drives it to edit the field again. When several fields of a section are set by the same thing, one line at the
-  top says so (*Pos X, Pos Y, Width: set by parent's Vertical Layout Group · Edit layout*); Edit layout selects the
-  parent. A text style greys every field it sets, Font and Weight included.
+- A field that another component fixes is greyed out and can't be edited, with the reason: Height with a Content
+  Size Fitter is *set by Content Size Fitter*, Width and Pos inside a layout group are *set by parent's Vertical Layout
+  Group*, Text Size with a `font-size` in Style is *set by Style*. Change or remove what drives it to edit the field
+  again. When a section has more than one such field, the reasons are lines at its top (*Pos X, Pos Y, Width: set by
+  parent's Vertical Layout Group · Edit layout*); Edit layout selects the parent. A text style greys every field it
+  sets, Font and Weight included. A greyed field shows the value that applies at its right (*→ 40*; hover for
+  *24 → 40 from text style h2*, or the size on the page now).
 
 When several objects are selected, the Inspector shows the first one, and RectTransform edits apply to all of them.
 

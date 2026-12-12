@@ -60,16 +60,26 @@ let lastEdit = { label: '', t: 0 };
 const nice = label => label.split(' ').map(t => { const names = t.split(',').map(id => node(id)?.name); return names.every(Boolean) ? '· ' + names.join(', ') : t; }).join(' ');
 // JSON assets edited in the Content window join the snapshots once touched (the rest of the project data never does)
 const touchedJSON = new Set();
+// prefabs changed from an instance (Apply) join them too, so Apply can be undone
+const touchedPrefabs = new Set();
 const snap = () => JSON.stringify({ page: S.page, prefab: S.prefabEdit?.name, tree: root(), clips: S.P.clips,
-  json: Object.fromEntries([...touchedJSON].map(f => [f, S.P.json[f] ?? null])) });
+  json: Object.fromEntries([...touchedJSON].map(f => [f, S.P.json[f] ?? null])),
+  prefabs: Object.fromEntries([...touchedPrefabs].map(n => [n, S.P.prefabs[n] ? collapsePrefabs(S.P.prefabs[n]) : null])) });
 function restore(json) {
   const s = JSON.parse(json), pageChanged = s.page !== S.page || s.prefab !== S.prefabEdit?.name;
   S.page = s.page; S.P.clips = s.clips;
+  let prefabsChanged = false;
+  for (const [n, v] of Object.entries(s.prefabs ?? {})) {
+    if (JSON.stringify(S.P.prefabs[n] ? collapsePrefabs(S.P.prefabs[n]) : null) === JSON.stringify(v)) continue;
+    if (v) S.P.prefabs[n] = v; else delete S.P.prefabs[n];
+    S.dirty.add(`prefabs/${n}.prefab.json`); prefabsChanged = true;
+  }
   if (s.prefab) { S.prefabEdit = { name: s.prefab, tree: s.tree }; S.P.prefabs[s.prefab] = s.tree.children[0]; }
   else { S.prefabEdit = null; S.P.pages[s.page] = s.tree; }
   S.dirty.add(fileOfRoot());
   for (const k of Object.keys(s.clips)) S.dirty.add(`animations/${k}.anim.json`);
   for (const [f, v] of Object.entries(s.json ?? {})) if (JSON.stringify(S.P.json[f] ?? null) !== JSON.stringify(v)) { S.P.json[f] = v; S.dirty.add(dataKey(f)); }
+  if (prefabsChanged) { refreshInstances(); emit('assets'); }
   S.selection = S.selection.filter(id => node(id));
   if (pageChanged) emit('page');
   emit('structure'); emit('anim'); emit('selection'); emit('content', 'undo');
@@ -474,13 +484,48 @@ export function revertPrefabOverride(id, path) {
   const key = overrideKey(inst.id, id, path, S.breakpoint && path !== 'name' ? S.breakpoint : null);
   edit(`Revert ${path}`, () => { for (const k of Object.keys(o)) if (k === key || k.startsWith(key + '.') || key.startsWith(k + '.')) delete o[k]; expandPrefabs(root(), S.P.prefabs); });
 }
-export function applyInstance(id) {
+// the overrides of an instance as a list: { key, node (id), name (node name), path, bp, value }
+export function instanceOverrides(id) {
+  const inst = instanceRoot(id);
+  return Object.entries(inst?.prefabOverrides ?? {}).map(([key, value]) => {
+    const [suffix, ...rest] = key.split('|'), bp = rest[0]?.startsWith('@') ? rest.shift().slice(1) : null, nid = suffix ? `${inst.id}-${suffix}` : inst.id;
+    return { key, node: nid, name: node(nid)?.name ?? '(removed)', path: rest.join('|'), bp, value };
+  });
+}
+// does this node (or, with deep, anything under it) carry an instance override?
+export function hasOverrides(id, deep = false) {
+  const inst = instanceRoot(id), o = inst?.prefabOverrides;
+  if (!o) return false;
+  const suffix = id === inst.id ? '' : id.slice(inst.id.length + 1);
+  return Object.keys(o).some(k => { const s = k.split('|')[0]; return s === suffix || (deep && (suffix === '' || s.startsWith(suffix + '-'))); });
+}
+export function revertOverrideKey(id, key) {
+  const inst = instanceRoot(id), o = inst?.prefabOverrides;
+  if (!o || !(key in o)) return;
+  edit('Revert Override', () => { delete o[key]; if (!Object.keys(o).length) delete inst.prefabOverrides; expandPrefabs(root(), S.P.prefabs); });
+}
+// Apply to Prefab: all of an instance's overrides (keys omitted) or just some. One undo step: the prefab is in the snapshot
+export function applyInstance(id, keys) {
   const inst = instanceRoot(id), src = inst && S.P.prefabs[inst.prefab];
   if (!src) return;
-  const name = inst.prefab;
-  S.P.prefabs[name] = bakeInstance(clone(inst), src);
-  edit('Apply to Prefab ' + name, () => { delete inst.prefabOverrides; refreshInstances(); }, { files: [fileOfRoot(), `prefabs/${name}.prefab.json`] });
-  log(`Applied "${inst.name}" to prefab ${name}: every instance updated`);
+  const name = inst.prefab, all = inst.prefabOverrides ?? {};
+  keys = keys ?? Object.keys(all);
+  let baked;
+  if (keys.length === Object.keys(all).length) baked = bakeInstance(clone(inst), src);
+  else { // an instance with only those overrides, baked
+    const tmp = collapsePrefabs(inst);
+    tmp.prefabOverrides = Object.fromEntries(keys.filter(k => k in all).map(k => [k, clone(all[k])]));
+    baked = bakeInstance(expandPrefabs(tmp, S.P.prefabs), src);
+  }
+  touchedPrefabs.add(name); // before the snapshot
+  edit('Apply to Prefab ' + name, () => {
+    S.P.prefabs[name] = baked;
+    for (const k of keys) delete all[k];
+    if (!Object.keys(all).length) delete inst.prefabOverrides;
+    refreshInstances();
+  }, { files: [fileOfRoot(), `prefabs/${name}.prefab.json`] });
+  emit('assets');
+  log(keys.length === 1 ? `Applied one change of "${inst.name}" to prefab ${name}` : `Applied "${inst.name}" to prefab ${name}: every instance updated`);
 }
 export function unpack(id) {
   const inst = instanceRoot(id);
@@ -551,9 +596,22 @@ function placeFor() {
   const r = root(), kids = r.children;
   if (stageRoot() || !hasLayout(r) || !kids.length) return null;
   const seen = node(S.hooks.inView?.()), foot = kids.findIndex(c => isBar(c) && /footer/i.test((getComponent(c, 'Element')?.props?.tag ?? '') + c.name));
-  if (seen && !isBar(seen) && !isLeaf(seen)) return { parent: seen.id };
+  if (seen && !isBar(seen) && !isLeaf(seen)) return { parent: contentOf(seen).id };
   const body = kids.slice(0, foot < 0 ? kids.length : foot).filter(c => !isBar(c) && !isLeaf(c)).at(-1);
-  return body ? { parent: body.id } : foot >= 0 ? { parent: r.id, at: foot } : null;
+  return body ? { parent: contentOf(body).id } : foot >= 0 ? { parent: r.id, at: foot } : null;
+}
+// where a section's content flows: the layout group in it (the section included) holding the most texts, images and
+// buttons directly, e.g. a hero's copy column rather than the hero, which only stacks that column and its picture.
+// A new object lands after the last line of it, not under the picture at the section's edge. A tie keeps the outer one.
+function contentOf(sec) {
+  const content = c => !c.children?.length && (isLeaf(c) || c.components?.some(x => x.type === 'Image')) || isLeaf(c);
+  let best = hasLayout(sec) ? sec : null, most = best ? sec.children.filter(content).length : 0;
+  for (const [x] of walk(sec)) {
+    if (x === sec || x._inst || !hasLayout(x)) continue;
+    const k = x.children.filter(content).length;
+    if (k > most) { best = x; most = k; } // walk is depth-first: a tie keeps the outer one
+  }
+  return best ?? sec;
 }
 // the theme's colours and text styles for new objects, and the look of a sibling made the same way
 function themed(n, p) {
@@ -639,6 +697,40 @@ export function reparent(id, newParentId, index) {
     if (p === target && index != null && index > old) index--;
     index == null ? target.children.push(n) : target.children.splice(index, 0, n);
   });
+}
+
+// ---------- one-click animation effects ----------
+// A clip, its keys and an Animator that plays it, in one undo step. Entrances play once when the object scrolls into
+// view; Pulse plays on hover.
+const OUT = [0.16, 1, 0.3, 1];
+export const EFFECTS = {
+  'Fade in': { playOn: 'visible', alpha: true, length: 0.6, tracks: () => [] },
+  'Slide up': { playOn: 'visible', alpha: true, length: 0.7, tracks: n => [{ path: '', prop: 'rect.pos', keys: [{ t: 0, v: [n.rect.pos[0], n.rect.pos[1] + 40], ease: OUT }, { t: 0.7, v: [...n.rect.pos] }] }] },
+  'Zoom in': { playOn: 'visible', alpha: true, length: 0.5, tracks: () => [{ path: '', prop: 'rect.scale', keys: [{ t: 0, v: [0.9, 0.9], ease: OUT }, { t: 0.5, v: [1, 1] }] }] },
+  'Pulse': { playOn: 'hover', length: 0.45, tracks: () => [{ path: '', prop: 'rect.scale', keys: [{ t: 0, v: [1, 1], ease: 'ease-out' }, { t: 0.15, v: [1.06, 1.06], ease: 'ease-in-out' }, { t: 0.45, v: [1, 1] }] }] },
+};
+export function addEffect(id, effect) {
+  const n = node(id), fx = EFFECTS[effect];
+  if (!n || !fx || n === root() || structureLocked(id)) return null;
+  let name = `${n.name} ${effect}`.replace(/[^\w\- ]+/g, '').trim();
+  for (let i = 1, b = name; S.P.clips[name]; i++) name = `${b} ${i}`;
+  const tracks = fx.tracks(n);
+  if (fx.alpha) tracks.unshift({ path: '', prop: 'CanvasGroup.alpha', keys: [{ t: 0, v: 0, ease: 'ease-out' }, { t: Math.min(0.6, fx.length), v: 1 }] });
+  let note = '';
+  edit(`Add Effect ${effect}`, () => {
+    S.P.clips[name] = { name, length: fx.length, loop: false, fps: 60, tracks, events: [] };
+    if (fx.alpha && !getComponent(n, 'CanvasGroup')) n.components.push({ type: 'CanvasGroup', props: withDefaults(def('CanvasGroup'), {}) });
+    let a = getComponent(n, 'Animator');
+    if (!a) n.components.push(a = { type: 'Animator', props: withDefaults(def('Animator'), {}) });
+    a.props ??= {};
+    if (a.props.clips?.length) note = ` (the Animator plays its first clip, ${a.props.clips[0]}: move ${name} to the top of its Clips to use it)`;
+    else a.props.playOn = fx.playOn;
+    a.props.clips = [...(a.props.clips ?? []), name];
+  }, { files: [fileOfRoot(), `animations/${name}.anim.json`] });
+  Object.assign(S.anim, { animatorId: n.id, clip: name, time: 0 });
+  emit('anim');
+  log(`Added the ${effect} effect to ${n.name}: it plays ${fx.playOn === 'hover' ? 'on hover' : 'when it scrolls into view'}${note}`);
+  return name;
 }
 
 export function addComponent(id, type) {

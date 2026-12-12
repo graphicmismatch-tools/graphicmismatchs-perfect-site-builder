@@ -55,3 +55,6 @@ input.rename { height: 18px; padding: 0 3px; flex: 1; margin-right: 6px; border-
 .hier .scene-row.pf-stage small { color: var(--text-dim); margin-left: 6px; }
 .hier .pf-back { background: none; border: 0; color: inherit; padding: 0 6px 0 2px; }
 .hier .pf-back:hover { color: var(--text-strong); }
+/* prefab instance overrides (Unity's blue bar) */
+.hier-tree .row.pfo::before { content: ''; position: absolute; left: 0; top: 1px; bottom: 1px; width: 3px; background: var(--prefab); border-radius: 0 2px 2px 0; }
+.hier-tree .row.pfo .name { font-weight: 600; }
