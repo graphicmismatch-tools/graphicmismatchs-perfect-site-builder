@@ -12,6 +12,15 @@ npm link            # optional: makes the `gpsb` command available everywhere
 
 Without `npm link`, run `node cli.js` from the gpsb folder wherever these docs say `gpsb`.
 
+**Or, without Node:** download the binary for your system from the
+[Releases](https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder/releases) page:
+`gpsb-linux-x64`, `gpsb-linux-arm64`, `gpsb-macos-arm64` (Apple silicon), `gpsb-macos-x64` (Intel) or
+`gpsb-windows-x64.exe`. Rename it to `gpsb` (`gpsb.exe` on Windows) and put it on your PATH, or run it where it is.
+On Linux and macOS, make it executable first (`chmod +x gpsb`). macOS may block it the first time: allow it in
+System Settings › Privacy & Security. The binary contains Node and the builder; its first run unpacks the builder
+into a cache folder (`~/.cache/gpsb`, `~/Library/Caches/gpsb` or `%LOCALAPPDATA%\gpsb`; set `GPSB_HOME` to choose
+another).
+
 ## Commands
 
 | Command | What it does |

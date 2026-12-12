@@ -17,8 +17,13 @@ node cli.js types my-site          # TypeScript typings + tsconfig.json for the 
 node cli.js add dayjs --dir my-site   # npm packages: add, remove, update, install, packages, search
 ```
 
-The demo project is built and published by [.github/workflows/pages.yml](.github/workflows/pages.yml) on every push to
-`main`: **https://graphicmismatch-tools.github.io/graphicmismatchs-perfect-site-builder/**.
+**No Node?** Download a stand-alone binary for Linux, macOS or Windows from the
+[Releases](https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder/releases) page (every commit's
+builds are also under Actions › Binaries). It takes the same commands: `./gpsb-linux-x64 serve example`,
+`gpsb-windows-x64.exe new my-site`. On macOS, allow it once in System Settings › Privacy & Security if it's blocked.
+Its first run unpacks the builder into a cache folder.
+
+The documentation is online at **https://graphicmismatch-tools.github.io/graphicmismatchs-perfect-site-builder/**.
 
 After `npm link` (or a global install) the same commands are available as `gpsb`, e.g. `gpsb serve example`.
 
