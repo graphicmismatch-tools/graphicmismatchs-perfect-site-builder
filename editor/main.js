@@ -36,13 +36,13 @@ const RUN = {
   duplicate: () => nonRoot() && S.duplicate(), delete: () => nonRoot() && S.deleteNodes(),
   selectAll: () => S.select([...S.walk(S.root())].slice(1).map(([n]) => n.id)),
   rename: () => S.S.selection.length && S.emit('rename'), frame: () => S.emit('frame'),
-  play: () => S.setPlaying(!S.S.playing), pause: togglePause, step,
+  play: () => S.setPlaying(!S.S.playing), pause: togglePause, step, stopKeep: () => S.S.playing && S.setPlaying(false, { keep: true }),
   maximize: () => layout.toggleMaximize(),
   'nudge.left': nudge(-1, 0), 'nudge.right': nudge(1, 0), 'nudge.up': nudge(0, -1), 'nudge.down': nudge(0, 1),
   'nudge.left10': nudge(-10, 0), 'nudge.right10': nudge(10, 0), 'nudge.up10': nudge(0, -10), 'nudge.down10': nudge(0, 10),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => [`bp.${i}`, bp(i)])),
 };
-const IN_FIELDS = new Set(['save', 'prefs']), PLAY_FRAME = new Set(['save', 'play', 'pause', 'step']);
+const IN_FIELDS = new Set(['save', 'prefs']), PLAY_FRAME = new Set(['save', 'play', 'pause', 'step', 'stopKeep']);
 export function onKey(e, allowed) {
   const c = comboOf(e), id = c && keymap()[c]?.[0];
   if (!id || !RUN[id] || (allowed && !allowed.has(id))) return;

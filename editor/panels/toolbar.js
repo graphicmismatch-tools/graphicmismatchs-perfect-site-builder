@@ -21,6 +21,7 @@ export const ICONS = {
   play: svg('', '<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
   pause: svg('', '<rect x="6" y="5" width="4" height="14" fill="currentColor"/><rect x="14" y="5" width="4" height="14" fill="currentColor"/>'),
   step: svg('', '<path d="M5 4l11 8-11 8z" fill="currentColor"/><rect x="17" y="5" width="3" height="14" fill="currentColor"/>'),
+  keep: svg('', '<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor"/><path d="M8.5 12.5l2.5 2.5 4.5-5" stroke="var(--tool)" stroke-width="2.2" fill="none"/>'),
   scene: svg('M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10'),
   layout: svg('', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16M9 13h12"/>'),
   save: svg('M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8'),
@@ -212,7 +213,8 @@ const MENUS = {
         { label: 'Edit Breakpoints…', action: () => S.emit('edit-breakpoints') },
       ] },
       '-',
-      { label: S.S.playing ? 'Stop' : 'Play', shortcut: sc('play'), action: () => S.setPlaying(!S.S.playing) },
+      { label: S.S.playing ? 'Stop (undo edits made while playing)' : 'Play', shortcut: sc('play'), action: () => S.setPlaying(!S.S.playing) },
+      { label: 'Stop & Keep Edits', shortcut: sc('stopKeep'), disabled: !S.S.playing, action: () => S.setPlaying(false, { keep: true }) },
       { label: 'Pause', shortcut: sc('pause'), checked: paused, action: togglePause },
       { label: 'Step', shortcut: sc('step'), action: step },
       '-',
@@ -286,7 +288,7 @@ export function mount(root) {
       <div class="tb-left"><div class="tb-group tools">${TOOLS.map(([t, k, tip]) => `<button data-tool="${t}" title="${tip} (${k})">${ICONS[t]}</button>`).join('')}</div></div>
       <div class="tb-center"><div class="tb-group">
         <button data-act="play" title="Play (Ctrl+P)">${ICONS.play}</button><button data-act="pause" title="Pause">${ICONS.pause}</button><button data-act="step" title="Step">${ICONS.step}</button>
-      </div></div>
+      </div><button class="tb-keep" data-act="keep" title="Stop & Keep Edits" hidden>${ICONS.keep}<span></span></button></div>
       <div class="tb-right">
         <button class="tb-btn tb-layout" data-act="layout" title="Editor layout">${ICONS.layout}<span></span><b>▾</b></button>
         <button class="tb-btn tb-page" data-act="page" title="Current page">${ICONS.scene}<span></span><b>▾</b></button>
@@ -318,6 +320,7 @@ export function mount(root) {
     el.querySelector('[data-act=play]').title = `Play (${sc('play')})`;
     el.querySelector('[data-act=pause]').title = `Pause (${sc('pause')})`;
     el.querySelector('[data-act=step]').title = `Step (${sc('step')})`;
+    keepTip();
   };
   prefs.onChange(k => k === 'shortcuts' && tips()); tips();
   el.querySelector('.tb').onclick = e => {
@@ -325,6 +328,7 @@ export function mount(root) {
     if (act === 'layout') return stack.length && owner === layoutBtn ? closeMenus() : menuAt(layout.layoutMenu(), layoutBtn);
     if (!act || !S.S.P) return;
     if (act === 'play') S.setPlaying(!S.S.playing);
+    else if (act === 'keep') S.setPlaying(false, { keep: true });
     else if (act === 'pause') togglePause();
     else if (act === 'step') step();
     else if (act === 'save') S.save();
@@ -340,7 +344,15 @@ export function mount(root) {
   };
 
   const tool = () => el.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.S.tool));
+  // Stop & Keep Edits: shown while playing; plain Stop undoes what you edited during Play
+  function keepTip() { // hoisted: the shortcut tooltips call it first
+    const n = S.playEditCount(), keepBtn = el.querySelector('[data-act=keep]');
+    keepBtn.querySelector('span').textContent = n ? String(n) : '';
+    keepBtn.title = `Stop & Keep Edits (${sc('stopKeep')})${n ? `: keeps the ${n} edit${n > 1 ? 's' : ''} made while playing, which Stop undoes` : ': Stop undoes edits made while playing; this keeps them'}`;
+  }
+  S.on('play-edit', keepTip);
   const play = () => {
+    el.querySelector('[data-act=keep]').hidden = !S.S.playing; keepTip();
     el.classList.toggle('playing', S.S.playing);
     el.querySelector('[data-act=play]').classList.toggle('on', S.S.playing);
     if (!S.S.playing) { held = []; frozen = []; }

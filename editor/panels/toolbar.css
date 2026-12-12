@@ -18,6 +18,12 @@
 .tb-center button[data-act=play].on { background: var(--accent-hi); color: var(--sel-text); }
 .tb-center button[data-act=pause].on { background: var(--btn-on); color: var(--text-strong); }
 .tb svg { pointer-events: none; }
+.tb-center { display: flex; align-items: center; gap: 6px; }
+.tb-center .tb-keep { width: auto; }
+.tb-keep { height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 6px; background: var(--accent-hi); color: var(--sel-text); border: 1px solid var(--btn-border); border-radius: 3px; }
+.tb-keep[hidden] { display: none; }
+.tb-keep svg { width: 16px; height: 16px; }
+.tb-keep span:empty { display: none; }
 .tb-group svg { width: 15px; height: 15px; }
 
 .tb-btn { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; background: var(--btn); border: 1px solid var(--btn-border); border-radius: 3px; color: var(--text); white-space: nowrap; }

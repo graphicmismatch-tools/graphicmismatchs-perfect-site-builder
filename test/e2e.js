@@ -800,6 +800,18 @@ async function spawnSection(page) {
   await sleep(600);
   const after = await page.eval(`(async () => { const S = await import('/editor/state.js'); return ![...document.querySelectorAll('iframe[title=Preview]')].some(f => f.contentDocument?.querySelector('[data-gpsb="card-1"]')) && !JSON.stringify(S.S.P.pages.index).includes('card-1'); })()`);
   check('spawn: Play mode spawns from the event; Stop clears it and nothing reaches the page data', !!played && after === true, JSON.stringify({ played, after }));
+  // Stop undoes edits made while playing; Stop & Keep Edits keeps them (the button shows the count)
+  const tryEdit = (name) => page.eval(`import('/editor/state.js').then(S => { S.setPlaying(true); S.edit('Rename', () => { S.node('list').name = ${JSON.stringify(name)}; }); return JSON.stringify({ shown: !document.querySelector('[data-act=keep]').hidden, count: document.querySelector('[data-act=keep] span').textContent }); })`);
+  const k1 = JSON.parse(await tryEdit('Tried'));
+  await page.eval(`import('/editor/state.js').then(S => S.setPlaying(false))`);
+  const reverted = await page.eval(`import('/editor/state.js').then(S => JSON.stringify({ name: S.node('list').name, hidden: document.querySelector('[data-act=keep]').hidden }))`);
+  await page.eval(`import('/editor/state.js').then(S => S.redo())`);
+  const redone = await page.eval(`import('/editor/state.js').then(S => S.node('list').name)`);
+  await page.eval(`import('/editor/state.js').then(S => S.undo())`);
+  await tryEdit('Kept');
+  await page.eval(`document.querySelector('[data-act=keep]').click()`);
+  const kept = await page.eval(`import('/editor/state.js').then(S => JSON.stringify({ name: S.node('list').name, playing: S.S.playing, dirty: S.S.dirty.has('pages/index.json') }))`);
+  check('spawn: Stop undoes edits made while playing (Redo brings them back); Stop & Keep Edits keeps them', k1.shown && k1.count === '1' && reverted === JSON.stringify({ name: 'list', hidden: true }) && redone === 'Tried' && kept === JSON.stringify({ name: 'Kept', playing: false, dirty: true }), JSON.stringify({ k1, reverted, redone, kept }));
   check('spawn: editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 

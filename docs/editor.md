@@ -76,8 +76,11 @@ The real page, rendered live as it will be built.
   elsewhere finishes. The change is one undo step and, like any other edit, becomes an override when you're editing a
   breakpoint or a prefab instance. Texts filled from data (`{{…}}`) are edited in the Inspector or the Content window.
 
-**Play** switches to the Web view: scripts run, animations play, buttons work, links between pages work. Nothing you
-do in Play mode is saved.
+**Play** switches to the Web view: scripts run, animations play, buttons work, links between pages work. What the page
+does while it runs (scripts changing things, spawned objects) is never saved. Edits you make yourself while playing
+(Inspector, Hierarchy, Scene) are tried out live: **Stop** undoes them, as in Unity (Edit › Redo brings them back), and
+**Stop & Keep Edits**, the button next to Pause while playing (Ctrl+Alt+Shift+P), stops and keeps them as ordinary
+unsaved edits. The button shows how many there are.
 
 ### Inspector
 

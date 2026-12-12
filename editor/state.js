@@ -88,12 +88,13 @@ const fileOfRoot = () => (S.prefabEdit ? `prefabs/${S.prefabEdit.name}.prefab.js
 export function edit(label, fn, { kind = 'structure', ids = [], merge = false, files } = {}) {
   const now = performance.now();
   // labels with '#' are unique per gesture (e.g. 'size#12'): merge regardless of pauses
-  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap() }); if (undoStack.length > 200) undoStack.shift(); }
+  if (!(merge && lastEdit.label === label && (label.includes('#') || now - lastEdit.t < 1000))) { undoStack.push({ label: nice(label.replace(/#\d+$/, '')), snap: snap() }); if (undoStack.length > 200) undoStack.shift(); if (S.playing) playEdits++; }
   redoStack.length = 0;
   lastEdit = { label, t: now };
   fn();
   for (const f of files ?? [fileOfRoot()]) S.dirty.add(f);
   emit(kind, ids);
+  if (S.playing) emit('play-edit'); // the toolbar's Stop & Keep Edits shows how many
 }
 
 // Change a JSON asset (the Content window): fn(data) mutates it in place, or returns a replacement. One undo step
@@ -744,7 +745,19 @@ export const previewHTML = (editor = !S.playing) =>
   renderDocument(root(), ctx({ editor, base: location.origin + '/project/', currentPage: S.page, ...languageOptions(S.P.project, S.P.json, editLanguage() || undefined) }), { name: S.page, cssHref: null, scope: previewScope() }).html;
 export const generatedCode = () => renderDocument(root(), ctx({ currentPage: S.page }), { name: S.page, scope: previewScope() }); // { html, css } as built (the build versions assets by content hash)
 
-export function setPlaying(on) { S.playing = on; emit('play'); }
+// Play mode. Stop undoes the edits you made while playing (as Unity does), so trying things out leaves the project
+// as it was; Edit › Redo brings them back. keep: Stop & Keep Edits leaves them in place (unsaved, undoable as usual).
+let playEdits = 0; // undo steps made while playing
+export const playEditCount = () => playEdits;
+export function setPlaying(on, { keep = false } = {}) {
+  const stopping = !on && S.playing, n = stopping && !keep ? Math.min(playEdits, undoStack.length) : 0;
+  S.playing = on;
+  if (on || stopping) playEdits = 0;
+  for (let i = 0; i < n; i++) undo();
+  if (n) log(`Stopped: ${n} edit${n > 1 ? 's' : ''} made in Play mode undone. Edit › Redo brings ${n > 1 ? 'them' : 'it'} back; Stop & Keep Edits keeps them next time.`);
+  else if (stopping && keep) log('Stopped: the edits made in Play mode are kept (not saved yet).');
+  emit('play');
+}
 
 // ---------- files / server ----------
 const H = { 'x-gpsb': '1' }; // required by the server for every non-GET request (+ x-gpsb-project once loaded)
