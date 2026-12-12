@@ -18,7 +18,7 @@ Text with scripts or event handlers opens as HTML, since the formatted view neve
   for the whole page.
 - **Text styles:** pick a project text style (Text ▸ Text Style) to set font, size, weight, line height and letter
   spacing in one go. See [Design tokens](prefabs-and-tokens.md#design-tokens).
-- **Long text:** use WebObject ▸ Text Block, which wraps and grows downwards, or Markdown.
+- **Long text:** use Object ▸ Text Block, which wraps and grows downwards, or Markdown.
 
 ## Images
 
@@ -41,7 +41,7 @@ Drag images into the Project panel to import them, then drag them onto the Scene
 
 ## Shapes and SVG
 
-**Shape** (WebObject ▸ UI ▸ Shapes, or Add Component ▸ UI ▸ Shape) draws a vector shape that fills its object:
+**Shape** (Object ▸ Shapes, or Add Component ▸ UI ▸ Shape) draws a vector shape that fills its object:
 rectangle, ellipse, triangle, polygon (3–24 **Sides**), star (**Points**, **Inner Radius**), arrow (**Arrow Head**,
 **Arrow Shaft**), line, or **path**: your own SVG path data in a 100 × 100 box, stretched to the object
 (`M0,100 C20,0 80,0 100,100 Z` is a hill). The Inspector shows only the settings of the shape you picked.
@@ -53,7 +53,7 @@ rectangle, ellipse, triangle, polygon (3–24 **Sides**), star (**Points**, **In
   centred on its edge. **Radius** rounds a rectangle's corners. Add a **Shadow** component for a drop shadow.
 - Rectangles and ellipses are plain CSS; the other shapes are inline SVG. Either way there's no image file to download.
 
-**SVG** (WebObject ▸ UI ▸ Shapes ▸ SVG Image) puts an `.svg` file from your assets, or SVG code you paste into
+**SVG** (Object ▸ Shapes ▸ SVG Image) puts an `.svg` file from your assets, or SVG code you paste into
 **Code**, into the page itself, rather than as a picture. That lets you:
 
 - recolour it: **Color** paints every filled part, **Stroke Color** every outline (leave them transparent to keep the
@@ -107,7 +107,7 @@ The **Markdown** component renders a `.md` file from `assets/`, or text typed in
 links and images. Links to page names go to
 those pages, and relative images load from `assets/`. Raw HTML is escaped unless you tick **HTML**.
 
-WebObject ▸ Markdown creates one that grows with its content.
+Object ▸ Markdown creates one that grows with its content.
 
 ## JSON data and bindings
 
@@ -159,7 +159,7 @@ the **To** value. A hidden object takes no space in its layout group.
 
 A **Repeat** makes one copy of its children for each item in a JSON array:
 
-1. WebObject ▸ Repeat. It comes with a vertical layout and an `Item` child.
+1. Object ▸ Repeat. It comes with a vertical layout and an `Item` child.
 2. Set Repeat ▸ Source to a JSON file and Path to the array inside it (for example `team`). Limit caps the count.
 3. Design the child once. Inside it, `{{item.name}}`, `{{item.photo}}` and `{{index}}` refer to the current item.
    For an array of plain strings, use `{{item}}`.
@@ -292,7 +292,11 @@ right. Changes show in the Scene at once, can be undone, and are saved with the 
   **⋯ ▸ New Collection…** creates one in `assets/data/`.
 - **+ New**, **Duplicate**, **Delete** and **↑ / ↓** manage items (also Alt+↑/↓, Delete and Ctrl+D in the list). A new
   item gets a title, a slug, today's date and the fields your pages show (`{{item.cover}}`, `{{item.excerpt}}`…), and
-  starts as a **draft**. Until you save, its slug follows its title.
+  starts as a **draft**, with its Title field ready to type in. Until you save, its slug follows its title.
+- **⤢ Maximize** gives the window the whole editor and a tall Body field for writing; **⤡ Restore** or Escape puts it
+  back.
+- In the Scene, rows of draft and scheduled items carry a **DRAFT** / **SCHEDULED** badge: they show while you edit
+  and stay off the published site until they're published.
 - The **slug** of a saved item is its address (`post/<slug>`), so editing the title never changes it. Editing the Slug
   field asks first: links to the item follow, and you can keep the old address working (a redirect, below).
 - Fields your pages bind that no item has yet show in the form too, with a type guessed from the name (`cover`: image,

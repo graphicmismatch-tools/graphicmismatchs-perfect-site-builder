@@ -74,9 +74,22 @@ const title = () => {
 for (const ev of ['load', 'page', 'structure', 'props', 'anim', 'saved']) S.on(ev, title);
 S.on('play', () => document.body.classList.toggle('playing', S.S.playing));
 const status = document.getElementById('status');
-status.innerHTML = '<span class="bp"></span><span class="msg"></span>';
-const [bpEl, msgEl] = status.children;
+status.innerHTML = '<span class="bp"></span><span class="msg"></span><span class="acts" hidden><a data-a="open" title="The built site, served by the editor">Open site</a><a data-a="folder" title="The build folder in your file manager">Show folder</a></span>';
+const [bpEl, msgEl, actsEl] = status.children;
+// after a build: open the built site, or its folder
+S.on('built', () => { actsEl.hidden = false; });
+actsEl.onclick = async e => {
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (!a) return;
+  e.stopPropagation();
+  if (a === 'open') window.open('/preview/', '_blank', 'noopener');
+  else {
+    const r = await fetch('/api/reveal', { method: 'POST', headers: { 'x-gpsb': '1', 'x-gpsb-project': encodeURIComponent(S.S.P.root) } }).then(x => x.json()).catch(() => null);
+    if (!r?.ok) S.log(`Couldn't open a file manager here. The site is in ${r?.path ?? 'the dist folder'}`, 'warn');
+  }
+};
 S.on('log', e => {
+  actsEl.hidden = true;
   msgEl.className = 'msg ' + e.level;
   msgEl.textContent = e.msg.split('\n')[0];
   msgEl.title = e.msg;

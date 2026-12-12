@@ -358,12 +358,29 @@ export function mount(root) {
   // Ctrl+C / Ctrl+V anywhere outside text fields (Hierarchy, Scene): system clipboard events
   const inField = t => t?.isContentEditable || t?.matches?.('textarea, input:not([type=checkbox], [type=radio], [type=button], [type=range], [type=color]), select');
   document.addEventListener('copy', e => { if (S.S.P && !inField(e.target) && S.S.selection.length) copy(e); });
+  document.addEventListener('cut', e => { if (S.S.P && !inField(e.target) && S.S.selection.some(id => id !== rootId())) { copy(e); S.deleteNodes(S.S.selection.filter(id => id !== rootId())); } });
   document.addEventListener('paste', e => {
     if (!S.S.P || inField(e.target)) return;
     if (fromClipboard(e) || clip.length) { e.preventDefault(); paste(pasteChild); }
     pasteChild = false;
   });
+  // Edit › Cut / Copy / Paste (the menu has no clipboard event: read the system clipboard when it allows it)
+  S.on('clip', async what => {
+    if (!S.S.P) return;
+    if (what === 'copy' || what === 'cut') { copy(); if (what === 'cut') S.deleteNodes(S.S.selection.filter(id => id !== rootId())); return; }
+    const text = await navigator.clipboard?.readText?.().catch(() => null);
+    if (text) fromClipboard({ clipboardData: { getData: () => text } });
+    paste(what === 'pasteChild');
+  });
   S.on('selection', reveal);
   for (const ev of ['structure', 'props', 'page', 'saved', 'assets', 'breakpoint']) S.on(ev, render);
-  S.on('page', () => { collapsed.clear(); anchor = null; search.value = ''; });
+  // a long page opens with the Canvas and its sections listed, each section folded (a template has 100+ objects)
+  const fresh = () => {
+    collapsed.clear(); anchor = null; search.value = '';
+    const r = S.root();
+    if (r && [...S.walk(r)].length > 40) for (const c of r.children) for (const [n] of S.walk(c)) if (n.children?.length) collapsed.add(n.id); // small pages stay open
+    for (const id of S.S.selection) for (const a of ancestors(id)) collapsed.delete(a);
+    render();
+  };
+  S.on('page', fresh); S.on('load', fresh);
 }

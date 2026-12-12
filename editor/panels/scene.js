@@ -267,6 +267,7 @@ function applyView() {
     return;
   }
   Object.assign(sizer.style, { width: '0', height: '0' });
+  if (fitted) saveView();
   world.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
   zoomSel.options[0].text = Math.round(zoom * 100) + '%';
   if (!cfg.grid) { view.style.backgroundImage = 'none'; return; }
@@ -292,6 +293,22 @@ function frameRect(x0, y0, x1, y1, maxZ = 8) {
   applyView();
 }
 const frameCanvas = () => frameRect(0, 0, ...S.S.resolution);
+// the page's width fills the view, its top at the top: how a page is read
+function fitWidth() {
+  const W = view.clientWidth, pad = 30;
+  if (!W) return;
+  zoom = clamp((W - 2 * pad) / S.S.resolution[0], 0.02, 4);
+  pan = { x: (W - S.S.resolution[0] * zoom) / 2, y: pad };
+  applyView();
+}
+// zoom and pan are remembered per project (and resolution), so reopening shows the page as you left it
+const viewKey = () => S.S.P?.root && `gpsbView:${S.S.P.root}:${S.S.resolution.join('x')}`;
+let viewSaveT = 0;
+const saveView = () => { clearTimeout(viewSaveT); viewSaveT = setTimeout(() => { const k = viewKey(); try { if (k) localStorage[k] = JSON.stringify({ zoom, pan }); } catch {} }, 300); };
+function restoreView() {
+  try { const v = JSON.parse(localStorage[viewKey()] ?? 'null'); if (v?.zoom > 0) { zoom = v.zoom; pan = v.pan; applyView(); return; } } catch {}
+  fitWidth();
+}
 function frameSel() {
   if (mode !== 'scene') return;
   const si = stage().inverse(), ps = S.S.selection.map(info).filter(Boolean).flatMap(i => i.q.map(p => si.transformPoint(p)));
@@ -354,7 +371,7 @@ function swap(f) {
   f.classList.add('on'); old.classList.remove('on');
   old.onload = null; old.removeAttribute('srcdoc'); old.src = 'about:blank';
   win = S.S.previewWin = f.contentWindow;
-  if (!fitted) { fitted = true; frameCanvas(); }
+  if (!fitted) { fitted = true; restoreView(); }
   S.emit('preview-ready');
 }
 // Edit mode: outline text that doesn't fit its box (a fixed-size Text whose words run out of it), so it's noticed
@@ -365,7 +382,11 @@ function markOverflow() {
   try {
     const d = w.document;
     if (!d.getElementById('gpsb-overflow')) d.head.append(Object.assign(d.createElement('style'), { id: 'gpsb-overflow',
-      textContent: '[data-gpsb-overflow] { outline: 2px dashed #e5534b !important; outline-offset: -2px; }' }));
+      textContent: '[data-gpsb-overflow] { outline: 2px dashed #e5534b !important; outline-offset: -2px; }\n'
+        // rows of draft / scheduled items: shown here, left out of the published site
+        + '[data-gpsb-draft] { outline: 2px dashed #d8a02c !important; outline-offset: 2px; }\n'
+        + '[data-gpsb-draft]::before { content: "DRAFT"; position: absolute; z-index: 9999; margin: 4px; padding: 1px 6px; border-radius: 3px; background: #d8a02c; color: #1a1a1a; font: 700 11px/16px system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; }\n'
+        + '[data-gpsb-draft=scheduled]::before { content: "SCHEDULED"; }' }));
     for (const t of d.querySelectorAll('.gpsb-text')) {
       const el = t.parentElement, a = t.getBoundingClientRect(), b = el.getBoundingClientRect();
       const over = !!t.textContent.trim() && b.height > 0 && (a.bottom > b.bottom + 2 || a.right > b.right + 2 || a.top < b.top - 2);
@@ -502,7 +523,7 @@ function snapDelta(d, dx, dy, e) {
   return [dx, dy];
 }
 
-// ---------- align / distribute (WebObject > Align): screen-space boxes, moved in each node's parent space ----------
+// ---------- align / distribute (Object > Align): screen-space boxes, moved in each node's parent space ----------
 export function align(kind) {
   const ts = movable().map(snap0).filter(Boolean);
   if (!ts.length) return;
@@ -701,7 +722,8 @@ async function drop(e) {
 export function mount(root) {
   el = root;
   el.classList.add('sc');
-  if (cfg.res) S.S.resolution = [...cfg.res];
+  // the first time: a laptop-sized page (or a smaller one on a small screen) instead of 1920x1080
+  S.S.resolution = cfg.res ? [...cfg.res] : screen.width && screen.width < 1440 ? [1280, 720] : [1440, 900];
   el.innerHTML = `
     <div class="sc-bar">
       <nav class="sc-modes" title="Scene: edit with gizmos · Web: the page as visitors see it"><button data-mode-tab="scene">Scene</button><button data-mode-tab="web">Web</button></nav>
@@ -709,7 +731,7 @@ export function mount(root) {
       <span class="sc-custom" hidden><input type="number" class="sc-w" min="1" title="Width"> × <input type="number" class="sc-h" min="1" title="Height"></span>
       <select class="sc-item" title="Collection page: the item shown here (the build writes one page per item)" hidden></select>
       <span class="sc-scene">
-        <select class="sc-zoom" title="Zoom (wheel)"><option value="">100%</option><option value="fit">Fit</option>${ZOOMS.map(z => `<option value="${z}">${z * 100}%</option>`).join('')}</select>
+        <select class="sc-zoom" title="Zoom (wheel)"><option value="">100%</option><option value="fitw">Fit Width</option><option value="fit">Fit</option>${ZOOMS.map(z => `<option value="${z}">${z * 100}%</option>`).join('')}</select>
         <button class="btn" data-k="grid" title="Show grid">Grid</button>
         <button class="btn" data-k="gizmos" title="Show anchor gizmos (rect tool)">Anchors</button>
         <button class="btn" data-k="snap" title="Snap to increment (or hold Ctrl while dragging)">Snap</button>
@@ -745,7 +767,7 @@ export function mount(root) {
   zoomSel.onchange = () => {
     const z = zoomSel.value;
     zoomSel.value = '';
-    if (z === 'fit') frameCanvas(); else if (z) zoomAt({ x: view.clientWidth / 2, y: view.clientHeight / 2 }, +z);
+    if (z === 'fit') frameCanvas(); else if (z === 'fitw') fitWidth(); else if (z) zoomAt({ x: view.clientWidth / 2, y: view.clientHeight / 2 }, +z);
   };
   const toggles = el.querySelectorAll('[data-k]');
   const togUI = () => toggles.forEach(b => b.classList.toggle('on', !!cfg[b.dataset.k]));

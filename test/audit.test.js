@@ -68,6 +68,7 @@ assert.equal(on('missing-anchor').map(x => x.name).join(), 'Anchor', 'about#team
 assert.equal(on('button-name').map(x => x.name).join(), 'Empty button');
 assert.equal(on('field-label').map(x => x.name).join(), 'Field');
 assert.equal(on('form-unconnected').map(x => x.name).join(), 'Unset,Base only'); // the service's base with no id sends nothing
+assert.ok(on('form-unconnected').every(x => x.level === 'info') && /Not set up yet/.test(on('form-unconnected')[0].message), "a form that isn't set up yet is a note");
 assert.equal(on('form-id').map(x => x.name).join(), 'Url id,Wrong service');
 assert.equal(on('form-id', 'Wrong service')[0].message, 'This looks like a basin form address: set Provider to basin.'); // a pasted address of the service's own form is fine
 assert.equal(on('field-unnamed').map(x => x.name).join(), 'Unnamed'); // only inside a Form; a radio's group names it
@@ -141,10 +142,18 @@ for (const t of Object.keys(TEMPLATES)) for (const th of Object.keys(THEMES)) {
   const project = JSON.parse(files['project.json']);
   const cols = Object.keys(P.pages).filter(p => P.pages[p].components.find(c => c.type === 'Canvas')?.props?.collection);
   const found = auditSite({ pages: P.pages, ctx: makeCtx({ pages: Object.keys(P.pages), collections: cols, json: P.json, tokens: project.tokens }), assets: P.assets, project })
-    .filter(x => x.rule !== 'img-alt' && x.rule !== 'form-unconnected'); // forms start unconnected: the owner picks the service
+    .filter(x => x.rule !== 'form-unconnected' && x.rule !== 'feed-site-url'); // notes until the owner picks a form service and a Site URL
   assert.deepEqual(found.map(x => `${x.page} › ${x.name}: ${x.message}`), [], `template ${t} / theme ${th}`);
 }
 
+// an RSS feed without the project's Site URL: a note (the build leaves the feed out)
+{
+  const feedPage = Object.assign(newNode('Posts', [{ type: 'Canvas', props: { collection: 'posts.json', feed: true } }]), { children: [] });
+  const run = project => auditSite({ pages: { post: feedPage }, ctx: makeCtx({ pages: ['post'], collections: ['post'] }), project }).filter(x => x.rule === 'feed-site-url');
+  assert.equal(run({}).length, 1);
+  assert.equal(run({})[0].level, 'info');
+  assert.equal(run({ siteUrl: 'https://example.com/' }).length, 0);
+}
 console.log('audit tests passed');
 
 // ---------- spawning: Instantiate events, prefab fields and project.json spawnable must name existing prefabs ----------

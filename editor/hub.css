@@ -138,3 +138,20 @@ body.hub { display: flex; flex-direction: column; overflow: hidden; user-select:
   .hb-tpls { grid-template-columns: 1fr; }
   .hb-field.row { grid-template-columns: 1fr; }
 }
+/* New project: Create always in view (the body scrolls), real template thumbnails, theme swatches, folder on demand */
+.hb-dlg.hb-new { width: min(760px, calc(100vw - 32px)); }
+.hb-dlg.hb-new form { max-height: calc(100vh - 34px); overflow: auto; padding-bottom: 0; }
+.hb-dlg.hb-new .hb-actions { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--border); }
+.hb-art.real { height: 110px; background: #fff; }
+.hb-thumb { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; transform: scale(var(--k, .17)); pointer-events: none; }
+.hb-tpls { --k: .17; }
+.hb-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+.hb-sw { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 14px; cursor: pointer; background: var(--bg); }
+.hb-sw input { position: absolute; opacity: 0; pointer-events: none; }
+.hb-sw:has(input:checked) { border-color: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent-hi); }
+.hb-sw:has(input:focus-visible) { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.hb-chips { display: flex; }
+.hb-chips i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; margin-left: -4px; }
+.hb-chips i:first-child { margin-left: 0; }
+.hb-where { display: flex; align-items: center; gap: 8px; }
+.hb-where .hb-out { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

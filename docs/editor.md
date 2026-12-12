@@ -24,9 +24,10 @@ the Hierarchy draws on top.
 
 - **Menus:**
   - **File:** Page ▸ New, Rename, Duplicate, Set as Home, Delete (see [Pages](#pages)); save, build, Project Settings, Project Hub, recent projects.
-  - **Edit:** undo, redo, undo history, select all, find & replace, rename, duplicate, delete, frame selected,
+  - **Edit:** undo, redo, undo history, select all, find & replace, cut, copy, paste (paste as child), rename,
+    duplicate, delete, frame selected,
     breakpoints, play/pause/step, Preferences.
-  - **WebObject:** Section from Library…, the basics (Text, Text Block, Image, Button, Link, Panel), then submenus:
+  - **Object** (add objects): Section from Library…, the basics (Text, Text Block, Image, Button, Link, Panel), then submenus:
     Layout, Media, Forms, Data, Shapes, Widgets, and your custom components; Align / Distribute; prefabs. A new object
     goes into the selected object, but a Text, Image, Button and other objects that hold no children get it as the next
     sibling instead (Create Empty Child always nests). In a free-placed parent each new object is offset from the last so
@@ -74,7 +75,10 @@ The real page, rendered live as it will be built.
 - The **anchor gizmo** (four small triangles) shows where the selected object is anchored. Drag it to re-anchor.
 - **Snapping:** turn on Snap in the Scene toolbar, or hold Ctrl while dragging, to snap to the grid increment.
 - **Smart guides** snap moved objects to their neighbours' edges and centres. Hold Alt to ignore them.
-- The **resolution** dropdown previews the page at desktop, tablet and phone sizes, or a custom size.
+- The **resolution** dropdown previews the page at desktop, tablet and phone sizes, or a custom size. A project opens
+  at 1440×900 (1280×720 on a smaller screen), zoomed so the page's width fills the view (zoom › Fit Width); after
+  that, each project reopens at the zoom and position you left it.
+- A long page opens in the Hierarchy with its sections folded; selecting an object unfolds the way to it.
 - The **breakpoint** buttons choose which breakpoint your edits apply to (see [Layout](layout.md#responsive-breakpoints)).
 - Scroll to zoom. Pan by dragging with the View tool (Q), the middle mouse button, or Space held down. F frames the
   selection.
@@ -82,6 +86,9 @@ The real page, rendered live as it will be built.
   italic, underline, a link (Ctrl+K) and clear formatting. Enter starts a new line; Escape, Ctrl+Enter or a click
   elsewhere finishes. The change is one undo step and, like any other edit, becomes an override when you're editing a
   breakpoint or a prefab instance. Texts filled from data (`{{…}}`) are edited in the Inspector or the Content window.
+
+**Build Site** saves and builds; the status bar then offers **Open site** (the built site, served by the editor) and
+**Show folder** (the build folder in your file manager).
 
 **Play** switches to the Web view: scripts run, animations play, buttons work, links between pages work. What the page
 does while it runs (scripts changing things, spawned objects) is never saved. Edits you make yourself while playing

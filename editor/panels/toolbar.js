@@ -85,7 +85,7 @@ const customNode = name => {
   return Object.assign(n, { name, components: [{ type, props: S.propsOf({ type, props: {} }) }], rect: { ...n.rect, size: [300, 200] } });
 };
 // WebObject create entries (presets except Create Empty + custom components) under parentId.
-// WebObject menu: the everyday objects first, the rest in groups ([label, preset] pairs; label defaults to the preset)
+// Object menu: the everyday objects first, the rest in groups ([label, preset] pairs; label defaults to the preset)
 const BASIC = ['Text', 'Text Block', 'Image', 'Button', 'Link', 'Panel'];
 const GROUPS = {
   Layout: [['Empty Section', 'Section'], 'Content Column', 'Horizontal Layout', 'Vertical Layout', 'Grid Layout', 'Scroll View', 'Scrollbar'],
@@ -200,6 +200,11 @@ const MENUS = {
       { label: 'Find & Replace…', shortcut: sc('find'), action: () => openFind() },
       { label: 'Deselect All', action: () => S.select([]), disabled: !sel },
       '-',
+      { label: 'Cut', shortcut: 'Ctrl+X', action: () => S.emit('clip', 'cut'), disabled: !nonRoot() },
+      { label: 'Copy', shortcut: 'Ctrl+C', action: () => S.emit('clip', 'copy'), disabled: !nonRoot() },
+      { label: 'Paste', shortcut: 'Ctrl+V', action: () => S.emit('clip', 'paste') },
+      { label: 'Paste as Child', shortcut: 'Ctrl+Shift+V', action: () => S.emit('clip', 'pasteChild'), disabled: !sel },
+      '-',
       { label: 'Rename', shortcut: sc('rename'), action: () => S.emit('rename'), disabled: !sel },
       { label: 'Duplicate', shortcut: sc('duplicate'), action: () => S.duplicate(), disabled: !nonRoot() },
       { label: 'Delete', shortcut: sc('delete'), action: () => S.deleteNodes(), disabled: !nonRoot() },
@@ -221,7 +226,7 @@ const MENUS = {
       { label: 'Preferences…', shortcut: sc('prefs'), action: () => openPreferences() },
     ];
   },
-  WebObject: () => {
+  Object: () => {
     const a = S.active();
     return [
       { label: 'Create Empty', action: () => S.create('Create Empty') },

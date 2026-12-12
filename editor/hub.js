@@ -1,7 +1,9 @@
 // Project Hub (served at /): registered projects, New / Add / Locate / Remove, preferences. API: CONTRACT.md "Project Hub".
 import * as prefs from './prefs.js';
 import { icon } from './icons.js';
-import { TEMPLATES as SITE_TEMPLATES, THEMES } from '/lib/sections.js';
+import { TEMPLATES as SITE_TEMPLATES, THEMES, templateFiles } from '/lib/sections.js';
+import { renderDocument, makeCtx } from '/lib/render.js';
+import { expandPrefabs } from '/lib/prefab.js';
 
 const $ = s => document.querySelector(s);
 const list = $('#list'), search = $('#search'), sortSel = $('#sort');
@@ -241,19 +243,51 @@ function browser(start, { pick = false, onChange = () => {}, onPick = () => {} }
   return b;
 }
 
+// The top of a site template's home page, rendered as it will look (with a theme): the picture on its card
+function thumbHtml(id, theme) {
+  const files = templateFiles(id, 'My Site', theme || undefined), project = JSON.parse(files['project.json']), tree = JSON.parse(files['pages/index.json']);
+  const prefabs = Object.fromEntries(Object.entries(files).filter(([f]) => f.startsWith('prefabs/')).map(([f, b]) => [f.slice(8, -12), JSON.parse(b)]));
+  expandPrefabs(tree, prefabs);
+  const json = Object.fromEntries(Object.entries(files).filter(([f]) => f.startsWith('assets/') && f.endsWith('.json')).map(([f, b]) => [f.slice(7), JSON.parse(b)]));
+  const ctx = makeCtx({ pages: Object.keys(files).filter(f => f.startsWith('pages/')).map(f => f.slice(6, -5)), tokens: project.tokens, json, noRuntime: true });
+  ctx.asset = p => (files['assets/' + p] ? 'data:image/svg+xml,' + encodeURIComponent(files['assets/' + p]) : '');
+  // a still picture: no scripts; the shared stylesheet inlined (the card's frame has no address to load it from)
+  return renderDocument(tree, ctx, { cssHref: null }).html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<link\b[^>]*>/gi, '')
+    .replace('</head>', `<style>${baseCss}</style></head>`);
+}
+let baseCss = '';
+const baseCssReady = fetch('/lib/base.css').then(r => (r.ok ? r.text() : '')).then(t => { baseCss = t; }, () => {});
+const THUMB_W = 1280, THUMB_H = 800;
+function thumb(id, theme) {
+  const f = h('iframe', { class: 'hb-thumb', title: '', tabindex: '-1', sandbox: '', loading: 'lazy', 'aria-hidden': 'true' });
+  try { f.srcdoc = thumbHtml(id, theme); } catch { return null; }
+  return f;
+}
+
 function newProject() {
   if (modal()) return;
+  let theme = ''; // '' = each template's own
   const tpls = h('div', { class: 'hb-tpls', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map((t, i) =>
     h('label', { class: 'hb-tpl' }, h('input', { type: 'radio', name: 'tpl', value: t.id, checked: i === 0 }),
-      h('div', { class: `hb-art ${t.id}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', {}, t.name), h('span', {}, t.desc))));
-  // the theme of a site template (its own by default)
-  const theme = h('select', { id: 'np-theme' }, h('option', { value: '' }, "The template's own"), ...Object.entries(THEMES).map(([id, t]) => h('option', { value: id }, `${t.name}: ${t.desc}`)));
-  const themeRow = h('div', { class: 'hb-field' }, h('label', { for: 'np-theme' }, 'Theme'), theme);
+      h('div', { class: `hb-art ${t.id}`, 'aria-hidden': 'true', 'data-tpl': t.id }, h('i'), h('i'), h('i')), h('b', {}, t.name), h('span', {}, t.desc))));
+  // real thumbnails of the site templates, in the theme picked
+  const drawThumbs = async () => { await baseCssReady; for (const a of tpls.querySelectorAll('.hb-art')) if (SITE_TEMPLATES[a.dataset.tpl]) { const f = thumb(a.dataset.tpl, theme); if (f) { a.replaceChildren(f); a.classList.add('real'); f.style.setProperty('--k', String((a.clientWidth || 210) / THUMB_W)); } } };
+  // the theme of a site template (its own by default): swatches of its colours
+  const sw = (id, label, colors, title) => h('label', { class: 'hb-sw', title }, h('input', { type: 'radio', name: 'theme', value: id, checked: id === '' }),
+    h('span', { class: 'hb-chips', 'aria-hidden': 'true' }, colors.map(c => h('i', { style: `background:${c}` }))), h('span', {}, label));
+  const themes = h('div', { class: 'hb-sws', role: 'radiogroup', 'aria-label': 'Theme' },
+    sw('', "Template's own", ['linear-gradient(135deg,#c7d2fe,#b4441c,#a3e635,#e8590c)'], 'Each template comes with a theme'),
+    ...Object.entries(THEMES).map(([id, t]) => sw(id, t.name, [t.tokens.colors.background, t.tokens.colors.text, t.tokens.colors.primary], t.desc)));
+  themes.addEventListener('change', () => { theme = themes.querySelector('input:checked').value; drawThumbs(); });
+  const themeRow = h('div', { class: 'hb-field' }, h('label', {}, 'Theme'), themes);
   const syncTheme = () => { themeRow.hidden = !SITE_TEMPLATES[tpls.querySelector('input:checked')?.value]; };
   tpls.addEventListener('change', syncTheme);
   const name = h('input', { id: 'np-name', value: 'My Site', autocomplete: 'off', spellcheck: 'false', required: true });
   const out = h('div', { class: 'hb-out', 'aria-live': 'polite' });
+  // where: the path and Change…, which opens the folder browser
   const br = browser(prefs.get('hub.lastDir'), { onChange: upd });
+  br.el.hidden = true;
+  const change = btn('Change…', () => { br.el.hidden = !br.el.hidden; change.textContent = br.el.hidden ? 'Change…' : 'Done'; }, '', { 'aria-expanded': 'false' });
   function upd() {
     const n = name.value.trim(), L = br.cur;
     if (!L) return;
@@ -261,25 +295,26 @@ function newProject() {
     out.className = 'hb-out' + (bad ? ' bad' : exists ? ' warn' : '');
     out.textContent = bad ? 'Name: letters, digits, spaces, . _ - (not starting with a space)'
       : join(L, n) + (exists ? '  (folder exists; it must be empty)' : '');
+    change.setAttribute('aria-expanded', String(!br.el.hidden));
   }
   name.oninput = () => { d.err(''); upd(); };
   const d = dialog({
     title: 'New project', cls: 'hb-new', ok: 'Create',
     body: [tpls, themeRow,
       h('div', { class: 'hb-field' }, h('label', { for: 'np-name' }, 'Project name'), name),
-      h('div', { class: 'hb-field' }, h('label', {}, 'Location'), br.el),
-      h('div', { class: 'hb-field' }, h('label', {}, 'Creates'), out)],
+      h('div', { class: 'hb-field' }, h('label', {}, 'Creates'), h('div', { class: 'hb-where' }, out, change), br.el)],
     onOk: async () => {
       const n = name.value.trim();
       if (!NAME.test(n)) { name.focus(); throw new Error('Invalid project name: use letters, digits, spaces, . _ -'); }
       if (!br.cur) throw new Error('Pick a location first');
-      const r = await api('/api/hub/create', { dir: br.cur.path, name: n, template: d.querySelector('input[name=tpl]:checked').value, theme: theme.value || undefined });
+      const r = await api('/api/hub/create', { dir: br.cur.path, name: n, template: d.querySelector('input[name=tpl]:checked').value, theme: theme || undefined });
       toast(`Created ${r.path}`);
       await open(r.path);
       return false; // navigating away
     },
   });
   syncTheme();
+  drawThumbs();
   name.focus(); name.select();
 }
 

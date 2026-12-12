@@ -576,6 +576,13 @@ function renderAsset(p) {
     const uses = S.prefabUses(m.name);
     body.append(h('div', { class: 'as-kv' }, ...kv({ Instances: uses })));
     body.append(h('button', { class: 'btn', onclick: () => S.openPrefab(m.name) }, 'Open Prefab'), ' ', h('button', { class: 'btn', onclick: () => S.instantiate(m.name) }, 'Add to Page'));
+    // project.json spawnable: pages carry it for code that spawns it (GPSB.instantiate) without an event naming it
+    const list = () => (Array.isArray(S.S.P.project.spawnable) ? S.S.P.project.spawnable : []);
+    const spawn = h('input', { type: 'checkbox' });
+    spawn.checked = list().includes(m.name);
+    spawn.onchange = () => { const l = list().filter(x => x !== m.name); if (spawn.checked) l.push(m.name); S.setProjectSetting('spawnable', l.length ? l : undefined); };
+    body.append(h('label', { class: 'as-spawn', title: 'Adds it to "spawnable" in project.json: every page carries it (and the page script), so GPSB.instantiate can make copies. A Prefab.Instantiate event or a prefab field brings it to its page without this.' },
+      spawn, ' Can be spawned from scripts'));
     usage('Drag it into the Scene or Hierarchy to add an instance. Edits to the prefab show in every instance.');
   } else if (m.kind === 'folder' && p.startsWith('pages/')) {
     const n = Object.keys(S.S.P.pages).filter(x => x.startsWith(p.slice(6))).length;

@@ -251,3 +251,4 @@ textarea.mono { font: var(--mono); font-size: 11px; white-space: pre; tab-size: 
 .rt-src { min-height: 54px; resize: vertical; }
 .in-drvsum { margin: 2px 8px 6px; padding: 4px 6px; font-size: 11px; line-height: 1.3; color: var(--text-dim); background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 3px; }
 .in-drvsum a { color: var(--accent-hi, #4aa3ff); cursor: pointer; text-decoration: underline; }
+.as-spawn { display: flex; align-items: center; gap: 6px; margin: 8px 0; cursor: pointer; }

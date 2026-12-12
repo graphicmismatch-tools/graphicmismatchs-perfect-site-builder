@@ -4,7 +4,7 @@ Ready-made pieces most sites need: icons, menus, slideshows, tabs, FAQs, pop-ups
 is a built-in component, so it works like any other: set it up in the Inspector, animate its properties, react to its
 events, and change it from code.
 
-The easiest way to add one is **WebObject ▸ UI ▸ Widgets ▸ …**, which creates an object that's already set up (a
+The easiest way to add one is **Object ▸ Widgets ▸ …**, which creates an object that's already set up (a
 carousel comes with three slides, tabs with three panels). You can also add the component to an existing object with
 **Add Component** (UI, Navigation, Interactive and Media).
 

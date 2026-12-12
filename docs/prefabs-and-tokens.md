@@ -12,7 +12,7 @@ are saved to `prefabs/<Name>.prefab.json`, and the object on the page becomes an
 
 ### Using one
 
-Drag the prefab from the Project panel's Prefabs folder onto the Scene or Hierarchy, or use WebObject ▸ Add Prefab.
+Drag the prefab from the Project panel's Prefabs folder onto the Scene or Hierarchy, or use Object ▸ Add Prefab.
 A new instance starts with the prefab root's size, position and breakpoint overrides.
 
 **While the page runs:** a Prefab.Instantiate event (or `GPSB.instantiate` in code) adds a copy of a prefab, and

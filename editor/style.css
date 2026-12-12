@@ -289,3 +289,5 @@ input, textarea { user-select: text; }
 .pg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .pg-links { margin: 6px 0 12px; padding-left: 18px; max-height: 180px; overflow: auto; color: var(--text-dim); }
 .pg-links code { color: var(--text); }
+#status .acts { flex: none; display: flex; gap: 10px; }
+#status .acts a { color: var(--accent-hi); cursor: pointer; text-decoration: underline; }

@@ -285,7 +285,7 @@ function scrollbar(name, vertical, r) {
   bar.children.push(area);
   return bar;
 }
-// WebObject > UI menu. Each returns a node.
+// Object menu. Each returns a node.
 export const PRESETS = {
   'Create Empty': () => newNode('WebObject'),
   Panel: () => Object.assign(newNode('Panel', [{ type: 'Image', props: { color: '#ffffffc0' } }]), { rect: rect(stretch) }),
@@ -339,7 +339,7 @@ export const PRESETS = {
     r.children.push(Object.assign(newNode('Item', [{ type: 'Text', props: { text: '{{index}}: {{item}}' } }]), { rect: rect({ size: [300, 30] }) }));
     return r;
   },
-  // built-in widgets (lib/widgets.js) and a ready-to-use contact form: WebObject > UI > Widgets
+  // built-in widgets (lib/widgets.js) and a ready-to-use contact form: Object > Widgets
   Icon: () => Object.assign(newNode('Icon', [{ type: 'Icon', props: {} }]), { rect: rect({ size: [32, 32] }) }),
   Divider: () => Object.assign(newNode('Divider', [{ type: 'Divider', props: {} }]), { rect: rect({ size: [400, 16] }) }),
   Marquee: () => Object.assign(newNode('Marquee', [{ type: 'Marquee', props: {} }]), { rect: rect({ anchorMin: [0, 0.5], anchorMax: [1, 0.5], size: [0, 48] }) }),
@@ -385,13 +385,13 @@ export const PRESETS = {
     f.components[0].props.message = msg.id;
     return f;
   },
-  // vector shapes (lib/shapes.js): WebObject > UI > Shapes
+  // vector shapes (lib/shapes.js): Object > Shapes
   ...Object.fromEntries([['Rectangle', 'rectangle', [160, 100], { radius: 8 }], ['Ellipse', 'ellipse', [120, 120]], ['Triangle', 'triangle', [120, 104]], ['Polygon', 'polygon', [120, 120]],
     ['Star', 'star', [120, 120], { fill: '#ffb400' }], ['Arrow', 'arrow', [160, 80]], ['Line', 'line', [200, 20], { strokeWidth: 3, stroke: '#1a1a1a' }]]
     .map(([name, shape, size, props = {}]) => [name, () => Object.assign(newNode(name, [{ type: 'Shape', props: { shape, ...props } }]), { rect: rect({ size }) })])),
   'SVG Image': () => Object.assign(newNode('SVG', [{ type: 'SVG', props: {} }]), { rect: rect({ size: [120, 120] }) }),
 };
-// presets shown in a submenu instead of the top level of WebObject > UI
+// presets shown in a submenu instead of the top level of the Object menu
 export const PRESET_GROUPS = { Shapes: ['Rectangle', 'Ellipse', 'Triangle', 'Polygon', 'Star', 'Arrow', 'Line', 'SVG Image'], Widgets: ['Icon', 'Divider', 'Marquee', 'Countdown', 'Navigation Menu', 'Social Links', 'Carousel', 'Tabs', 'Accordion', 'Modal', 'Gallery', 'Video Embed', 'Map', 'Contact Form'] };
 
 // a section from the library (lib/sections.js) after the selected section of the page, or at its end. Sections use
@@ -647,7 +647,7 @@ export function addComponent(id, type) {
   const n = node(id);
   if (structureLocked(id, true)) return;
   if (getComponent(n, type) && !type.startsWith('behaviour:')) return log(`${n.name} already has ${type}`, 'warn');
-  // a Button on an object with nothing to show gets a label, as WebObject > UI > Button has
+  // a Button on an object with nothing to show gets a label, as Object > Button has
   const label = type === 'Button' && !n.children.length && !getComponent(n, 'Text') && PRESETS.Button().children[0];
   edit('Add ' + type, () => { n.components.push({ type, props: withDefaults(d, {}) }); if (label) n.children.push(label); });
 }
@@ -884,7 +884,7 @@ export async function save() {
       if (content(f) === text) S.dirty.delete(f); // edited while the request was in flight: stays dirty
     } catch (e) { log(`Save ${f} failed: ${e.message}`, 'error'); }
   }
-  log(`Saved ${ok} file(s)` + (ok < files.length ? `, ${files.length - ok} failed` : ''), ok < files.length ? 'warn' : 'info');
+  if (files.length) log(`Saved ${ok} file(s)` + (ok < files.length ? `, ${files.length - ok} failed` : ''), ok < files.length ? 'warn' : 'info'); // nothing to save: say nothing
   emit('saved');
 }
 
@@ -896,6 +896,7 @@ export async function build() {
     const n = l => (r.audit ?? []).filter(f => f.level === l).length;
     if (n('error') || n('warning')) { log(`Audit: ${n('error')} error(s), ${n('warning')} warning(s). Window › Audit lists them.`, n('error') ? 'error' : 'warn'); emit('audit'); }
     log(`Built ${r.files?.length ?? r.pages.length} page(s) from ${r.pages.length} page file(s) -> ${r.out}`);
+    emit('built', r); // the status bar offers Open site / Show folder
   }
   catch (e) { log(`Build failed: ${e.message}`, 'error'); }
 }

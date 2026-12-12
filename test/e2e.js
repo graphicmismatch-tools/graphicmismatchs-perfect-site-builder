@@ -122,11 +122,14 @@ async function main() {
   await page.open(`http://127.0.0.1:${EDITOR_PORT}/`);
   check('hub: lists the opened example project', !!await page.until(`document.body.innerText.includes('${path.join(ROOT, 'example').replace(/\\/g, '\\\\')}')`, 5000));
   await page.open(`http://127.0.0.1:${EDITOR_PORT}/editor/`);
-  const names = ['Canvas', 'Hero', 'Ring', 'Orbiter', 'Feature Card', 'Inspector Panel', 'Gallery Grid'];
-  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Inspector Panel')`, 5000);
+  // a long page opens with its sections folded; selecting a nested object unfolds the way to it
+  const names = ['Canvas', 'Nav', 'Hero', 'Stats', 'Features', 'Gallery', 'Components', 'Footer'];
+  await page.until(`document.querySelector('[data-panel=hierarchy]')?.innerText.includes('Footer')`, 5000);
   const tree = await page.eval(`document.querySelector('[data-panel=hierarchy]')?.innerText ?? ''`);
   const missing = names.filter(n => !tree.includes(n));
-  check('editor: Hierarchy lists the example node names', !missing.length, missing.length ? `missing ${missing.join(', ')}` : '');
+  check('editor: Hierarchy lists the example page and its sections, folded', !missing.length && !tree.includes('Orbiter'), missing.length ? `missing ${missing.join(', ')}` : tree);
+  const shown = await page.eval(`import('/editor/state.js').then(async S => { let o; for (const [n] of S.walk(S.root())) if (n.name === 'Orbiter') o = n; S.select(o.id); await new Promise(r => setTimeout(r, 200)); const t = document.querySelector('[data-panel=hierarchy]').innerText; S.select([]); return t.includes('Orbiter') && t.includes('Ring'); })`);
+  check('editor: selecting a nested object unfolds the Hierarchy to it', shown === true);
   await sleep(1000);
   check('editor: zero console errors / exceptions', page.errors.length === 0, page.errors.join(' | '));
 
@@ -532,15 +535,23 @@ async function sectionsSection(page) {
   await page.open(`http://127.0.0.1:${HUB_PORT}/`);
   await page.until(`document.querySelector('button')`, 5000);
   const dlg = await page.eval(`(async () => {
-    [...document.querySelectorAll('button')].find(b => /new/i.test(b.textContent))?.click();
+    for (let i = 0; i < 50 && !document.querySelector('.hb-new'); i++) { // the Hub's script may still be loading
+      [...document.querySelectorAll('button')].find(b => /new/i.test(b.textContent))?.click();
+      await new Promise(r => setTimeout(r, 100));
+    }
     await new Promise(r => setTimeout(r, 300));
     const tpls = [...document.querySelectorAll('.hb-tpl input')].map(i => i.value).join();
-    const theme = document.querySelector('#np-theme');
+    const theme = document.querySelector('.hb-sws');
     const before = theme.closest('.hb-field').hidden;
     document.querySelector('.hb-tpl input[value=blog]').click();
-    return JSON.stringify([tpls, before, theme.closest('.hb-field').hidden, theme.options.length]);
+    // the site templates' cards show their real home page; the Create button is in view; the folder picker is folded
+    const thumbs = document.querySelectorAll('.hb-art.real iframe').length, ok = document.querySelector('.hb-new .hb-actions .hb-primary').getBoundingClientRect();
+    const dark = () => /#a3e635/i.test(document.querySelector('.hb-art[data-tpl=landing] iframe')?.srcdoc ?? ''); // Bold's accent
+    await new Promise(r => setTimeout(r, 500)); const own = dark();
+    document.querySelector('.hb-sw input[value=bold]').click(); await new Promise(r => setTimeout(r, 500));
+    return JSON.stringify([tpls, before, theme.closest('.hb-field').hidden, theme.querySelectorAll('input').length, thumbs, ok.bottom <= innerHeight, document.querySelector('.hb-browser').hidden, own !== dark()]);
   })()`);
-  check('hub: New Project lists the site templates, and a theme for them', dlg === JSON.stringify(['empty,landing,business,portfolio,blog,showcase', true, false, 6]), dlg);
+  check('hub: New Project lists the site templates with real thumbnails, theme swatches that restyle them, Create in view, the folder picker folded', dlg === JSON.stringify(['empty,landing,business,portfolio,blog,showcase', true, false, 6, 4, true, true, true]), dlg);
   const made = await fetch(`http://127.0.0.1:${HUB_PORT}/api/hub/create`, { method: 'POST', headers: { 'x-gpsb': '1', 'content-type': 'application/json' }, body: JSON.stringify({ dir: SC, name: 'Bloggy', template: 'blog', theme: 'editorial' }) }).then(r => r.json());
   const pj = JSON.parse(fs.readFileSync(path.join(SC, 'Bloggy/project.json'), 'utf8'));
   check('hub: creates a project from a template with the chosen theme', made.ok && pj.name === 'Bloggy' && pj.tokens.colors.primary === '#b4441c' && fs.existsSync(path.join(SC, 'Bloggy/pages/post.json')), JSON.stringify(made));
@@ -1141,6 +1152,8 @@ async function chrome(W = 1440, H = 900) {
   ws.addEventListener('message', e => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+    // leaving an editor with unsaved changes after real input asks "Leave site?": leave (it would block the test)
+    if (m.method === 'Page.javascriptDialogOpening') { send('Page.handleJavaScriptDialog', { accept: true }); return; }
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error')
       page.errors.push('console.error: ' + m.params.args.map(a => a.value ?? a.description ?? '').join(' '));
     else if (m.method === 'Runtime.exceptionThrown') page.errors.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
@@ -1186,6 +1199,48 @@ async function uxSection(page) {
   await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000);
   await sleep(500);
   page.errors.length = 0;
+  // opening: the sections folded in the Hierarchy, a 1440x900 page whose width fills the Scene, remembered per project
+  const opening = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), H = document.querySelector('[data-panel=hierarchy]').innerText;
+    const f = [...document.querySelectorAll('iframe[title=Preview]')].find(f => f.contentWindow === S.S.previewWin), v = document.querySelector('.sc-view').getBoundingClientRect(), r = f.getBoundingClientRect();
+    return JSON.stringify({ res: S.S.resolution, sections: ['Header', 'Hero', 'Pricing', 'Footer'].every(n => H.includes(n)), folded: !H.includes('Eyebrow'), fill: r.width / v.width, top: r.top - v.top, zoom: document.querySelector('.sc-zoom').options[0].text });
+  })()`));
+  check('ux: a project opens calmly: sections folded in the Hierarchy, 1440x900 (1280x720 on a small screen), the page width fitting the Scene', ['[1440,900]', '[1280,720]'].includes(JSON.stringify(opening.res)) && opening.sections && opening.folded && opening.fill > 0.85 && opening.fill <= 1 && opening.top < 60, JSON.stringify(opening));
+  await page.eval(`(document.querySelector('.sc-zoom').value = '1', document.querySelector('.sc-zoom').dispatchEvent(new Event('change')), 0)`);
+  await sleep(500);
+  await page.open(`http://127.0.0.1:${ED}/editor/`);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000); await sleep(500);
+  const zoomBack = await page.eval(`document.querySelector('.sc-zoom').options[0].text`);
+  check('ux: the Scene reopens at the zoom it was left at (per project)', zoomBack === '100%', zoomBack);
+  // Edit has Cut / Copy / Paste; the add menu is called Object; Build offers Open site / Show folder and says nothing about saving nothing
+  const menus = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    const bar = [...document.querySelectorAll('.menubar [data-menu]')].map(b => b.dataset.menu);
+    const eb = document.querySelector('.menubar [data-menu=Edit]'); eb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(100);
+    const edit = [...document.querySelectorAll('.menu > div')].map(x => x.textContent.trim());
+    eb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(100);
+    let logo; for (const [n] of S.walk(S.root())) if (!logo && n.name === 'Hero') logo = n;
+    const before = S.root().children.length; S.select(logo.id); S.emit('clip', 'copy'); await w(50); S.emit('clip', 'paste'); await w(300);
+    const pasted = S.root().children.length - before; S.undo();
+    const logs = []; S.on('log', e => logs.push(e.msg));
+    await S.save(); await S.build(); await w(300);
+    const acts = document.querySelector('#status .acts');
+    const site = await fetch('/preview/index.html').then(r => r.status);
+    return JSON.stringify({ bar, edit: ['Cut', 'Copy', 'Paste'].every(l => edit.some(x => x.startsWith(l))), pasted, saved0: logs.some(l => /Saved 0/.test(l)), acts: acts && !acts.hidden && acts.textContent, site });
+  })()`));
+  check('ux: Edit menu has Cut / Copy / Paste (they work); the add menu is "Object"; Build offers Open site / Show folder; no "Saved 0 file(s)"',
+    menus.bar.includes('Object') && !menus.bar.includes('WebObject') && menus.edit && menus.pasted === 1 && !menus.saved0 && /Open site.*Show folder/.test(menus.acts) && menus.site === 200, JSON.stringify(menus));
+  // a prefab's Inspector: Can be spawned from scripts (project.json spawnable)
+  const spawnUI = await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.emit('asset-select', 'prefabs/Header.prefab.json'); await w(300);
+    const box = document.querySelector('.as-spawn input'); if (!box) return 'no checkbox';
+    box.click(); const on = JSON.stringify(S.S.P.project.spawnable); box.click();
+    return on + '|' + JSON.stringify(S.S.P.project.spawnable ?? null);
+  })()`);
+  check('ux: a prefab\'s Inspector has "Can be spawned from scripts" (project.json spawnable)', spawnUI === '["Header"]|null', spawnUI);
+  await page.eval(`import('/editor/state.js').then(S => { S.emit('asset-select', null); S.select([]); })`);
+  await sleep(200);
   // Add with nothing selected: into the section in view (the Hero), never after the Footer; themed; shown
   const add = JSON.parse(await page.eval(`(async () => {
     const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
@@ -1244,6 +1299,33 @@ async function uxSection(page) {
       && insp.secs.includes('Horizontal Layout Group-') && insp.secs.includes('Content Size Fitter-') && insp.secs.includes('Image+')
       && insp.sums.some(x => /set by parent's Vertical Layout Group/.test(x)) && insp.sums.some(x => /Weight.*set by text style/.test(x)) && insp.weight === true, JSON.stringify(insp));
   check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
+
+  // writing posts (blog template): + New puts the cursor in Title; Maximize gives room; drafts are badged in the Scene
+  const BL = path.join(ROOT, '.tmp/e2e-ux-blog'), BED = 4240;
+  fs.rmSync(BL, { recursive: true, force: true });
+  spawnSync(process.execPath, ['cli.js', 'new', BL, '--template', 'blog'], { cwd: ROOT });
+  const bed = spawn(process.execPath, ['cli.js', 'serve', BL, '--port', String(BED)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GPSB_CONFIG_DIR: cfg } });
+  cleanups.push(() => bed.kill());
+  await new Promise((ok, err) => { bed.stdout.on('data', d => /editor:/.test(d) && ok()); bed.on('exit', c => err(new Error(`editor exited ${c}`))); });
+  await page.open(`http://127.0.0.1:${BED}/editor/`);
+  await page.until(`import('/editor/state.js').then(S => !!S.S.previewWin?.GPSB)`, 8000); await sleep(500);
+  page.errors.length = 0;
+  const posts = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    S.emit('show-tab', 'content'); await w(300);
+    const C = document.querySelector('.panel.cnt');
+    C.querySelector('.cnt-bar .cnt-btn').click(); await w(300); // + New
+    const focus = document.activeElement?.closest('.cnt-field')?.dataset.f;
+    C.querySelector('.cnt-big').click(); await w(100);
+    const big = C.classList.contains('cnt-max'), tall = C.querySelector('.cnt-field.long textarea')?.offsetHeight ?? 0;
+    C.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(100);
+    await w(800);
+    const badges = S.S.previewWin.document.querySelectorAll('[data-gpsb-draft]').length;
+    return JSON.stringify({ focus, big, tall: tall > 300, restored: !C.classList.contains('cnt-max'), badges });
+  })()`));
+  check('ux: posts: + New focuses Title, Maximize gives a tall Body (Escape restores), drafts carry a badge in the Scene',
+    posts.focus === 'title' && posts.big && posts.tall && posts.restored && posts.badges >= 1, JSON.stringify(posts));
+  check('ux: blog editor zero console errors', page.errors.length === 0, page.errors.join(' | '));
 }
 
 // E2E_ONLY=forms|widgets runs just that section (quicker while working on it)

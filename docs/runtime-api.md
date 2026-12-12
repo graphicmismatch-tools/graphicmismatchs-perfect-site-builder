@@ -87,7 +87,8 @@ mode clears them.
 
 A page carries the prefabs it can spawn: those its Prefab.Instantiate events name, those picked in a script's `prefab`
 field (`prop.prefab()`), and the ones in `"spawnable"` in `project.json`, for prefabs that only your code names:
-`"spawnable": ["Toast"]`. Instantiating a prefab the page doesn't carry throws an error that says so. Spawning needs
+`"spawnable": ["Toast"]` (in the editor: select the prefab in the Project window and tick **Can be spawned from
+scripts** in the Inspector). Instantiating a prefab the page doesn't carry throws an error that says so. Spawning needs
 the runtime: any event or script brings it, and so does a non-empty `"spawnable"` list (on every page, since code
 the build can't see may spawn them), so without one, pages with nothing interactive stay script-free.
 
