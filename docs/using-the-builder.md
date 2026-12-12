@@ -183,16 +183,18 @@ gpsb preview my-site --lan         # also on your network; open the printed link
 
 In the editor, File ▸ **Open Built Site** builds the site and opens it at `/preview/`.
 
-The build writes `<page>.html` and `<page>.css` for each page, plus collection, tag, paginated and redirect pages,
-the sitemap and feeds. It also copies assets, scripts, the used npm packages and the gpsb runtime (`gpsb/`), and copies
-`public/` last. A page that is plain HTML and CSS ships no runtime at all: no `gpsb/runtime.js` and no page data. A page needs the
-runtime if it has scripts, events, interactive widgets, live data, animation or a screen-scaled Canvas. Such a page
-loads only the runtime modules its components need; Markdown, widgets, shapes and the animator are optional. If your
-own scripts use `GPSB` on every page, set `"runtime": "always"` in `project.json`. No runtime doesn't mean no
-JavaScript: a page with a [Form](forms.md) and nothing else that needs the runtime loads only `gpsb/forms.js`.
-A Form needs its provider's form ID or endpoint URL before it sends anything (see [Forms](forms.md)). Asset URLs carry a content hash. The build won't write into a folder that holds your sources
-or that isn't a previous build. **Keep in output** lists files it never deletes there, such as `.git/` or `CNAME`.
-`build.js` hooks can change each page's HTML or add files. See [Publishing](publishing.md).
+The build writes `<page>.html` and `<page>.css` for each page, plus collection, tag, paginated and redirect pages, the
+sitemap and feeds. It also copies assets, scripts, the used npm packages and the gpsb runtime (`gpsb/`), and copies
+`public/` last. A page that is plain HTML and CSS ships no runtime at all: no `gpsb/runtime.js` and no page data. A
+page needs the runtime if it has scripts, events, interactive widgets, live data, animation or a screen-scaled Canvas.
+Such a page loads only the runtime modules its components need; Markdown, widgets, shapes and the animator are
+optional. If your own scripts use `GPSB` on every page, set `"runtime": "always"` in `project.json`. No runtime
+doesn't mean no JavaScript: a page with nothing else that needs the runtime loads only small standalone scripts:
+`gpsb/forms.js` for a [Form](forms.md), `gpsb/menu.js` for a Navigation Menu. A Form needs its provider's form ID or
+endpoint URL before it sends anything (see [Forms](forms.md)). Asset URLs carry a content hash. The build won't write
+into a folder that holds your sources or that isn't a previous build. **Keep in output** lists files it never deletes
+there, such as `.git/` or `CNAME`. `build.js` hooks can change each page's HTML or add files. See
+[Publishing](publishing.md).
 
 ## The render API
 
