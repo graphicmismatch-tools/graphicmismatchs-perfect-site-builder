@@ -120,9 +120,12 @@ Shows the selected object's RectTransform and components.
   as its content.
 - Drop an asset from the Project panel onto an image, video, font or JSON field. Drop a Hierarchy object onto an
   object field.
-- The small striped button at the end of a colour field turns it into a gradient and opens the gradient editor:
-  linear, radial or conic, an angle, and colour stops (each with its own picker, alpha, token and position). **Solid**
-  goes back to the first stop. You can also type a CSS gradient into the hex box. Backgrounds (Canvas, Image, Button,
+- The small striped button at the end of a colour field turns it into a gradient (from the colour to a darker, or
+  lighter, one) and opens the gradient editor. The bar along its top has a handle for each stop: click the bar to add a
+  stop there (in the colour the gradient has at that point), drag a handle along to move it, or drag it down off the
+  bar to remove it. The arrows set the direction (right, down, diagonal, radial); the type and the angle can also be
+  typed. Each stop has its own picker, alpha, token and position. **Solid** goes back to the first stop. While the
+  field holds a gradient it reads "Gradient · 2 stops" and its swatch shows it; click into it to see or edit the CSS. You can also type a CSS gradient into the hex box. Backgrounds (Canvas, Image, Button,
   Shape rectangles and ellipses, menu and tab bars, modal backdrops) and Text colour show gradients; other colours
   (shadows, outlines, strokes, link colours) use the gradient's first colour.
 - **Add Component** at the bottom lists every component by category, with a search box. It can also create a new
@@ -156,8 +159,11 @@ Your project's files: Assets, Pages, Prefabs, Components, Behaviours, Extensions
   own class (`this.`, `this.props.`) and from the browser (`Math.`, `this.el.`); in CSS, the properties and values
   the browser supports; inside `getComponent('…')`, the project's component types. ↑ ↓ choose, Enter or Tab inserts,
   Esc closes. Variables and fields are followed to what they were set to (`const t = this.rectTransform; t.`,
-  `this.tw = tween(…)` then `this.tw.`, `new Vector2()`) or to their TypeScript type (`label: HTMLElement`); anything
-  else (`a + b`, a function's result) falls back to names used after a dot in the file. **Open Externally** opens the
+  `this.tw = tween(…)` then `this.tw.`, `new Vector2()`, `'text'`, `5`), to their TypeScript type
+  (`label: HTMLElement`, `declare count: number`) or to their prop type (`speed: prop.number(1)`); numbers, strings and
+  booleans offer their own methods (`toFixed`, `slice`, `includes`…). Anything else (`a + b`, a function's result)
+  falls back to names used after a dot in the file. Enter between brackets (`{|}`) puts the closing one on its own
+  line, with the caret indented on the line between. **Open Externally** opens the
   file in your own editor instead, and Preferences ▸ Code Editor can make that the default for every Open and Edit Script. Your own editor is VS Code's
   `code` command, or whatever `GPSB_EDITOR` names when you start gpsb (`GPSB_EDITOR=subl gpsb`); it must be a
   windowed app, not a terminal editor. gpsb reloads files when they change on disk, the built-in editor included

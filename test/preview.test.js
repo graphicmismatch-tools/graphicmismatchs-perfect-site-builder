@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { create, preview } from '../cli.js';
+import { create, preview, cmdArg } from '../cli.js';
+
+// Windows Open Externally: arguments quoted, cmd metacharacters escaped (twice for a .cmd shim)
+assert.equal(cmdArg('C:\\a b\\100%.js'), '^"C:\\a^ b\\100^%.js^"');
+assert.equal(cmdArg('x&y', true), '^^^"x^^^&y^^^"');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpsb-preview-'));
 await create(dir, 'business', 'clean');

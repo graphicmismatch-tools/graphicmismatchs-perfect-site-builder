@@ -111,4 +111,21 @@ dedupeKeys(c2.tracks[0], new Set([k]), 30);
 assert.deepEqual(c2.tracks[0].keys.map(k => k.v), [20]);
 assert.equal(snapTime(0.512, 30), 0.5);
 
+// colours: hex maths; $tokens through CSS color-mix; gradients stop by stop; a font token ($name not a colour) steps
+{
+  const { lerpValue, setColorTokens } = await import('../lib/anim.js');
+  setColorTokens({ brand: '#ff0000', sunset: 'linear-gradient(90deg, #ff0000, $brand 100%)' });
+  assert.equal(lerpValue('#000000', '#ffffff', 0.5), '#808080');
+  assert.equal(lerpValue('$brand', '#0000ff', 0.25), 'color-mix(in srgb, var(--gpsb-color-brand) 75%, #0000ff)');
+  assert.equal(lerpValue('$brand', '#0000ff', 0), '$brand', 'keys stay as written');
+  assert.equal(lerpValue('$brand', '#0000ff', 1), '#0000ff');
+  assert.equal(lerpValue('linear-gradient(0deg, #000000 0%, #ffffff 100%)', 'linear-gradient(90deg, #ffffff 50%, #000000 100%)', 0.5),
+    'linear-gradient(45deg, #808080 25%, #808080 100%)');
+  assert.equal(lerpValue('#000000', 'linear-gradient(90deg, #ffffff, #000000)', 0.5), 'linear-gradient(90deg, #808080, #000000)', 'a colour blends into each stop');
+  assert.equal(lerpValue('$sunset', 'linear-gradient(90deg, #000000, #000000 100%)', 0.5),
+    'linear-gradient(90deg, #800000, color-mix(in srgb, var(--gpsb-color-brand) 50%, #000000) 100%)', 'gradient tokens through their stops');
+  assert.equal(lerpValue('linear-gradient(red, blue)', 'radial-gradient(red, blue)', 0.4), 'linear-gradient(red, blue)', 'different kinds step');
+  assert.equal(lerpValue('$heading', '$body', 0.5), '$heading', 'not colour tokens: step');
+  setColorTokens(null);
+}
 console.log('anim tests passed');

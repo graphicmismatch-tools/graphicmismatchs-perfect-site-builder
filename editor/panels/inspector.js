@@ -223,7 +223,7 @@ function renderNode() {
       h('span', { class: 'in-pf-l' }, inst._missing ? `Missing prefab ${inst.prefab}` : inst === n ? `Prefab ${inst.prefab}` : `Part of prefab ${inst.prefab} (${inst.name})`),
       btn('Open', 'Edit the prefab on its own; every instance updates', () => S.openPrefab(inst.prefab), !!inst._missing),
       inst !== n ? btn('Select', 'Select the instance root', () => S.select(inst.id)) : null,
-      btn(`Overrides (${count}) ▾`, has ? 'What this instance changes from the prefab: apply or revert each change, or all of them' : 'This instance is the same as the prefab', e => overridesMenu(inst, e.currentTarget), !has, 'in-pf-ovr' + (has ? ' on' : '')),
+      has || inst === n ? btn(`Overrides (${count}) ▾`, has ? 'What this instance changes from the prefab: apply or revert each change, or all of them' : 'This instance is the same as the prefab', e => overridesMenu(inst, e.currentTarget), !has, 'in-pf-ovr' + (has ? ' on' : '')) : null, // a part, nothing changed: no empty button
       btn('Unpack', 'Turn the instance into plain objects (no longer linked)', () => S.unpack(inst.id))));
   }
   if (ids.length === 1) { // a button's label or icon: say whose part it is, with a way back to the whole button

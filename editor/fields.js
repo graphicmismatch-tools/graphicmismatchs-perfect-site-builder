@@ -4,6 +4,7 @@ import * as S from './state.js';
 import { icon } from './icons.js';
 import { ICONS } from '/lib/icons.js';
 import { isGradient, parseGradient, gradientCss, solid } from '/lib/gradient.js';
+import { lerpValue } from '/lib/anim.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -307,9 +308,11 @@ function colorW(b, { stop = false, paints = true } = {}) {
     else w.update();
   };
   hex.onkeydown = e => { if (e.key === 'Enter') hex.blur(); };
+  hex.onfocus = () => { if (hex.value !== (b.get() ?? '')) { hex.value = b.get() ?? ''; hex.select(); } }; // the gradient's CSS while you edit it
+  hex.onblur = () => setTimeout(() => w.update());
   swatch.onclick = e => { if (isGradient(shown())) { e.preventDefault(); gradientPopup(b, w.el); } };
   const grad = !stop && h('button', { class: 'f-grad', title: paints ? 'Gradient' : 'Gradient (this property shows its first colour)', onclick: () => {
-    if (!isGradient(shown())) b.set(`linear-gradient(90deg, ${b.get() || '#000000'}, ${parseColor(shown())[0] === '#ffffff' ? '#000000' : '#ffffff'})`);
+    if (!isGradient(shown())) b.set(`linear-gradient(90deg, ${b.get() || '#000000'}, ${secondStop(shown() || '#000000')})`);
     gradientPopup(b, w.el);
   } });
   const tok = tokenSelect('colors', b);
@@ -321,44 +324,123 @@ function colorW(b, { stop = false, paints = true } = {}) {
       sw.style.background = g ? withTokens(shown()) : rgb; al.style.width = `${g ? 100 : (a / 255) * 100}%`;
       pick.disabled = alpha.disabled = g;
       if (grad) grad.classList.toggle('on', g);
-      if (!focused(w.el)) { pick.value = rgb; alpha.value = a; hex.value = v ?? ''; }
+      if (!focused(w.el)) { pick.value = rgb; alpha.value = a; }
+      if (document.activeElement !== hex) hex.value = g && !isToken(v) ? gradLabel(v) : v ?? '';
       tint(swatch, b); tint(hex, b);
     },
   };
   return w;
 }
+// "Gradient · 3 stops" (the hex box while it isn't being edited)
+const gradLabel = v => { const g = parseGradient(v); return `${g.type === 'linear' ? 'Gradient' : nice(g.type) + ' gradient'} · ${g.stops.length} stops`; };
 // $tokens in a gradient's stops -> their colours (for swatches; the page has them as CSS variables)
 const withTokens = v => String(v).replace(/\$([\w-]+)/g, (m, n) => tokensOf('colors')[n] ?? m);
 
-// Gradient editor: type, angle and colour stops; every change is written to b. A gradient token is copied into the field.
+// Gradient editor: a preview bar with a handle per stop (click the bar to add one, drag a handle along it to move it or
+// off it to remove it), direction presets, type, angle and the stops' colours. Every change is written to b; a gradient
+// token is copied into the field.
 const ANGLE = /(-?[\d.]+)deg/;
+const DIRS = [['→', 'Right', 'linear', 90], ['↓', 'Down', 'linear', 180], ['↘', 'Diagonal', 'linear', 135], ['◎', 'Radial', 'radial', 0]];
+// a stop's position in %: its own, else spread evenly between its neighbours' (as CSS does)
+const stopPos = (stops, i) => {
+  const at = j => parseFloat(stops[j].pos);
+  if (Number.isFinite(at(i))) return at(i);
+  let lo = i, hi = i;
+  while (lo > 0 && !Number.isFinite(at(--lo)));
+  while (hi < stops.length - 1 && !Number.isFinite(at(++hi)));
+  const a = Number.isFinite(at(lo)) ? at(lo) : 0, z = Number.isFinite(at(hi)) ? at(hi) : 100, fa = lo === i ? 0 : lo, fz = hi === i ? stops.length - 1 : hi;
+  return fz === fa ? a : a + ((z - a) * (i - fa)) / (fz - fa);
+};
 function gradientPopup(b, anchor) {
   const v = b.get(), g = parseGradient(isToken(v) ? tokensOf('colors')[v.slice(1)] : v);
   if (!g) return;
-  const commit = () => b.set(gradientCss(g));
+  let cur = 0; // the selected stop
+  const commit = () => { b.set(gradientCss(g)); paintBar(); };
   const type = h('select', { title: 'Gradient type' }, ['linear', 'radial', 'conic'].map(t => h('option', { value: t }, nice(t))));
   const angle = h('input', { class: 'num', spellcheck: 'false', title: 'Angle (degrees)', placeholder: '180' });
   const setup = () => {
     const a = angle.value.trim() === '' ? (g.type === 'linear' ? 180 : 0) : +angle.value || 0;
     g.setup = g.type === 'linear' ? `${a}deg` : g.type === 'conic' ? `from ${a}deg` : 'circle';
   };
-  type.value = g.type; angle.value = ANGLE.exec(g.setup)?.[1] ?? ''; angle.disabled = g.type === 'radial';
-  type.onchange = () => { g.type = type.value; angle.disabled = g.type === 'radial'; setup(); commit(); };
-  angle.onchange = () => { setup(); commit(); };
+  const head = () => {
+    type.value = g.type; angle.value = ANGLE.exec(g.setup)?.[1] ?? ''; angle.disabled = g.type === 'radial';
+    for (const d of dirs.children) d.classList.toggle('on', d.dataset.type === g.type && (g.type === 'radial' || +d.dataset.a === +(ANGLE.exec(g.setup)?.[1] ?? 180)));
+  };
+  const dirs = h('div', { class: 'g-dirs' }, DIRS.map(([icon, label, t, a]) => h('button', { title: label, 'data-type': t, 'data-a': a, onclick: () => {
+    g.type = t; angle.value = t === 'linear' ? a : ''; setup(); head(); commit();
+  } }, icon)));
+  type.onchange = () => { g.type = type.value; setup(); head(); commit(); };
+  angle.onchange = () => { setup(); head(); commit(); };
   angle.onkeydown = e => { if (e.key === 'Enter') angle.blur(); };
+
+  // the bar: always left to right, whatever the angle, with the stops where they sit
+  const bar = h('div', { class: 'g-bar', title: 'Click to add a stop' }), handles = h('div', { class: 'g-handles' });
+  const flat = () => `linear-gradient(90deg, ${g.stops.map((st, i) => `${withTokens(st.color)} ${stopPos(g.stops, i)}%`).join(', ')})`;
+  function paintBar() {
+    bar.style.background = `${flat()}, repeating-conic-gradient(#999 0 25%, #ddd 0 50%) 0 0 / 10px 10px`;
+    handles.replaceChildren(...g.stops.map((st, i) => {
+      const hd = h('span', { class: 'g-h' + (i === cur ? ' on' : ''), title: 'Drag to move · drag off the bar to remove', style: `left: ${stopPos(g.stops, i)}%` }, h('i', { style: `background: ${withTokens(st.color)}` }));
+      hd.onpointerdown = e => drag(e, i, hd);
+      return hd;
+    }));
+  }
+  const pct = e => { const r = bar.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); };
+  bar.onpointerdown = e => { // a new stop where you click, the colour the gradient has there
+    const at = pct(e), ps = g.stops.map((_, i) => stopPos(g.stops, i));
+    g.stops.forEach((st, i) => { st.pos = `${ps[i]}%`; });
+    let i = ps.findIndex(x => x > at); if (i < 0) i = g.stops.length;
+    const lo = g.stops[Math.max(0, i - 1)], hi = g.stops[Math.min(g.stops.length - 1, i)], l = ps[Math.max(0, i - 1)], r = ps[Math.min(ps.length - 1, i)];
+    const color = lo === hi ? lo.color : lerpValue(withTokens(lo.color), withTokens(hi.color), (at - l) / (r - l || 1));
+    g.stops.splice(i, 0, { color: /^color-mix/.test(color) ? (at - l < r - at ? lo : hi).color : color, pos: `${at}%` }); // tokens: the nearer one
+    cur = i; commit(); rows();
+  };
+  function drag(e, i, hd) {
+    e.preventDefault(); e.stopPropagation();
+    g.stops.forEach((st, j) => { st.pos = `${stopPos(g.stops, j)}%`; }); // explicit positions while one moves
+    const st = g.stops[i], y0 = e.clientY;
+    cur = i; rows(); hd = handles.children[i];
+    try { hd.setPointerCapture(e.pointerId); } catch { /* a synthetic event */ }
+    let off = false;
+    hd.onpointermove = m => {
+      off = g.stops.length > 2 && Math.abs(m.clientY - y0) > 28;
+      hd.classList.toggle('off', off);
+      st.pos = `${pct(m)}%`; hd.style.left = st.pos;
+      bar.style.background = flat();
+      b.set(gradientCss(g));
+    };
+    hd.onpointerup = hd.onpointercancel = () => {
+      hd.onpointermove = hd.onpointerup = hd.onpointercancel = null;
+      if (off) g.stops.splice(g.stops.indexOf(st), 1);
+      g.stops.sort((a, z) => parseFloat(a.pos) - parseFloat(z.pos));
+      cur = Math.max(0, g.stops.indexOf(st)); commit(); rows();
+    };
+  }
+
   const stops = h('div', { class: 'g-stops' });
-  const rows = () => stops.replaceChildren(...g.stops.map((s, i) => {
-    const c = colorW({ get: () => s.color, set: x => { s.color = x; commit(); c.update(); } }, { stop: true });
-    const pos = h('input', { class: 'num', spellcheck: 'false', title: 'Position (%); empty = spread evenly', value: Number.isFinite(parseFloat(s.pos)) ? parseFloat(s.pos) : '' });
-    pos.onchange = () => { s.pos = pos.value.trim() === '' ? '' : `${+pos.value || 0}%`; commit(); };
-    const x = h('button', { class: 'obj-p', title: 'Remove stop', disabled: g.stops.length <= 2, onclick: () => { g.stops.splice(i, 1); commit(); rows(); } }, '×');
-    c.update();
-    return h('div', { class: 'g-stop' }, c.el, pos, x);
-  }));
-  rows();
-  const add = h('button', { onclick: () => { g.stops.push({ color: g.stops.at(-1).color, pos: '' }); commit(); rows(); } }, '+ Stop');
-  const flat = h('button', { title: 'Back to a single colour (the first stop)', onclick: () => { b.set(solid(gradientCss(g))); p.close(); } }, 'Solid');
-  const p = popup(h('div', { class: 'g-edit' }, h('div', { class: 'g-head' }, type, angle), stops, h('div', { class: 'g-foot' }, add, flat)), { anchor, cls: 'g-pop' });
+  function rows() {
+    stops.replaceChildren(...g.stops.map((s, i) => {
+      const c = colorW({ get: () => s.color, set: x => { s.color = x; commit(); c.update(); } }, { stop: true });
+      const pos = h('input', { class: 'num', spellcheck: 'false', title: 'Position (%); empty = spread evenly', value: Number.isFinite(parseFloat(s.pos)) ? parseFloat(s.pos) : '' });
+      pos.onchange = () => { s.pos = pos.value.trim() === '' ? '' : `${+pos.value || 0}%`; commit(); };
+      const x = h('button', { class: 'obj-p', title: 'Remove stop', disabled: g.stops.length <= 2, onclick: () => { g.stops.splice(i, 1); cur = Math.min(cur, g.stops.length - 1); commit(); rows(); } }, '×');
+      c.update();
+      const row = h('div', { class: 'g-stop' + (i === cur ? ' on' : '') }, c.el, pos, x);
+      row.addEventListener('focusin', () => { if (cur !== i) { cur = i; for (const [j, r] of [...stops.children].entries()) r.classList.toggle('on', j === i); paintBar(); } });
+      return row;
+    }));
+    paintBar();
+  }
+  rows(); head();
+  const add = h('button', { onclick: () => { g.stops.push({ color: g.stops.at(-1).color, pos: '' }); cur = g.stops.length - 1; commit(); rows(); } }, '+ Stop');
+  const solidB = h('button', { title: 'Back to a single colour (the first stop)', onclick: () => { b.set(solid(gradientCss(g))); p.close(); } }, 'Solid');
+  const p = popup(h('div', { class: 'g-edit' }, h('div', { class: 'g-head' }, dirs, type, angle), h('div', { class: 'g-track' }, bar, handles), stops, h('div', { class: 'g-foot' }, add, solidB)), { anchor, cls: 'g-pop' });
+}
+// the second stop a new gradient starts with: the colour, clearly darker (or lighter when it's already dark)
+function secondStop(c) {
+  const [rgb, a] = parseColor(c), n = [1, 3, 5].map(i => parseInt(rgb.slice(i, i + 2), 16));
+  const dark = (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 < 0.25;
+  const out = n.map(x => Math.round(dark ? x + (255 - x) * 0.6 : x * 0.45));
+  return outColor('#' + out.map(x => x.toString(16).padStart(2, '0')).join(''), a);
 }
 
 function vecW(sc, b, n) {
@@ -666,8 +748,13 @@ export function codeKeys(e, ta) {
     ta.setSelectionRange(s, z); insert(ta, nb); ta.setSelectionRange(s, s + nb.length);
   } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
     e.preventDefault(); e.stopPropagation();
-    const s = v.lastIndexOf('\n', a - 1) + 1;
-    insert(ta, '\n' + /^[ \t]*/.exec(v.slice(s))[0] + (/[{[(]$/.test(v.slice(s, a).trimEnd()) ? '  ' : ''));
+    const s = v.lastIndexOf('\n', a - 1) + 1, ind = /^[ \t]*/.exec(v.slice(s))[0], open = /[{[(]$/.exec(v.slice(s, a).trimEnd())?.[0];
+    // between a pair ({|}, [|], (|)): the closer goes to its own line at the opener's indent, the caret on the line between
+    if (open && v.slice(z).trimStart().startsWith({ '{': '}', '[': ']', '(': ')' }[open]) && !v.slice(z, v.indexOf(v.slice(z).trimStart()[0], z)).includes('\n')) {
+      const close = v.indexOf(v.slice(z).trimStart()[0], z);
+      ta.setSelectionRange(a, close); insert(ta, '\n' + ind + '  ' + '\n' + ind);
+      ta.setSelectionRange(a + ind.length + 3, a + ind.length + 3);
+    } else insert(ta, '\n' + ind + (open ? '  ' : ''));
   }
 }
 

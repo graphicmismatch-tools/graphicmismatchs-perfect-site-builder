@@ -26,4 +26,5 @@ assert.equal(nodeStyle(tx, pg, ctx).color, 'red', 'Text: solid colour on the nod
 const out = renderPage(pg, ctx);
 assert.match(out.body, /<span class="gpsb-text" style="background-image: linear-gradient\(red, var\(--gpsb-color-brand\)\); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">Hi<\/span>/);
 assert.deepEqual(out.data.tokens, { colors: { sunset: 'linear-gradient(red, $brand)' } }, 'gradient tokens reach the runtime');
+assert.match(out.css, /--gpsb-color-sunset: linear-gradient\(red, var\(--gpsb-color-brand\)\);/, 'a gradient token\'s variable holds its stops\' variables');
 console.log('gradient tests passed');

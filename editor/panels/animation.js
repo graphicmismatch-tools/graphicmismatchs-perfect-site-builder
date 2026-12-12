@@ -1,7 +1,7 @@
 // Animation window (Unity's): clip toolbar, property list, dopesheet / curves, events row, record mode, Scene preview.
 import * as S from '../state.js';
 import { menu } from './toolbar.js';
-import { evalTrack, applyClip, animatableProps, setKey, dedupeKeys, clipLength, snapTime, baseValue, findTrack, newClip, EASES, AXES } from '/lib/anim.js';
+import { evalTrack as evalAt, setColorTokens, applyClip, animatableProps, setKey, dedupeKeys, clipLength, snapTime, baseValue, findTrack, newClip, EASES, AXES } from '/lib/anim.js';
 import { pathOf, nodeAtPath, getComponent } from '/lib/node.js';
 import { withDefaults } from '/lib/components.js';
 
@@ -34,6 +34,8 @@ const tid = tr => tr.path + '|' + tr.prop;
 const keyAt = (tr, t = A().time) => tr.keys.find(k => Math.abs(k.t - t) < 0.5 / fps());
 const nodeOf = path => { const an = animator(); return an && nodeAtPath(an, path); };
 const base = (path, prop) => { const n = nodeOf(path); return n ? baseValue(n, prop, meta()) : undefined; };
+// colour tracks blend $tokens through their values (lib/anim.js)
+const evalTrack = (tr, t) => { setColorTokens(S.S.P?.project.tokens?.colors); return evalAt(tr, t); };
 const current = tr => (tr.keys.length ? evalTrack(tr, A().time) : base(tr.path, tr.prop));
 const info = (path, prop) => props.find(p => p.path === path && p.prop === prop);
 const label = prop => prop === 'active' ? 'Active' : prop.replace(/^rect\./, 'Rect.').replace(/^(component|behaviour):/, '');

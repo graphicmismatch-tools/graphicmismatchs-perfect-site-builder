@@ -161,8 +161,10 @@ async function main() {
   check('editor: suggestions: Esc closes the popup, not the editor', await page.eval(`document.querySelector('.cm-pop').hidden && !!document.querySelector('.cm-wrap')`));
   // variables' and fields' types are followed: what each one was set to, or its type annotation
   const follow = await page.eval(`import('/editor/complete.js').then(m => {
-    const head = "import { Behaviour, tween } from 'gpsb';\\nexport default class Mover extends Behaviour {\\n  label: HTMLElement;\\n  t = this.rectTransform;\\n  start() {\\n    this.tw = tween(this, 'x', 1).ease('out');\\n";
-    const at = (body, file = 'behaviours/Mover.ts') => { const value = head + body; const c = m.context({ value, selectionStart: value.length }, file, true); return c.items.map(([n, i]) => n + (i.kind === 'word' ? '~' : '')); };
+    const head = "import { Behaviour, tween, prop } from 'gpsb';\\nexport default class Mover extends Behaviour {\\n  static props = {\\n    speed: prop.number(1),\\n  };\\n  declare count: number;\\n  label: HTMLElement;\\n  t = this.rectTransform;\\n  start() {\\n    this.tw = tween(this, 'x', 1).ease('out');\\n";
+    const ctxAt = (body, file = 'behaviours/Mover.ts') => { const value = head + body; return m.context({ value, selectionStart: value.length }, file, true); };
+    const at = (...a) => ctxAt(...a).items.map(([n, i]) => n + (i.kind === 'word' ? '~' : ''));
+    const prim = (body, ...ns) => { const it = at(body); return has(it, ...ns) && !it.some(n => n.endsWith('~')); }; // a known type: no file words
     const has = (items, ...ns) => ns.every(n => items.includes(n));
     return [
       has(at('    const r = this.rectTransform;\\n    r.'), 'anchoredPosition', 'pivot'),
@@ -176,9 +178,20 @@ async function main() {
       has(at('    [1].forEach((el: HTMLElement) => el.'), 'querySelector'),
       has(at('    const s = this.t + 1;\\n    s.'), 'ease~'), // not a chain: names used after a dot in the file
       has(at('    let a = b, b = a;\\n    a.'), 'ease~'), // a cycle ends
+      prim("    const s = 'x';\\n    s.", 'slice', 'includes', 'length'),
+      prim('    const k = 5;\\n    k.', 'toFixed'),
+      prim('    this.count.', 'toFixed'),
+      prim('    this.speed.', 'toFixed'), // a typed prop (prop.number)
+      prim('    this.rectTransform.rotation.', 'toFixed'),
+      ctxAt('    const w = tween(this, "y", 2);\\n    w.').items.find(([n]) => n === 'ease')?.[1].type === 'Tween', // not "Self"
     ].map(Number).join('');
   })`);
-  check('editor: suggestions: follow variables, fields, annotations, new and tween chains', follow === '11111111111', follow);
+  check('editor: suggestions: follow variables, fields, annotations, new and tween chains; number / string methods; Self is the receiver', follow === '11111111111111111', follow);
+  // Enter between braces: the closer on its own line, the caret indented on the line between
+  const brace = await page.eval(`import('/editor/fields.js').then(f => { const t = document.createElement('textarea'); document.body.append(t);
+    t.value = '  start() {}'; t.focus(); t.setSelectionRange(11, 11); f.codeKeys(new KeyboardEvent('keydown', { key: 'Enter' }), t);
+    const r = JSON.stringify([t.value, t.selectionStart]); t.remove(); return r; })`);
+  check('editor: code editor: Enter between braces opens an indented line', brace === JSON.stringify(['  start() {\n    \n  }', 16]), brace);
   await page.eval(`(() => { const b = [...document.querySelectorAll('.cm-head .btn')].find(b => b.textContent === 'Close'); b.click(); b.click(); return 1; })()`); // twice: discard the test typing
   check('editor: code editor closes without saving', await page.eval(`!document.querySelector('.cm-wrap')`) && fs.readFileSync(path.join(ROOT, 'example/behaviours/Spin.js'), 'utf8').includes('export default class Spin'));
 
@@ -1402,13 +1415,17 @@ async function uxSection(page) {
     document.querySelector('.ask-ok').click(); await w(200);
     const all = JSON.stringify(S.S.P.prefabs.Header).includes('"Join"') && !S.root().children.find(c => c.prefab === 'Header').prefabOverrides;
     const barGone = !document.querySelector('.hier-tree .row.pfo');
+    await w(100); // nothing changed now: a part shows no "Overrides (0)", the instance root a greyed one
+    const ovrBtn = () => [...document.querySelectorAll('.in-prefab .btn')].find(b => b.textContent.startsWith('Overrides'));
+    S.select(logo.id); await w(200); const partNone = !ovrBtn();
+    S.select(hdr.id); await w(200); const rootOff = !!ovrBtn()?.disabled;
     S.undo(); S.undo(); S.undo(); S.undo(); await w(200);
     const clean = !JSON.stringify(S.S.P.prefabs.Header).includes('"Acme"') && !JSON.stringify(S.S.P.prefabs.Header).includes('"Join"');
-    return JSON.stringify({ bar, btnText, items, applied, left, undone, redone, dlg: /Apply 1 change/.test(dlg), all, barGone, clean });
+    return JSON.stringify({ bar, btnText, items, applied, left, undone, redone, dlg: /Apply 1 change/.test(dlg), all, barGone, clean, partNone, rootOff });
   })()`));
-  check('ux: prefab overrides: blue bar on the instance, Overrides (2) with per-change Apply, Apply is undoable, Apply All asks in the editor\'s own dialog',
+  check('ux: prefab overrides: blue bar on the instance, Overrides (2) with per-change Apply, Apply is undoable, Apply All asks in the editor\'s own dialog; no Overrides (0) on parts',
     pf.bar && pf.btnText?.startsWith('Overrides (2)') && pf.items.length === 2 && pf.items.some(i => /Logo › Text.text "Acme"/.test(i)) && pf.applied && pf.left === 1
-      && pf.undone && pf.redone && pf.dlg && pf.all && pf.barGone && pf.clean, JSON.stringify(pf));
+      && pf.undone && pf.redone && pf.dlg && pf.all && pf.barGone && pf.clean && pf.partNone && pf.rootOff, JSON.stringify(pf));
 
   // a phone breakpoint: the page is not blown up past 100%; a greyed field shows the value that applies
   const phone = JSON.parse(await page.eval(`(async () => {
@@ -1452,6 +1469,41 @@ async function uxSection(page) {
   })()`));
   check('ux: Package Manager explains what packages are and starts the registry tab with a Featured list (with what each adds)',
     /JavaScript libraries/.test(pm.what) && pm.featured.includes('canvas-confetti') && pm.featured.length >= 6 && pm.adds >= 6, JSON.stringify(pm));
+  // the gradient editor: a colour becomes a two-colour gradient (the second clearly different); a bar with a handle per
+  // stop: click to add one, drag a handle along to move it, off the bar to remove it; direction presets; the field's label
+  const gr0 = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.components?.some(c => c.type === 'Image') && !n.components.some(c => c.type === 'Button')) t = n;
+    S.select(t.id); await w(300);
+    window.__gid = t.id; window.__gval = () => S.node(t.id).components.find(c => c.type === 'Image').props.color;
+    const before = window.__gval(), g = document.querySelector('.f-color.with-grad .f-grad'); g.click(); await w(200);
+    const r = document.querySelector('.g-bar').getBoundingClientRect();
+    return JSON.stringify({ before, after: window.__gval(), label: g.closest('.f-color').querySelector('.hex').value, handles: document.querySelectorAll('.g-h').length, bar: { x: r.x, y: r.y, w: r.width, h: r.height } });
+  })()`));
+  const mouse = async (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  const { bar } = gr0;
+  await mouse('mousePressed', bar.x + bar.w / 2, bar.y + bar.h / 2); await mouse('mouseReleased', bar.x + bar.w / 2, bar.y + bar.h / 2); await sleep(150);
+  const added = await page.eval(`window.__gval()`);
+  const hd = JSON.parse(await page.eval(`JSON.stringify((r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))(document.querySelectorAll('.g-h')[1].getBoundingClientRect()))`));
+  await mouse('mousePressed', hd.x, hd.y); await mouse('mouseMoved', hd.x + 20, hd.y); await mouse('mouseMoved', hd.x + 40, hd.y); await mouse('mouseReleased', hd.x + 40, hd.y); await sleep(150);
+  const moved = await page.eval(`window.__gval()`);
+  const hd2 = JSON.parse(await page.eval(`JSON.stringify((r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))(document.querySelectorAll('.g-h')[1].getBoundingClientRect()))`));
+  await mouse('mousePressed', hd2.x, hd2.y); await mouse('mouseMoved', hd2.x, hd2.y + 40); await mouse('mouseMoved', hd2.x, hd2.y + 80); await mouse('mouseReleased', hd2.x, hd2.y + 80); await sleep(150);
+  const gr = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    const removed = window.__gval();
+    document.querySelector('.g-dirs button[title=Diagonal]').click(); await w(50); const diag = window.__gval();
+    document.querySelector('.g-dirs button[title=Radial]').click(); await w(50); const radial = window.__gval();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelector('.g-pop')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (let i = 0; i < 8 && window.__gval() !== ${JSON.stringify(gr0.before)}; i++) { S.undo(); await w(80); }
+    return JSON.stringify({ removed, diag, radial, restored: window.__gval() === ${JSON.stringify(gr0.before)} });
+  })()`));
+  const stops = v => v.slice(v.indexOf('(') + 1, -1).split(', ').slice(1).map(x => x.split(' ')[0]); // the stops' colours (no commas inside them here)
+  check('ux: gradient editor: a colour becomes two distinct stops, "Gradient · 2 stops"; the bar adds (blended colour), moves and removes stops; Diagonal / Radial presets',
+    gr0.handles === 2 && stops(gr0.after).length === 2 && stops(gr0.after)[0] !== stops(gr0.after)[1] && gr0.label === 'Gradient · 2 stops'
+      && stops(added).length === 3 && !stops(gr0.after).includes(stops(added)[1]) && / 50%/.test(added) && / (6\d|7\d)%/.test(moved)
+      && stops(gr.removed).length === 2 && /^linear-gradient\(135deg/.test(gr.diag) && /^radial-gradient\(circle/.test(gr.radial) && gr.restored,
+    JSON.stringify({ gr0, added, moved, gr }));
   check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
 
   // writing posts (blog template): + New puts the cursor in Title; Maximize gives room; drafts are badged in the Scene

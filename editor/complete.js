@@ -73,7 +73,8 @@ function membersOf(sc) {
   for (let t = sc.type, lvl = 1; t && lvl < 10; lvl++) {
     const d = dts.types[t];
     if (!d) { if (!sc.statics && typeof window[t] === 'function' && window[t].prototype) protoNames(window[t].prototype, out, lvl); break; } // HTMLElement, …
-    for (const [n, m] of Object.entries(sc.statics ? d.statics : d.members)) if (!out.has(n) && (!sc.only || sc.only.includes(n))) out.set(n, { ...m, lvl });
+    for (const [n, m] of Object.entries(sc.statics ? d.statics : d.members)) if (!out.has(n) && (!sc.only || sc.only.includes(n))) // Timeline<Self>: the receiver's type
+      out.set(n, m.type === 'Self' ? { ...m, type: sc.type, detail: m.detail.replace(/\bSelf\b/g, sc.type), lvl } : { ...m, lvl });
     t = d.ext;
   }
   return out;
@@ -84,11 +85,11 @@ function step(sc, seg) {
   if (sc.own?.has(n)) return null; // the file's own members: type unknown
   if (sc.obj != null) {
     if (call) return null; // never run code to find out
-    try { const v = sc.obj[n]; return v != null && (typeof v === 'object' || typeof v === 'function') ? { obj: v } : null; } catch { return null; }
+    try { const v = sc.obj[n]; return v != null && ['object', 'function', 'number', 'string', 'boolean'].includes(typeof v) ? { obj: v } : null; } catch { return null; }
   }
   const m = membersOf(sc).get(n);
   if (!m?.type || (m.kind === 'method') !== call) return null;
-  return { type: m.type === 'Self' ? sc.type : m.type }; // Timeline<Self> methods return the tween itself
+  return typeScope(m.type === 'Self' ? sc.type : m.type); // Timeline<Self> methods return the tween itself
 }
 
 // ---------- the file ----------
@@ -136,13 +137,19 @@ const reEsc = n => n.replace(/\$/g, '\\$');
 function exprScope(expr, text, path, at, seen) {
   const cast = /\bas\s+([A-Za-z_$][\w$]*)\s*[;,)]?\s*$/.exec(expr)?.[1];
   if (cast) return typeScope(cast);
+  const lit = expr.trim().replace(/[;,]$/, '').trim();
+  if (/^(['"`])[\s\S]*\1$/.test(lit)) return typeScope('string');
+  if (/^[-+]?(\d|\.\d)[\d._eE+-]*$/.test(lit)) return typeScope('number');
+  if (/^(true|false)$/.test(lit)) return typeScope('boolean');
   const m = CHAIN_RE.exec(expr.trim());
   if (!m || !/^\s*(?:[;,)]|$)/.test(expr.trim().slice(m[0].length))) return null; // a + b, a ? b : c, …
   const segs = segsOf(m[2]);
   if (m[1]) { if (segs.length > 1 || segs[0].endsWith('()')) segs[0] = segs[0].replace('()', '') + '()'; else segs[0] += '()'; } // new X -> X()
   return resolveChain(segs, text, path, at, seen);
 }
-const typeScope = t => (dts.types[t] || (typeof window[t] === 'function' && window[t].prototype) ? { type: t } : null);
+// number / string / boolean: their methods (toFixed, slice, includes…) from a value of that kind
+const PRIM = { number: 0, string: '', boolean: false };
+const typeScope = t => (t in PRIM ? { obj: PRIM[t] } : dts.types[t] || (typeof window[t] === 'function' && window[t].prototype) ? { type: t } : null);
 // the type of a variable or parameter declared before `at`: `const t = this.rectTransform`, `let v: Vector2`,
 // `(el: HTMLElement) =>`. The last declaration before the caret wins (no block scoping).
 function varScope(n, text, path, at, seen) {
@@ -164,6 +171,9 @@ function fieldScope(n, text, path, seen) {
   const code = blank(text), e = reEsc(n);
   const decl = new RegExp(`^[ \\t]+(?:(?:declare|readonly|private|protected|public)\\s+)*${e}\\s*\\??\\s*(?::\\s*([A-Za-z_$][\\w$]*))?\\s*(?:=\\s*([^;\\n]*))?;?[ \\t]*$`, 'md').exec(code);
   if (decl?.[1] || decl?.[2]) return declScope(decl, text, path, seen);
+  const schema = new RegExp(`^[ \\t]+${e}\\s*:\\s*prop\\.([\\w$]+)\\(`, 'm').exec(code)?.[1]; // static props = { speed: prop.number(1) }
+  const pt = schema && /PropSchema<([\w$]+)/.exec(dts.types.prop?.members[schema]?.detail ?? '')?.[1];
+  if (pt) return typeScope(pt);
   const set = new RegExp(`\\bthis\\.${e}\\s*=(?!=)\\s*()([^;\\n]*)`, 'd').exec(code); // () keeps the initialiser at 2
   return set && declScope(set, text, path, seen);
 }
