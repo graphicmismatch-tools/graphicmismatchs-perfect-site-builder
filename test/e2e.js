@@ -1508,6 +1508,20 @@ async function uxSection(page) {
       && stops(added).length === 3 && !stops(gr0.after).includes(stops(added)[1]) && / 50%/.test(added) && / (6\d|7\d)%/.test(moved)
       && stops(gr.removed).length === 2 && /^linear-gradient\(135deg/.test(gr.diag) && /^radial-gradient\(circle/.test(gr.radial) && gr.restored,
     JSON.stringify({ gr0, added, moved, gr }));
+  // prompts are the editor's own dialog (the desktop app has no window.prompt): Create Prefab… asks for the name
+  const pd = JSON.parse(await page.eval(`(async () => {
+    const S = await import('/editor/state.js'), T = await import('/editor/panels/toolbar.js'), w = ms => new Promise(r => setTimeout(r, ms));
+    window.prompt = () => { throw new Error('native prompt'); };
+    let t; for (const [n] of S.walk(S.root())) if (!t && n.name === 'Headline') t = n;
+    T.prefabItems(t).find(i => i.label === 'Create Prefab…').action(); await w(150);
+    const inp = document.querySelector('.prefs-overlay.ask .ask-in'), shown = inp?.value, title = document.querySelector('.prefs-overlay.ask header b')?.textContent;
+    inp.value = 'Dialog Prefab'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await w(400);
+    const made = !!S.S.P.prefabs?.['Dialog Prefab'], closed = !document.querySelector('.prefs-overlay.ask');
+    for (let i = 0; i < 4 && S.S.P.prefabs?.['Dialog Prefab']; i++) { S.undo(); await w(150); }
+    return JSON.stringify({ shown, title, made, closed, undone: !S.S.P.prefabs?.['Dialog Prefab'] });
+  })()`));
+  check('ux: Create Prefab… asks for the name in the editor\'s own dialog (no window.prompt), Enter creates it',
+    pd.shown === 'Headline' && pd.title === 'Create Prefab' && pd.made && pd.closed, JSON.stringify(pd));
   check('ux: zero console errors', page.errors.length === 0, page.errors.join(' | '));
 
   // writing posts (blog template): + New puts the cursor in Title; Maximize gives room; drafts are badged in the Scene

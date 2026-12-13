@@ -1,9 +1,24 @@
 // node test/preview.test.js — gpsb preview: serves the built site like a host, rebuilds and reloads on changes, --lan key
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { create, preview, cmdArg, whichWin } from '../cli.js';
+import { create, preview, cmdArg, whichWin, startEditor } from '../cli.js';
+
+// the desktop app's server: a free port, the hub, our Host only, and it closes
+{
+  const ed = await startEditor({ port: 0 });
+  assert.match(ed.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  const hub = await fetch(ed.url);
+  assert.equal(hub.status, 200);
+  assert.match(await hub.text(), /Project Hub/);
+  const status = host => new Promise((ok, err) => http.get({ host: '127.0.0.1', port: ed.port, path: '/', headers: { host } }, r => { r.resume(); ok(r.statusCode); }).on('error', err));
+  assert.equal(await status('evil.example'), 403, 'other Host headers are refused (DNS rebinding)');
+  assert.equal(await status(`127.0.0.1:${ed.port}`), 200, 'the real port is the one checked');
+  await ed.close();
+  await assert.rejects(fetch(ed.url), 'closed');
+}
 
 // Windows Open Externally: arguments quoted, cmd metacharacters escaped (twice for a .cmd shim)
 assert.equal(cmdArg('C:\\a b\\100%.js'), '^"C:\\a^ b\\100^%.js^"');

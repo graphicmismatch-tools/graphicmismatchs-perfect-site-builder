@@ -12,14 +12,32 @@ npm link            # optional: makes the `gpsb` command available everywhere
 
 Without `npm link`, run `node cli.js` from the gpsb folder wherever these docs say `gpsb`.
 
-**Or, without Node:** download the binary for your system from the
+**Or use the desktop app** (no Node needed): see [below](#the-desktop-app).
+
+## The desktop app
+
+The desktop app is the Project Hub and the editor in their own window. Download it from the
 [Releases](https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder/releases) page:
-`gpsb-linux-x64`, `gpsb-linux-arm64`, `gpsb-macos-arm64` (Apple silicon), `gpsb-macos-x64` (Intel) or
-`gpsb-windows-x64.exe`. Rename it to `gpsb` (`gpsb.exe` on Windows) and put it on your PATH, or run it where it is.
-On Linux and macOS, make it executable first (`chmod +x gpsb`). macOS may block it the first time: allow it in
-System Settings › Privacy & Security. The binary contains Node and the builder; its first run unpacks the builder
-into a cache folder (`~/.cache/gpsb`, `~/Library/Caches/gpsb` or `%LOCALAPPDATA%\gpsb`; set `GPSB_HOME` to choose
-another).
+
+| System | Download | Then |
+|---|---|---|
+| macOS (Apple silicon or Intel) | `PerfectSiteBuilder-…-mac-arm64.dmg` or `…-mac-x64.dmg` | Open it and drag the app to Applications. The app isn't notarized by Apple: the first time, right-click it › Open › Open (or allow it in System Settings › Privacy & Security). |
+| Windows | `PerfectSiteBuilder-…-win-x64.exe` (or `…-arm64.exe`) | Run the installer. It isn't code-signed, so SmartScreen may warn: More info › Run anyway. It installs for your user and adds a Start menu entry. |
+| Linux | `PerfectSiteBuilder-…-linux-x86_64.AppImage` (or `arm64`), or the `.deb` | AppImage: `chmod +x` it and run it. Debian / Ubuntu: `sudo apt install ./PerfectSiteBuilder-…-linux-amd64.deb`, then start it from your applications menu. |
+
+Start **Perfect Site Builder** like any app: it opens the Project Hub, where you create or open a project. The app runs
+the same editor as `gpsb serve`, inside its own window: links to other sites open in your browser, and the built site's
+preview opens in an app window. Closing the window quits the app (it asks first when there are unsaved changes).
+Opening it again while it runs brings the window to the front. You can also start it with a project folder,
+`perfect-site-builder path/to/site` on Linux for example, to open that project directly.
+
+The app keeps the hub's project list and your preferences in the same place as the command line (so both see the same
+projects), and uses port 47615 on 127.0.0.1 (another free port if that one is taken). Open Externally uses the same
+editor setting (`code`, or `GPSB_EDITOR` when it's set where the app starts).
+
+The command-line tool (`gpsb build`, `gpsb audit`, …) is not part of the app: for builds in scripts or CI, use Node as
+above. The app's own source is in `desktop/` (Electron); `npm install && npm start` there runs it from the repository,
+and `npm run dist` packages it.
 
 ## Commands
 

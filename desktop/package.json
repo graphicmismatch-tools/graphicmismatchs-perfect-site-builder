@@ -1,0 +1,86 @@
+{
+  "name": "gpsb-desktop",
+  "productName": "Perfect Site Builder",
+  "version": "0.1.0",
+  "description": "graphicmismatch's perfect site builder: the visual site editor as a desktop app",
+  "author": "graphicmismatch",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "homepage": "https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder",
+  "build": {
+    "appId": "io.github.graphicmismatch-tools.gpsb",
+    "productName": "Perfect Site Builder",
+    "executableName": "perfect-site-builder",
+    "artifactName": "PerfectSiteBuilder-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "gpsb",
+        "filter": [
+          "cli.js",
+          "api.js",
+          "pm.js",
+          "package.json",
+          "LICENSE",
+          "README.md",
+          "lib/**",
+          "editor/**",
+          "example/**",
+          "!**/node_modules/**",
+          "!example/dist/**",
+          "!example/.gpsb/**"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Perfect Site Builder"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "maintainer": "graphicmismatch",
+      "synopsis": "A visual site builder",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "desktopName": "perfect-site-builder.desktop"
+}

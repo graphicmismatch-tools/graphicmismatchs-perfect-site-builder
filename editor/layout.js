@@ -3,6 +3,7 @@
 import * as S from './state.js';
 import * as prefs from './prefs.js';
 import { menu } from './panels/toolbar.js';
+import { askText } from './fields.js';
 
 export const TITLES = { hierarchy: 'Hierarchy', scene: 'Scene', inspector: 'Inspector', project: 'Project', console: 'Console', animation: 'Animation', code: 'Generated Code', content: 'Content', audit: 'Audit' };
 const A = (...tabs) => ({ tabs, active: tabs[0] });
@@ -191,8 +192,8 @@ export function layoutMenu() {
     ...Object.keys(PRESETS).map(n => ({ label: n, checked: L.name === n, action: () => applyPreset(n) })),
     ...(saved.length ? ['-', ...saved.map(n => ({ label: n, checked: L.name === n, action: () => applyPreset(n) }))] : []),
     '-',
-    { label: 'Save Layout…', action: () => {
-      const n = prompt('Save the current layout as:', PRESETS[L.name] ? 'My Layout' : L.name)?.trim();
+    { label: 'Save Layout…', action: async () => {
+      const n = await askText('Save Layout', 'Save the current layout as:', PRESETS[L.name] ? 'My Layout' : L.name, { ok: 'Save' });
       if (!n) return;
       if (PRESETS[n]) return S.log(`"${n}" is a built-in layout name`, 'warn');
       prefs.set('layouts', { ...prefs.get('layouts', {}), [n]: structuredClone(L.root) });

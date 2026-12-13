@@ -441,7 +441,7 @@
                 {
                   "type": "Text",
                   "props": {
-                    "text": "{{data/site.json:hero.title}}",
+                    "text": "{{data/site.json:hero.title | html}}",
                     "size": 70,
                     "color": "#eef0fa",
                     "tag": "h1",

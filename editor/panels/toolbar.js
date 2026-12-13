@@ -9,7 +9,7 @@ import { openPackageManager } from '../packages.js';
 import { openSectionPicker } from '../sectionpicker.js';
 import { openFind } from '../find.js';
 import { pageActions } from '../pages.js';
-import { ask } from '../fields.js';
+import { ask, askText } from '../fields.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d ? `<path d="${d}"/>` : ''}${extra}</svg>`;
@@ -112,8 +112,8 @@ export function createItems(parentId) {
 export function prefabItems(a) {
   const inst = a && S.instanceRoot(a.id), names = Object.keys(S.S.P.prefabs ?? {});
   return [
-    { label: 'Create Prefab…', disabled: !a || a === S.root() || !!a._inst, action: () => {
-      const n = prompt('Prefab name:', a.name)?.trim();
+    { label: 'Create Prefab…', disabled: !a || a === S.root() || !!a._inst, action: async () => {
+      const n = await askText('Create Prefab', 'Prefab name:', a.name, { ok: 'Create' });
       if (n) S.createPrefab(a.id, n);
     } },
     { label: 'Prefab', disabled: !inst, sub: inst ? [

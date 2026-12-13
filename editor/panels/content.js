@@ -3,7 +3,7 @@
 // Fields come from <file>.schema.json or are inferred (lib/content.js); drafts and publish dates control what's built.
 import * as S from '../state.js';
 import { formatJSON } from '/lib/node.js';
-import { h, menu, pickAsset, nice, accept } from '../fields.js';
+import { h, menu, pickAsset, nice, accept, askText } from '../fields.js';
 import { translationFile, translationOf } from '/lib/i18n.js';
 import { itemSlugDialog } from '../pages.js';
 import { boundFields, guessType } from '/lib/content.js';
@@ -270,7 +270,7 @@ export function mount(el) {
 
   // ---------- collections ----------
   async function newCollection() {
-    const name = prompt('Name of the new collection (e.g. posts, products, team):')?.trim();
+    const name = await askText('New Collection', 'Name of the new collection (e.g. posts, products, team):', '', { ok: 'Create' });
     if (!name) return;
     const file = `data/${slugify(name)}.json`;
     if (S.S.P.json[file] !== undefined) return S.log(`assets/${file} exists`, 'warn');

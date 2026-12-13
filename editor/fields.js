@@ -233,7 +233,13 @@ function richW(b) {
   const bar = h('div', { class: 'rt-bar' },
     btn('B', 'Bold (Ctrl+B)', () => run('bold'), 'b'), btn('I', 'Italic (Ctrl+I)', () => run('italic'), 'i'),
     btn('U', 'Underline (Ctrl+U)', () => run('underline'), 'u'), btn('S', 'Strikethrough', () => run('strikeThrough'), 's'),
-    btn('🔗', 'Link: a page name, URL or #anchor', () => { const u = prompt('Link to (a page name, URL or #anchor):'); if (u) run('createLink', u.trim()); }),
+    btn('🔗', 'Link: a page name, URL or #anchor', async () => {
+      const sl = getSelection(), r = sl.rangeCount && ed.contains(sl.anchorNode) ? sl.getRangeAt(0).cloneRange() : null; // the dialog takes the focus
+      const u = await askText('Link', 'Link to (a page name, URL or #anchor):');
+      if (!u) return;
+      ed.focus(); if (r) { getSelection().removeAllRanges(); getSelection().addRange(r); }
+      run('createLink', u);
+    }),
     btn('⛓̸', 'Remove link', () => run('unlink')), color,
     btn('Tx', 'Clear formatting', () => { run('removeFormat'); run('unlink'); }), srcBtn);
   function setSource(on) {
@@ -778,6 +784,27 @@ export function codeKeys(e, ta) {
       ta.setSelectionRange(a + ind.length + 3, a + ind.length + 3);
     } else insert(ta, '\n' + ind + (open ? '  ' : ''));
   }
+}
+
+// The editor's own prompt(): a small modal with one text box (the desktop app has no window.prompt).
+// Resolves the text (trimmed) for OK / Enter, null for Cancel / Esc / a click outside.
+export function askText(title, label, value = '', { ok = 'OK', placeholder = '' } = {}) {
+  return new Promise(res => {
+    const input = h('input', { class: 'ask-in', spellcheck: 'false', value, placeholder, 'aria-label': label });
+    const okBtn = h('button', { class: 'btn primary ask-ok' }, ok), cancel = h('button', { class: 'btn ask-cancel' }, 'Cancel');
+    const x = h('button', { class: 'prefs-x', title: 'Close (Esc)' }, '✕');
+    const ov = h('div', { class: 'prefs-overlay ask' },
+      h('div', { class: 'prefs-win pg-win', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', {}, h('b', {}, title), x),
+        h('section', { class: 'prefs-body' }, h('label', { class: 'ask-msg' }, label), input, h('div', { class: 'pg-foot' }, cancel, okBtn))));
+    const done = v => { removeEventListener('keydown', onKey, true); ov.remove(); res(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(input.value.trim()); } e.stopPropagation(); };
+    addEventListener('keydown', onKey, true);
+    okBtn.onclick = () => done(input.value.trim()); cancel.onclick = x.onclick = () => done(null);
+    ov.onpointerdown = e => { if (e.target === ov) done(null); };
+    document.body.append(ov);
+    input.focus(); input.select();
+  });
 }
 
 // The editor's own confirm(): a small modal. Resolves true for OK, false for Cancel / Esc / a click outside.

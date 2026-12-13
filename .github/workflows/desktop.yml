@@ -1,0 +1,79 @@
+# Builds the desktop app (desktop/: Electron, packaged by electron-builder) for macOS, Windows and Linux. Each run
+# keeps the installers as workflow artifacts; pushing a tag like v1.0.0 also publishes them on a GitHub Release.
+# Every build is started once on its runner (scripts/desktop-smoke.mjs) to check that it shows the Project Hub.
+name: Desktop app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x64, args: --linux AppImage deb --x64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64, args: --linux AppImage deb --arm64 }
+          - { os: macos-latest, name: macos, args: --mac dmg zip --arm64 --x64 }
+          - { os: windows-latest, name: windows-x64, args: --win nsis --x64 }
+          # one installer per architecture (together, nsis makes one large installer for both); this runner can't start it
+          - { os: windows-latest, name: windows-arm64, args: --win nsis --arm64, smoke: skip }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install Electron and electron-builder
+        working-directory: desktop
+        run: npm ci
+      - name: Build the installers
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # no signing certificate: macOS builds are signed ad hoc
+        run: |
+          VERSION_ARG=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION_ARG="--config.extraMetadata.version=${GITHUB_REF_NAME#v}"; fi
+          npx electron-builder ${{ matrix.args }} --publish never $VERSION_ARG
+      - name: Smoke test (start the app, wait for the Project Hub)
+        if: matrix.smoke != 'skip'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node scripts/desktop-smoke.mjs desktop/dist; else node scripts/desktop-smoke.mjs desktop/dist; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

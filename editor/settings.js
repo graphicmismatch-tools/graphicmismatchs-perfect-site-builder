@@ -4,6 +4,7 @@ import * as S from './state.js';
 import { renameToken, tokenUses } from './files.js';
 import { THEMES, applyTheme } from '/lib/sections.js';
 import { isGradient, solid } from '/lib/gradient.js';
+import { askText } from './fields.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let win = null;
@@ -193,9 +194,9 @@ function languagesSection(body) {
     <div class="lg-add"><select class="prefs-in lg-pick"><option value="">Add a language…</option>${COMMON.filter(([c]) => !list.some(l => l.code === c)).map(([c, n]) => `<option value="${c}">${esc(n)} (${c})</option>`).join('')}<option value="?">Other…</option></select></div>
     ${list.length === 1 ? '<p class="prefs-note">Add a second language to start translating.</p>' : ''}`;
   const redraw = () => languagesSection(body), save = l => { S.setLanguages(l); redraw(); };
-  body.querySelector('.lg-pick').onchange = e => {
+  body.querySelector('.lg-pick').onchange = async e => {
     let code = e.target.value, name = COMMON.find(([c]) => c === code)?.[1];
-    if (code === '?') { code = prompt('Language code (like ko, pt-BR):')?.trim(); name = code && prompt('Its name, as visitors see it:', code)?.trim(); }
+    if (code === '?') { code = await askText('Add Language', 'Language code (like ko, pt-BR):'); name = code && await askText('Add Language', 'Its name, as visitors see it:', code); }
     if (!code || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(code) || list.some(l => l.code === code)) { if (code) S.log(`"${code}" is not a language code, or is already there`, 'warn'); return redraw(); }
     // the first language added also names the default (the site's current language)
     const cur = list.length ? list : [{ code: S.S.P.project.languages?.[0]?.code ?? 'en', name: 'English' }];

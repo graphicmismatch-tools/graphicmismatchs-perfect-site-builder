@@ -17,11 +17,10 @@ node cli.js types my-site          # TypeScript typings + tsconfig.json for the 
 node cli.js add dayjs --dir my-site   # npm packages: add, remove, update, install, packages, search
 ```
 
-**No Node?** Download a stand-alone binary for Linux, macOS or Windows from the
-[Releases](https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder/releases) page (every commit's
-builds are also under Actions › Binaries). It takes the same commands: `./gpsb-linux-x64 serve example`,
-`gpsb-windows-x64.exe new my-site`. On macOS, allow it once in System Settings › Privacy & Security if it's blocked.
-Its first run unpacks the builder into a cache folder.
+**Or the desktop app:** download it for macOS (`.dmg`), Windows (`.exe` installer) or Linux (`.AppImage` or `.deb`)
+from the [Releases](https://github.com/graphicmismatch-tools/graphicmismatchs-perfect-site-builder/releases) page (every
+commit's builds are also under Actions › Desktop app). It opens the Project Hub and the editor in their own window, with
+no terminal and no Node install. See [Getting started](docs/getting-started.md#the-desktop-app).
 
 The documentation is online at **https://graphicmismatch-tools.github.io/graphicmismatchs-perfect-site-builder/**.
 

@@ -2,7 +2,7 @@
 // (bold, italic, underline, link, clear formatting). The text is written back through S.setProp when you're done
 // (Escape, Ctrl+Enter, or a click elsewhere), so it is one undo step and follows the prefab / breakpoint rules.
 import * as S from './state.js';
-import { h } from './fields.js';
+import { h, askText } from './fields.js';
 import { componentPath } from '/lib/node.js';
 
 let cur = null;
@@ -42,9 +42,10 @@ export function startTextEdit(id, el, at) {
 
   // ---------- toolbar (in the editor document, above the text) ----------
   const cmd = (c, v) => () => { span.focus(); doc.execCommand(c, false, v); };
-  const link = () => {
-    const a = sel.anchorNode?.parentElement?.closest('a'), href = prompt('Link to (a page name like about, a URL, or #anchor; empty removes it):', a?.getAttribute('href') ?? '');
-    span.focus();
+  const link = async () => {
+    const a = sel.anchorNode?.parentElement?.closest('a'), r = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; // the dialog takes the focus
+    const href = await askText('Link', 'Link to (a page name like about, a URL, or #anchor; empty removes it):', a?.getAttribute('href') ?? '');
+    span.focus(); if (r) { sel.removeAllRanges(); sel.addRange(r); }
     if (href === null) return;
     if (!href.trim()) doc.execCommand('unlink'); else doc.execCommand('createLink', false, href.trim());
   };

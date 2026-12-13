@@ -741,8 +741,9 @@ function openExternal(file) {
 }
 
 const clients = new Set();
-function serve(initial) {
+function serve(initial, { port = PORT, log = console.log } = {}) {
   migrateConfig();
+  let PORT = port; // the real one once listening (port 0: any free port, as the desktop app asks)
   const server = http.createServer(async (req, res) => {
     try {
       // only our own pages may talk to us: block DNS rebinding (Host) and cross-site writes (custom header)
@@ -855,11 +856,19 @@ function serve(initial) {
     }
   });
   const p0 = req => decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  server.listen(PORT, '127.0.0.1', async () => {
-    if (initial) await openProject(initial);
-    console.log(`graphicmismatch's perfect site builder\n  hub:     http://127.0.0.1:${PORT}/${initial ? `\n  project: ${initial}\n  editor:  http://127.0.0.1:${PORT}/editor/` : ''}`);
+  return new Promise((ok, err) => {
+    server.once('error', err);
+    server.listen(PORT, '127.0.0.1', async () => {
+      PORT = server.address().port;
+      if (initial) await openProject(initial);
+      log(`graphicmismatch's perfect site builder\n  hub:     http://127.0.0.1:${PORT}/${initial ? `\n  project: ${initial}\n  editor:  http://127.0.0.1:${PORT}/editor/` : ''}`);
+      ok({ url: `http://127.0.0.1:${PORT}/`, port: PORT, close: () => new Promise(done => { watcher?.close(); for (const c of clients) c.end(); server.close(() => done()); server.closeAllConnections?.(); }) });
+    });
   });
 }
+// The editor's server for the desktop app (desktop/main.mjs): on a free port, the hub (or `initial` open).
+// -> { url, port, close() }
+export const startEditor = ({ port = 0, initial = null, log = () => {} } = {}) => serve(initial, { port, log });
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (cmd === 'new') create(ROOT, TEMPLATE, THEME).then(() => console.log(`created ${ROOT}\nnext: gpsb serve ${dir}`), e => { console.error(e.message); process.exit(1); });
@@ -882,7 +891,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     preview(ROOT, OUT && path.resolve(OUT)).catch(e => { console.error(e.message); process.exit(1); });
   } else if (cmd === 'serve' || cmd === 'hub') {
     if (cmd === 'serve' && !isProject(ROOT)) { console.error(`no project.json in ${ROOT} (run: gpsb new ${dir})`); process.exit(1); }
-    serve(cmd === 'serve' ? ROOT : null);
+    serve(cmd === 'serve' ? ROOT : null).catch(e => { console.error(e.code === 'EADDRINUSE' ? `port ${PORT} is in use (try --port N)` : e.message); process.exit(1); });
   } else { console.log('usage: gpsb [hub] | gpsb serve [dir] [--port N] | gpsb new <dir> [--template T] [--theme T] | gpsb build [dir] [--out D] | gpsb preview [dir] [--lan] | gpsb audit [dir] | gpsb types [dir]\n'
     + '       gpsb add <pkg>[@range]… | remove <pkg>… | update [pkg…] | install | packages | search <text>   [--dir <project>]'); process.exit(1); }
 }
