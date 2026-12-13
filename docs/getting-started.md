@@ -54,7 +54,7 @@ To look around first, open the demo project: `gpsb serve example`.
 
 ## Create a project
 
-1. Run `gpsb` and open <http://127.0.0.1:4000> in your browser.
+1. Start the desktop app, or run `gpsb` and open <http://127.0.0.1:4000> in your browser.
 2. Click **New project**. Pick a template:
    - **Empty**: one blank page.
    - **Landing page**, **Business**, **Portfolio**, **Blog**: a complete site made of [sections](sections-and-themes.md),
