@@ -6,13 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 
 const dist = path.resolve(process.argv[2] ?? 'desktop/dist');
-// electron-builder's unpacked folders: <os>-unpacked (x64; mac: mac), <os>-arm64-unpacked (mac: mac-arm64); the one
+// electron-builder's unpacked folders (the app is "Perfect Site Builder"; on Linux the command perfect-site-builder): <os>-unpacked (x64; mac: mac), <os>-arm64-unpacked (mac: mac-arm64); the one
 // this machine can run
 const arm = process.arch === 'arm64';
 const exe = {
   linux: path.join(dist, arm ? 'linux-arm64-unpacked' : 'linux-unpacked', 'perfect-site-builder'),
   darwin: path.join(dist, arm ? 'mac-arm64' : 'mac', 'Perfect Site Builder.app/Contents/MacOS/Perfect Site Builder'),
-  win32: path.join(dist, arm ? 'win-arm64-unpacked' : 'win-unpacked', 'perfect-site-builder.exe'),
+  win32: path.join(dist, arm ? 'win-arm64-unpacked' : 'win-unpacked', 'Perfect Site Builder.exe'),
 }[process.platform];
 if (!exe || !fs.existsSync(exe)) { console.error(`no packaged app for ${process.platform} ${process.arch} in ${dist} (${exe})`); process.exit(1); }
 
