@@ -5,7 +5,7 @@ name: Desktop app
 
 on:
   push:
-    branches: [main, claude/jolly-gauss-9f15lf] # TEMP: the branch, until the app is checked on every OS
+    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
